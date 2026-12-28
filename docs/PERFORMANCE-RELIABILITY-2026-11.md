@@ -4045,3 +4045,18 @@ idle-board window varies like this by itself, see the entry on it); ten Planet c
 
 **By-hand suites that stop, before and after alike:** `online-find-opponent-states` (43 pass, then line 212) and
 `online-finish-parity` (15 pass, then the desktop finish). They expect older screens and are in no automatic list.
+
+### The iPhone engine's lost page, again (2c6bde3d, 2026-12-28): open, and a release must answer it
+
+The published branch was green in every workflow. The same commit on the work branch lost two suites on the Linux iPhone engine:
+
+- `offline-finish-ios` (161393071961): the page's process died in the won match on `/test/`, **twice running**, so the one allowed
+  repeat did not hide it. Both times about 49 s after the match before it; the passing run (161393112773) has its result card
+  at 20 s. So the page probably hung before it died.
+- `short-course-ios` (161393068817): game 2 was over, but its result card was not seen within 20 s, and the 20 s wait itself took
+  33. The passing run (161393108202) took 8 s for the card of game 1. No death was logged; whether it is the same fault is not known.
+
+Here, the same page code, three whole `offline-finish-ios` runs side by side: 60 of 60 checks, no death. The known facts stay: seen at
+wins on `/test/` (2 of 78), never at the root address (0 of 90) or on the live build (0 of 90), so a test-only look is the likely trigger.
+**None of those looks goes live, and into the iPhone app, before wins on a real iPhone have been watched**: there it would
+show as the game reloading by itself around a win. Nothing was loosened or re-run.
