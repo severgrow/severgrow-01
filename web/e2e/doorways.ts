@@ -26,6 +26,7 @@ import { productFixture } from './helpers/product-fixture.js';
 import { SCREEN_GROW } from '../src/ui/screen-grow.js';
 import { RECORDER, arrivalOver, centre, settledBox, stillPoint, takeGrows } from './helpers/grow-recorder.js';
 import type { Grow } from './helpers/grow-recorder.js';
+import { playedBefore } from './helpers/played-before.js';
 
 let failed = 0;
 const check = (name: string, ok: boolean, note = '') => {
@@ -64,6 +65,7 @@ const SIZES: Size[] = [
 const open = async (size: Size, seed: Record<string, string>): Promise<{ context: BrowserContext; p: Page; errors: string[] }> => {
   const context = await browser.newContext({ viewport: { width: size.width, height: size.height }, deviceScaleFactor: 1, hasTouch: size.touch, isMobile: size.touch });
   await context.addInitScript(RECORDER);
+  await playedBefore(context);
   await context.addInitScript((entries) => {
     (window as unknown as Record<string, unknown>).__name = (f: unknown) => f;
     for (const [k, v] of Object.entries(entries)) localStorage.setItem(k, v);

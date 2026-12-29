@@ -1,0 +1,58 @@
+name: Apple's engine (long sitting)
+
+# THE GAME ON APPLE'S OWN BROWSER ENGINE. Every other "iPhone engine" check runs WebKit's Linux build, which
+# draws with a different library (Skia) than an iPhone does. This one runs on a GitHub Mac: a new player's
+# three games and then level after level on one page, this build beside the live one, with the memory each
+# holds. A Mac uses the free minutes about ten times faster than Linux, so it runs only for a release
+# branch, when the check itself changes, or by hand. Nothing here touches a live server.
+on:
+  workflow_dispatch:
+  push:
+    branches: ['release/**', 'claude/**']
+    paths:
+      - '.github/workflows/apple-engine.yml'
+      - 'web/e2e/long-sitting.ts'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: apple-engine-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  sitting:
+    name: long sitting on a Mac
+    runs-on: macos-latest
+    timeout-minutes: 40
+    env:
+      CHANNEL: futa05
+      VITE_DUEL_API_URL: http://127.0.0.1:65530/functions/v1/duel
+      VITE_SUPABASE_URL: http://127.0.0.1:65530
+      VITE_SUPABASE_ANON_KEY: ci-placeholder
+      VITE_FIND_OPPONENT: '1'
+      VITE_ACCOUNTS: 'on'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - name: Build this version and the live one
+        run: |
+          npx vite build --config web/vite.config.ts --outDir "$RUNNER_TEMP/this" --emptyOutDir --logLevel error
+          git worktree add "$RUNNER_TEMP/live-code" origin/live
+          ln -s "$PWD/node_modules" "$RUNNER_TEMP/live-code/node_modules"
+          (cd "$RUNNER_TEMP/live-code" && npx vite build --config web/vite.config.ts --outDir "$RUNNER_TEMP/live" --emptyOutDir --logLevel error)
+      - run: npx playwright-core install webkit
+      - name: This version, twice
+        run: |
+          LABEL='this, first' GAMES=12 FUTA_DIST="$RUNNER_TEMP/this" node --import tsx web/e2e/long-sitting.ts
+          LABEL='this, second' GAMES=5 FUTA_DIST="$RUNNER_TEMP/this" node --import tsx web/e2e/long-sitting.ts
+      - name: The live version, for comparison
+        if: always()
+        continue-on-error: true
+        run: LABEL=live GAMES=12 FUTA_DIST="$RUNNER_TEMP/live" node --import tsx web/e2e/long-sitting.ts

@@ -8,6 +8,7 @@ import { chromium } from 'playwright-core';
 import type { Browser, Page } from 'playwright-core';
 import { productFixture } from './helpers/product-fixture.js';
 import { openMenuEntry } from './helpers/menu-nav.js';
+import { playedBefore } from './helpers/played-before.js';
 
 let failed = 0;
 const check = (name: string, ok: boolean, note = '') => {
@@ -37,6 +38,7 @@ const app = async (): Promise<{ page: Page; errors: string[] }> => {
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(String(e)));
   await page.addInitScript(ANDROID_APP);
+  await playedBefore(page);
   await page.goto(fixture.origin + '/');
   await page.waitForFunction('window.__severgrow?.ready()');
   await page.waitForTimeout(700);

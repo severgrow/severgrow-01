@@ -39,6 +39,7 @@ import { seedSettings } from './helpers/settings-seed.js';
 import { captureWebKitTouch } from './helpers/webkit-touch.js';
 // The window this suite dispatches against and asserts on — one number, shared with production.
 import { DOUBLE_TAP_MS } from '../src/logic/double-tap.js';
+import { playedBefore } from './helpers/played-before.js';
 
 // ---- REAL WEBKIT TOUCH ------------------------------------------------------------------------
 const proxy = captureWebKitTouch();
@@ -120,6 +121,7 @@ const errors: string[] = [];
 try {
   const context = await browser.newContext({ ...devices['iPhone 13'] });
   const page: Page = await context.newPage();
+  await playedBefore(page);
   page.on('pageerror', (e) => errors.push(e.message));
   await page.addInitScript((raw) => {
     for (const p of ['', 'main2:', 'futa04:']) localStorage.setItem(`${p}severgrow.duel.identity.v1`, raw);

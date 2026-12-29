@@ -28,6 +28,7 @@ import { ONLINE } from '../../src/strings.js';
 import { DEAL } from '../src/ui/dealt-keys.js';
 import { DRUM } from '../src/ui/counter-drum.js';
 import { BLITZ_TICK_GLOW } from '../src/blitz/timer.js';
+import { playedBefore } from './helpers/played-before.js';
 
 const SHOTS = process.env.SHOTS ?? 'docs/screens/eight-details';
 mkdirSync(SHOTS, { recursive: true });
@@ -65,6 +66,7 @@ const open = async (settings: Record<string, unknown>, route?: (page: Page) => P
   const errors: string[] = [];
   page.on('pageerror', (e) => { if (!cutByLeaving(String(e))) errors.push(String(e)); });
   if (route) await route(page);
+  await playedBefore(page);
   await page.addInitScript((stored) => {
     (window as unknown as Record<string, unknown>).__name = (f: unknown) => f;
     localStorage.setItem('futa05:severgrow.settings.v1', JSON.stringify({ soundOn: false, soundChosenAt: 4102444800000, ...stored }));

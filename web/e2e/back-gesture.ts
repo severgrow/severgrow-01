@@ -22,6 +22,7 @@ import type { AddressInfo } from 'node:net';
 import { chromium, webkit } from 'playwright-core';
 import type { Page } from 'playwright-core';
 import { openMenuEntry } from './helpers/menu-nav.js';
+import { playedBefore } from './helpers/played-before.js';
 
 const DIST = process.env.FUTA_DIST ?? 'web/dist';
 const SUPA = 'http://127.0.0.1:9';
@@ -105,6 +106,7 @@ const cutByLeaving = (message: string) => ENGINE === 'webkit' &&
 
 const fresh = async (path = '/') => {
   const context = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, serviceWorkers: 'block' });
+  await playedBefore(context);
   // The online build points at a closed local port; WebKit reports each refused request as a page
   // error. Answer them as an unavailable server instead, so "no page errors" still means something.
   await context.route(/^http:\/\/127\.0\.0\.1:(9|65530)\//, (route) => route.fulfill({

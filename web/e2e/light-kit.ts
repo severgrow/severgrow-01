@@ -19,6 +19,7 @@ import { chromium, webkit } from 'playwright-core';
 import type { Page } from 'playwright-core';
 import { productFixture } from './helpers/product-fixture.js';
 import { openMenuEntry } from './helpers/menu-nav.js';
+import { playedBefore } from './helpers/played-before.js';
 
 const SHOTS = process.env.SHOTS ?? 'docs/screens/light-kit';
 mkdirSync(SHOTS, { recursive: true });
@@ -35,6 +36,7 @@ const browser = ENGINE === 'webkit' ? await webkit.launch() : await chromium.lau
 const page = await browser.newPage({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 1, hasTouch: true, isMobile: true });
 const errors: string[] = [];
 page.on('pageerror', (e) => errors.push(String(e)));
+await playedBefore(page);
 await page.addInitScript(() => {
   (window as unknown as Record<string, unknown>).__name = (f: unknown) => f;
   localStorage.setItem('futa05:severgrow.settings.v1', JSON.stringify({ soundOn: false, soundChosenAt: 4102444800000 }));

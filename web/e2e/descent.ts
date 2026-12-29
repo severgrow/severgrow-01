@@ -1,12 +1,12 @@
 // ONE UNBROKEN CAMERA, IN THE REAL GAME (owner, 2026-12-22: "You fly from the Planet down into your tile,
-// and it becomes the match board. When you win, you rise back up"). At /test/:
+// and it becomes the match board. When you win, you rise back up"):
 //   - PLAY keeps the globe, still: not one frame while the player chooses;
 //   - a match opens: my home rides down on my land onto the board's home hex, at the board's size, flat side up,
 //     never leaving it by a pixel; the board has one size from the first frame; then the globe is gone;
 //   - a touch lands it sooner and is not lost;
 //   - leaving the match, the board folds into my home, which rides the globe back up; the menu's keys work at once;
 //   - the shuffle of a practice match waits until the board is down, and never comes after the player has left;
-//   - Reduce motion and the live address: the board arrives as it always has.
+//   - Reduce motion: the board arrives as it always has.
 import assert from 'node:assert/strict';
 import { chromium, webkit, type Page } from 'playwright-core';
 import { WORLD_VERSION, seenWorld } from '../../server/src/world.js';
@@ -63,7 +63,7 @@ const start = async (page: Page) => { await page.click('#menu-play'); await page
 
 const descent = async (width: number, height: number) => {
   const name = `${width}x${height}`;
-  const { context, page, errors } = await open('/test/', { width, height });
+  const { context, page, errors } = await open('/', { width, height });
   await start(page);
   await page.waitForTimeout(1100);
   const kept = await snap(page);
@@ -184,7 +184,7 @@ const descent = async (width: number, height: number) => {
 const practice = async (page: Page) => { await page.click('#menu-play'); await page.click('#menu-new'); await page.click('#level-grid [data-difficulty="easy"]'); };
 /** A practice match opens with its shuffle: after the board is down, and not at all once the player has gone. */
 const shuffle = async () => {
-  const { context, page, errors } = await open('/test/');
+  const { context, page, errors } = await open('/');
   await page.evaluate(() => {
     const w = window as unknown as { __shuffle: string[] };
     w.__shuffle = [];
@@ -197,7 +197,7 @@ const shuffle = async () => {
   ok('a practice match shuffles once the board is down');
   assert.deepEqual(errors, []);
   await context.close();
-  const away = await open('/test/');
+  const away = await open('/');
   await practice(away.page);
   await away.page.waitForSelector('.descent', { state: 'attached', timeout: 10_000 });
   await away.page.evaluate(() => { document.getElementById('hud-menu')!.click(); document.getElementById('gm-main')!.click(); });
@@ -210,7 +210,7 @@ const shuffle = async () => {
   await away.context.close();
 };
 const touched = async () => {
-  const { context, page, errors } = await open('/test/');
+  const { context, page, errors } = await open('/');
   await start(page);
   await page.click('#menu-campaign');
   await page.waitForSelector('.descent, #game[data-arrival]', { state: 'attached', timeout: 10_000 });
@@ -223,7 +223,7 @@ const touched = async () => {
 };
 /** The browser stops offering frames in mid-flight (a very slow computer): the globe still ends on the tile. */
 const starved = async () => {
-  const { context, page, errors } = await open('/test/', { width: 1440, height: 900 });
+  const { context, page, errors } = await open('/', { width: 1440, height: 900 });
   await start(page);
   await page.evaluate(() => {
     const w = window as unknown as { __starve: boolean; __end: unknown }, real = window.requestAnimationFrame.bind(window), held: FrameRequestCallback[] = [];
@@ -248,7 +248,7 @@ const starved = async () => {
 };
 /** The first lesson points at a home that is still on its way down: its light waits for it. */
 const lesson = async () => {
-  const { context, page, errors } = await open('/test/', { width: 1440, height: 900 });
+  const { context, page, errors } = await open('/', { width: 1440, height: 900 });
   await page.evaluate(() => {
     const seen = ((window as unknown as { __light: { air: number; looks: number } }).__light = { air: 0, looks: 0 });
     const look = () => {
@@ -290,7 +290,7 @@ try {
   await descent(1440, 900);
   await Promise.all([starved(), shuffle()]);
   await lesson();
-  await Promise.all([none('Reduce motion', '/test/', true), none('the live address', '/', false)]);
+  await Promise.all([none('Reduce motion', '/', true)]);
   console.log(`descent (${WEBKIT ? 'WebKit' : 'Chromium'}): PASS`);
 } finally {
   await browser.close();

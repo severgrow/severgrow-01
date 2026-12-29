@@ -30,6 +30,7 @@ import { createTerritoryChatRouter, memoryTerritoryChatStore } from '../../serve
 import { seedSettings } from './helpers/settings-seed.js';
 // The window this suite dispatches against and asserts on — one number, shared with production.
 import { DOUBLE_TAP_MS } from '../src/logic/double-tap.js';
+import { playedBefore } from './helpers/played-before.js';
 
 const CHROME = process.env.PW_CHROMIUM ?? undefined;
 const SKIP_BUILD = process.env.SKIP_BUILD === '1';
@@ -137,6 +138,7 @@ try {
     deviceScaleFactor: 3,
   });
   const page: Page = await context.newPage();
+  await playedBefore(page);
   page.on('pageerror', (e) => errors.push(e.message));
   await page.addInitScript((raw) => {
     for (const p of ['', 'main2:', 'futa04:']) localStorage.setItem(`${p}severgrow.duel.identity.v1`, raw);

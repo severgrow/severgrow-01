@@ -1,7 +1,7 @@
 // CARDS AS REAL OBJECTS, IN THE REAL GAME (owner, 2026-12-22: "They get thickness, bend and foil that
-// catches the light as you tilt the phone"). At /test/: a card never turns see-through (my turn, a card
+// catches the light as you tilt the phone"): a card never turns see-through (my turn, a card
 // picked, the long wait, the opponent's turn); the foil lies on the ink and follows a tilt and a finger,
-// and rests when they do; the live address, a trembling hand and Reduce motion move nothing; an iPhone is
+// and rests when they do; a trembling hand and Reduce motion move nothing; an iPhone is
 // asked only from the switch in Settings.
 import assert from 'node:assert/strict';
 import { chromium, webkit } from 'playwright-core';
@@ -50,7 +50,7 @@ const seeThrough = (page: P, ms: number) => page.evaluate((ms) => new Promise<nu
 const turn = (page: P, gamma: number, n = 12) => page.evaluate(({ gamma, n }) => new Promise<void>((done) => { let i = 0; const go = () => { const e = new Event('deviceorientation'); Object.assign(e, { beta: 40, gamma }); window.dispatchEvent(e); if (++i < n) setTimeout(go, 40); else setTimeout(() => requestAnimationFrame(() => requestAnimationFrame(() => done())), 60); }; go(); }), { gamma, n });
 
 const solid = async (width: number, height: number) => {
-  const { context, page, errors } = await open('/test/', { width, height });
+  const { context, page, errors } = await open('/', { width, height });
   await play(page);
   const name = `${width}x${height}`;
   assert.equal(await seeThrough(page, 300), 1, `${name}: my turn`);
@@ -89,7 +89,7 @@ const solid = async (width: number, height: number) => {
   await context.close();
 };
 const light = async () => {
-  const { context, page, errors } = await open('/test/');
+  const { context, page, errors } = await open('/');
   await play(page);
   const rest = await foil(page);
   assert.ok(rest.length >= 5 && rest.every((v, i) => i === 0 || v >= rest[i - 1]!) && rest.at(-1)! - rest[0]! > 30, `the light lies across the hand: ${rest}`);
@@ -108,7 +108,7 @@ const light = async () => {
   await context.close();
 };
 const iphone = async () => {
-  const { context, page, errors } = await open('/test/', { asks: true });
+  const { context, page, errors } = await open('/', { asks: true });
   assert.equal(await page.locator('#card-tilt').isChecked(), false);
   await play(page);
   const rest = await foil(page);
@@ -128,15 +128,14 @@ const none = async (what: string, route: string, still: boolean) => {
   const rest = await foil(page);
   await turn(page, 0, 3); await turn(page, 14);
   assert.deepEqual(await foil(page), rest);
-  if (route === '/') assert.equal(await page.evaluate(() => document.querySelectorAll('.card-foil, .card-objects').length), 0);
-  ok(`${what}: nothing moves${route === '/' ? ', nothing is there' : ''}`);
+  ok(`${what}: nothing moves`);
   assert.deepEqual(errors, []);
   await context.close();
 };
 try {
   await Promise.all([solid(390, 844), light()]);
   await Promise.all([solid(1440, 900), iphone()]);
-  await Promise.all([none('Reduce motion', '/test/', true), none('the live address', '/', false)]);
+  await none('Reduce motion', '/', true);
   console.log(`card-objects (${WEBKIT ? 'WebKit' : 'Chromium'}): PASS`);
 } finally {
   await browser.close();

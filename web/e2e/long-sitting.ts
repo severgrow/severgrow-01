@@ -1,0 +1,82 @@
+// A LONG SITTING ON ONE PAGE: a new player's three games, then level after level, never reloading. What a
+// phone must survive: the page is still there after every win, no page error, and what the browser holds
+// levels off instead of climbing with each game.
+//
+// Written for the live release of 2026-12-29: Linux's WebKit lost its page at a win now and then, and only
+// Apple's own engine can say whether an iPhone would (.github/workflows/apple-engine.yml runs this on a Mac).
+//   FUTA_DIST=… GAMES=10 node --import tsx web/e2e/long-sitting.ts     (PW_ENGINE=chromium for the other engine)
+import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { chromium, webkit } from 'playwright-core';
+import { productFixture } from './helpers/product-fixture.js';
+
+type Action = { t: string };
+type Hook = { ready(): boolean; busy(): boolean; state(): { phase: string; actor: number; result?: { winner: number; reason: string } } | null; legal(): Action[]; playFor(a: Action, p: number): boolean; lessonMove?(): Action | null; lesson?(): { level: number } | null };
+
+const ENGINE = process.env.PW_ENGINE === 'chromium' ? 'chromium' : 'webkit';
+const GAMES = Number(process.env.GAMES ?? 10);
+const NAME = process.env.LABEL ?? 'this build';
+const f = await productFixture({ offlineApiPort: Number(process.env.OFFLINE_API_PORT ?? 65530) });
+const browser = ENGINE === 'webkit' ? await webkit.launch()
+  : await chromium.launch({ ...(process.env.PW_CHROMIUM ? { executablePath: process.env.PW_CHROMIUM } : {}), args: ['--no-sandbox'] });
+const started = Date.now();
+const processes = () => execFileSync('ps', ['-axo', 'pid=,rss=,command='], { encoding: 'utf8', maxBuffer: 1 << 26 }).split('\n')
+  .map((l) => /^\s*(\d+)\s+(\d+)\s+(.*)$/.exec(l)).filter((m) => !!m && /WebProcess|WebContent|--type=renderer/.test(m[3]!))
+  .map((m) => ({ pid: m![1]!, mb: Math.round(Number(m![2]) / 1024) }));
+const before = new Set(processes().map((p) => p.pid));
+const page = await browser.newPage({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 3, hasTouch: true });
+const held = () => Math.max(0, ...processes().filter((p) => !before.has(p.pid)).map((p) => p.mb));
+
+const errors: string[] = [];
+let died = '';
+page.on('crash', () => { died = 'the page process died'; });
+page.on('close', () => { died ||= 'the page closed'; });
+// (There is no server here: WebKit reports each refused call as a page error.)
+page.on('pageerror', (e) => { if (!/access control checks/.test(String(e))) errors.push(String(e).slice(0, 200)); });
+await page.addInitScript(() => {
+  (window as unknown as Record<string, unknown>).__name = (x: unknown) => x;
+  if (!localStorage.getItem('futa05:severgrow.settings.v1')) localStorage.setItem('futa05:severgrow.settings.v1', JSON.stringify({ soundOn: false, soundChosenAt: 4102444800000, music: false }));
+});
+
+/** One move for the player, or how the game stands. */
+const step = (): Promise<string> => page.evaluate(() => {
+  const h = (window as unknown as { __severgrow: Hook }).__severgrow, s = h.state();
+  if (!s) return 'none';
+  if (s.phase === 'GAME_OVER') return `${s.result!.winner === 0 ? 'won' : 'lost'} by ${s.result!.reason}`;
+  if (h.busy() || s.actor !== 0) return '';
+  const legal = h.legal(), of = (t: string) => legal.find((a) => a.t === t);
+  h.playFor(h.lessonMove?.() ?? of('Bloom') ?? of('Sprout') ?? of('EndAct') ?? legal[0]!, 0);
+  return '';
+});
+
+const kept: number[] = [];
+try {
+  await page.goto(`${f.origin}/`);
+  await page.waitForFunction(() => (window as unknown as { __severgrow?: Hook }).__severgrow?.ready());
+  await page.waitForTimeout(1500);
+  console.log(`${NAME}, ${ENGINE}: the menu holds ${held()} MB`);
+  await page.tap('#menu-play');
+  await page.waitForTimeout(800);
+  if (await step() === 'none') await page.tap('#menu-campaign');
+  for (let game = 1; game <= GAMES; game++) {
+    let end = '';
+    for (const until = Date.now() + 240_000; !end && Date.now() < until;) { end = await step(); if (end === 'none') end = ''; await page.waitForTimeout(120); }
+    assert.ok(end, `game ${game} came to an end`);
+    await page.waitForFunction(() => !(document.getElementById('gameover') as HTMLElement).hidden, undefined, { timeout: 30_000 });
+    await page.waitForTimeout(2500);
+    kept.push(held());
+    console.log(`  ok  game ${game}: ${end}, the card is up; ${kept.at(-1)} MB (${Math.round((Date.now() - started) / 1000)} s)`);
+    if (game === GAMES) break;
+    await page.tap('#go-rematch');
+    await page.waitForFunction(() => { const s = (window as unknown as { __severgrow: Hook }).__severgrow.state(); return !!s && s.phase !== 'GAME_OVER'; }, undefined, { timeout: 30_000 });
+  }
+  assert.deepEqual(errors, [], 'no page errors');
+  console.log(`long-sitting (${NAME}, ${ENGINE}): PASS, ${GAMES} games on one page, ${kept.join(' ')} MB`);
+} catch (e) {
+  console.error(`FAIL  ${NAME}, ${ENGINE}, after ${kept.length} games: ${died || String((e as Error).message).slice(0, 300)}; ${kept.join(' ')} MB`);
+  await browser.close().catch(() => undefined);
+  process.exit(1);
+}
+await browser.close();
+await f.close();
+process.exit(0);

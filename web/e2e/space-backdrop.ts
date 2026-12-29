@@ -19,6 +19,7 @@ import assert from 'node:assert/strict';
 import { chromium, devices, webkit } from 'playwright-core';
 import type { Page } from 'playwright-core';
 import { closePreview, servePreview } from './helpers/preview-port.js';
+import { playedBefore } from './helpers/played-before.js';
 
 const ENGINE = process.env.PW_ENGINE === 'webkit' ? 'webkit' : 'chromium';
 const served = await servePreview(0, { logLevel: 'silent' });
@@ -42,6 +43,7 @@ const context = await browser.newContext(ENGINE === 'webkit'
   ? { ...devices['iPhone 13'], viewport: { width: 390, height: 844 }, serviceWorkers: 'block' }
   : { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2, serviceWorkers: 'block' });
 await context.addInitScript(COUNTER);
+await playedBefore(context);
 const page = await context.newPage();
 const errors: string[] = [];
 page.on('pageerror', (e) => errors.push(String(e)));

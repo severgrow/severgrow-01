@@ -1,4 +1,4 @@
-// THE SHORT COURSE, as a new player meets it (/test; owner, 2026-12-27): an empty phone, PLAY goes straight
+// THE SHORT COURSE, as a new player meets it (owner, 2026-12-27; live since 2026-12-29): an empty phone, PLAY goes straight
 // into game 1, and nothing but taps on what is lit wins games 1 and 2. Game 3 is a real match. Then the menu
 // has grown: Practice and Play online are there, the Planet is not yet. Real taps, no shortcuts, both engines.
 //   FUTA_DIST=… node --import tsx web/e2e/short-course.ts        (PW_ENGINE=webkit for the iPhone engine)
@@ -97,7 +97,7 @@ const playGame = async (level: number): Promise<{ said: string[]; taps: number; 
 const waitCard = async () => { await page.waitForFunction(() => !(document.getElementById('gameover') as HTMLElement).hidden, undefined, { timeout: 20_000 }); await page.waitForTimeout(1800); };
 const text = (id: string) => page.evaluate((x) => { const e = document.getElementById(x); return e && !e.hidden ? e.innerText.replace(/\s+/g, ' ').trim() : ''; }, id);
 
-await page.goto(`${fixture.origin}/test/`);
+await page.goto(`${fixture.origin}/`);
 await page.waitForFunction('window.__severgrow?.ready()');
 await page.waitForTimeout(400);
 await shot('menu-new');

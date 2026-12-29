@@ -1,11 +1,11 @@
 // WINNING AS A SCENE, IN THE REAL GAME (owner, 2026-12-22: "Your land takes over the whole screen first,
 // and the numbers come after"). The same saved match is won:
-//   /test/, untouched  — my land covers every corner of the screen, then the card comes up over it, and
+//   untouched  — my land covers every corner of the screen, then the card comes up over it, and
 //                        after that nothing draws; PLAY AGAIN takes it away;
-//   /test/, one tap    — straight to the card, and the tap presses nothing under it;
-//   /test/, a loss     — no scene;
-//   /test/, BACK TO MENU — the land goes at once and the card's own board folds up;
-//   /test/ with Reduce motion, and the live address — no scene: the finish they always had.
+//   one tap    — straight to the card, and the tap presses nothing under it;
+//   a loss     — no scene;
+//   BACK TO MENU — the land goes at once and the card's own board folds up;
+//   Reduce motion — no scene: the finish they always had.
 import assert from 'node:assert/strict';
 import { chromium, webkit, type Page } from 'playwright-core';
 import { newGame, type State } from '../../src/engine/index.js';
@@ -79,7 +79,7 @@ const scenes = (page: Page) => page.evaluate(() => window.__scenes.length);
 
 const untouched = async (width: number, height: number) => {
   const name = `${width}x${height}`;
-  const { context, page, errors } = await open('/test/', WIN, { width, height });
+  const { context, page, errors } = await open('/', WIN, { width, height });
   await win(page);
   await page.waitForSelector('.win-scene', { timeout: 20_000 });
   assert.deepEqual(await page.evaluate(() => window.__cardUp), [false], `${name}: the numbers come after`);
@@ -125,7 +125,7 @@ const untouched = async (width: number, height: number) => {
 /** From the card to the menu: the board the player is looking at is the board that folds, from that very place. */
 const home = async (width: number, height: number) => {
   const name = `${width}x${height}, to the menu`;
-  const { context, page, errors } = await open('/test/', WIN, { width, height });
+  const { context, page, errors } = await open('/', WIN, { width, height });
   await win(page);
   await card(page);
   await page.waitForSelector('.go-boardview-board[data-land="here"], .go-result-board[data-land="here"]', { state: 'attached', timeout: 15_000 });
@@ -154,7 +154,7 @@ const home = async (width: number, height: number) => {
   await context.close();
 };
 const oneTap = async () => {
-  const { context, page, errors } = await open('/test/', WIN);
+  const { context, page, errors } = await open('/', WIN);
   await win(page);
   await page.waitForSelector('.win-scene', { timeout: 20_000 });
   const before = await page.evaluate(() => performance.now());
@@ -178,8 +178,7 @@ const none = async (what: string, route: string, save: unknown, still: boolean) 
   const result = await page.evaluate(() => (window.__severgrow.state() as State).result?.winner);
   assert.equal(result, save === WIN ? 0 : 1, `${what}: the staged result`);
   assert.equal(await scenes(page), 0, `${what}: no scene`);
-  if (route === '/') assert.equal(await page.locator('canvas.final-land').count(), 0, `${what}: the diagram`);
-  else await page.waitForSelector('canvas.final-land', { state: 'attached', timeout: 15_000 });
+  await page.waitForSelector('canvas.final-land', { state: 'attached', timeout: 15_000 });
   ok(`${what}: the finish it always had`);
   assert.deepEqual(errors, []);
   await context.close();
@@ -187,9 +186,9 @@ const none = async (what: string, route: string, save: unknown, still: boolean) 
 
 try {
   await Promise.all([untouched(390, 844), oneTap()]);
-  await Promise.all([untouched(1440, 900), none('a loss', '/test/', LOSS, false)]);
+  await Promise.all([untouched(1440, 900), none('a loss', '/', LOSS, false)]);
   await Promise.all([home(390, 844), home(1440, 900)]);
-  await Promise.all([none('Reduce motion', '/test/', WIN, true), none('the live address', '/', WIN, false)]);
+  await Promise.all([none('Reduce motion', '/', WIN, true)]);
   console.log(`win-scene (${WEBKIT ? 'WebKit' : 'Chromium'}): PASS`);
 } finally {
   await browser.close();

@@ -16,6 +16,7 @@ import { DEFAULT_LIVE_CONFIG } from '../../server/src/live/config.js';
 import { chainRouters, MemoryFeedbackStore } from '../../server/src/feedback/feedback.js';
 import { createChatRouter } from '../../server/src/chat/router.js';
 import { memoryChatStore } from '../../server/src/chat/memory.js';
+import { playedBefore } from './helpers/played-before.js';
 
 const out=process.env.SHOTS??'/tmp/online-presence-journey';mkdirSync(out,{recursive:true});
 const baseline=process.env.JOURNEY_BASELINE==='1';
@@ -80,6 +81,7 @@ try {
      if(f.event==='phx_join'||f.event==='heartbeat')ws.send(JSON.stringify({topic:f.topic,event:'phx_reply',ref:f.ref,payload:{status:'ok',response:{}}}));});
     ws.onClose(()=>{wires.delete(ws);});
    });
+   await playedBefore(p);
    await p.addInitScript(({identity})=>{
     (window as any).__name=(f:unknown)=>f;
     (window as any).__journey={longTasks:[]};

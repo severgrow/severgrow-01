@@ -2,7 +2,7 @@
 // of chat planet as we have on desktop ... On mobile it takes over the whole cockpit area and cards ...
 // making the board in game a bit smaller in smooth zoom out. When window is closed the board smoothly
 // zooms back in ... Must work in blitz too - so the slightly smaller board still shows moves of opponent").
-// Two real players against the whole server in memory (server/src/index.ts), the built page at /test/.
+// Two real players against the whole server in memory (server/src/index.ts), the built page.
 //   FUTA_DIST=<futa05 build made for http://127.0.0.1:65530> node --import tsx web/e2e/hand-window.ts
 import { mkdirSync } from 'node:fs';
 import { chromium, webkit } from 'playwright-core';
@@ -29,7 +29,7 @@ const errors: string[] = [];
 const client = new DuelClient({ baseUrl: 'http://127.0.0.1:65530/functions/v1/duel', fetch: (u, i) => fetch(u, i) });
 
 type Guest = { token: string; player: { id: string; displayName: string | null } };
-const seat = async (g: Guest, matchId: string, size: { width: number; height: number }, path = '/test/'): Promise<Page> => {
+const seat = async (g: Guest, matchId: string, size: { width: number; height: number }, path = '/'): Promise<Page> => {
   const ctx = await browser.newContext({ viewport: size, deviceScaleFactor: 2, hasTouch: true, ...(ENGINE === 'webkit' ? {} : { isMobile: true }) });
   const p = await ctx.newPage();
   p.on('pageerror', (e) => { if (!/access control checks/.test(String(e))) errors.push(String(e)); });
@@ -260,7 +260,7 @@ try {
   check('and you can play at once', near === 1 && played, `cockpit ${near}, ${await phase(waits)}, ${await waits.evaluate(() => document.documentElement.dataset.step)}`);
   await pa.context().close(); await pb.context().close();
 
-  // ---- the sizes, and who does not have it
+  // ---- the sizes
   for (const [w, h] of [[320, 568], [375, 667], [430, 932]] as const) {
     const n = await newMatch();
     const p = await seat(n.a, n.id, { width: w, height: h });
@@ -272,10 +272,6 @@ try {
     check(`${w}x${h}: board, window and head all fit`, !!o.win && o.board.bottom <= o.win.top && o.board.top >= o.head - 1 && o.win.top <= r.dock.top && o.win.bottom - o.win.top >= 280 && fits, JSON.stringify([o.win, o.board, o.head]));
     await p.context().close();
   }
-  const wide = await newMatch();
-  const plain = await seat(wide.a, wide.id, { width: 390, height: 844 }, '/');
-  check('off /test/ the chat key is the chat key', await plain.evaluate(() => document.documentElement.dataset.handWindow === undefined && getComputedStyle(document.querySelector('#match-chat-toggle .mc-planet')!).display === 'none'));
-  await plain.context().close();
   check('no page errors', errors.length === 0, errors.slice(0, 3).join(' | '));
 } catch (e) {
   check('no crash', false, String((e as Error).stack ?? e).slice(0, 600));

@@ -26,6 +26,7 @@ import type { Page } from 'playwright-core';
 import { productFixture } from './helpers/product-fixture.js';
 import { openMenuEntry } from './helpers/menu-nav.js';
 import { placedByABlur } from './helpers/blur-frame.js';
+import { playedBefore } from './helpers/played-before.js';
 
 const SHOTS = process.env.SHOTS ?? 'docs/screens/notch-clearance';
 mkdirSync(SHOTS, { recursive: true });
@@ -96,6 +97,7 @@ for (const phone of PHONES) {
   await (cdp as unknown as { send: (m: string, p: unknown) => Promise<unknown> }).send('Emulation.setSafeAreaInsetsOverride', { insets: phone.insets });
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(String(e)));
+  await playedBefore(page);
   await page.addInitScript(() => {
     (window as unknown as Record<string, unknown>).__name = (f: unknown) => f;
     Object.defineProperty(navigator, 'standalone', { get: () => true });
