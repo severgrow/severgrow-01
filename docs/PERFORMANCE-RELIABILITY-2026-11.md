@@ -4077,12 +4077,13 @@ reloading). No page was lost: a new player's 12 games, 5 games and 10 games on t
 | Sitting | This code | Live (5cb6ac97) |
 | --- | --- | --- |
 | A new player | 397 406 513 554 595 701 800 908 904 973 998 1030; again 411 449 448 557 636 720 836 917 914 990 | 426 462 484 507 531 546 562 581 610 658 695 753 |
-| Level 11 on, the same games on both | 406 502 | 399 484 |
+| Level 11 on, the same games on both | 417 504 572 649 722 788 872 940 1005 | 397 485 529 612 682 745 777 791 828 |
 | The same on Linux's WebKit | 1647 1881 | 1717 1880 |
 
-So **the look costs no memory**: the first row compares whole matches (games 4 on) with the live game's short lessons. Both builds grow with every full match
-in WebKit (about 90 MB on a Mac); the page itself does not (elements, listeners, heap and canvases are level after each game: about 4,000 elements here,
-3,400 live; 161 MB of screen layers against 216). The equal sitting stopped at game 3 on both builds, at the Home Screen card the suite did not close; it does now.
+So over the first six equal games **the look costs 4-8% more memory** (788 against 745 MB), and over nine 21% (1005 against 828): the live game flattens
+after the sixth and this one keeps about 70 MB a game. The first row compares whole matches (games 4 on) with the live game's short lessons. The page itself does
+not grow (elements, listeners, heap and canvases are level after each game: about 4,000 elements here, 3,400 live; 161 MB of screen layers against 216), so
+the engine holds it, on a Mac with memory to spare. **Open: what it holds.** No page was lost in any sitting.
 
 **Linux's WebKit does lose a page** near 1.5 GB (once at the card of game 6, once at game 7; game 2 alone, 13 runs, never). It is the same trap in the
 library as before, in a drawing library Apple does not use. Kept as a known fault of that test browser; the gate for a release is the Mac.
