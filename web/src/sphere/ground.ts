@@ -26,7 +26,7 @@ export type Kind = (typeof KIND)[keyof typeof KIND];
 
 /** The planet atlas's sets, in slot order (scripts/build-planet-tiles.py SETS). */
 // The atlas holds all eight (4 x 2) since skins went live (owner, 2026-12-08). Where skins are off
-// (web/src/test-route.ts) it holds the first four (2 x 2), and that planet never receives a slot
+// (web/src/switches.ts) it holds the first four (2 x 2), and that planet never receives a slot
 // past its atlas: ui/skinChoice.ts planetSkinFor resolves the new four to plain colour there.
 export const PLANET_TILE_SETS = ['forest', 'ash', 'water', 'toxic', 'cap', 'dune', 'sakura', 'void'] as const;
 export type PlanetTileSet = (typeof PLANET_TILE_SETS)[number];

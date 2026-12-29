@@ -76,35 +76,3 @@ export const decodePng = (png: Buffer): Bitmap => {
     },
   };
 };
-
-/**
- * The strongest warm metal (`red - blue`) in one angular sector of a ring around a hex centre.
- *
- * The gold atlas is a real gold ramp with its own lighting, so a side of the rim is not uniformly
- * bright; what is constant is that every side carries SOME strongly warm pixel. A side that has
- * been covered or dimmed by something painted above the frame loses exactly that.
- */
-export const sideMetal = (
-  bitmap: Bitmap,
-  cx: number, cy: number, radius: number,
-  fromDeg: number, toDeg: number,
-  inner = 0.72, outer = 1.0,
-): number => {
-  let best = 0;
-  const x0 = Math.max(0, Math.floor(cx - radius * outer));
-  const y0 = Math.max(0, Math.floor(cy - radius * outer));
-  const x1 = Math.min(bitmap.width - 1, Math.ceil(cx + radius * outer));
-  const y1 = Math.min(bitmap.height - 1, Math.ceil(cy + radius * outer));
-  for (let y = y0; y <= y1; y++) {
-    for (let x = x0; x <= x1; x++) {
-      const dx = x - cx, dy = y - cy;
-      const d = Math.hypot(dx, dy);
-      if (d < radius * inner || d > radius * outer) continue;
-      const deg = ((Math.atan2(dy, dx) * 180) / Math.PI + 360) % 360;
-      if (deg < fromDeg || deg >= toDeg) continue;
-      const [r, , b] = bitmap.rgba(x, y);
-      if (r - b > best) best = r - b;
-    }
-  }
-  return best;
-};

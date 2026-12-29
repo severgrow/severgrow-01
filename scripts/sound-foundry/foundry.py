@@ -22,7 +22,7 @@ import numpy as np
 
 SR = 48000
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-TAKES = os.path.join(ROOT, 'web/public/audio/sfx')
+TAKES = os.path.join(ROOT, 'art/sounds/sfx')
 OUT = os.path.join(ROOT, 'web/public/audio/fx')
 MANIFEST = os.path.join(ROOT, 'web/src/ui/fx-manifest.json')
 

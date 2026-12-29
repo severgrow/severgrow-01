@@ -13,7 +13,7 @@ import { anim, removeAfter } from '../ui/effects.js';
 import { S, el, hexPath } from '../ui/geom.js';
 import { ensureReadableCss } from './css.js';
 import { doomedKeys } from './doomed.js';
-import { readableMoves } from './switch.js';
+import { readableMoves } from '../switches.js';
 
 export type ReadableDeps = {
   board: BoardView;

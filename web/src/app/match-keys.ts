@@ -42,7 +42,7 @@ import { canBuzz } from '../juice-plus/native-haptics.js';
 import { DROP_LAND, flyLanding } from '../juice-plus/drop-landing.js';
 import { REFUSED, flyRefused } from '../juice-plus/refused-drop.js';
 import { MOTION } from '../logic/motion.js';
-import { juicePlusOn } from '../juice-plus/switch.js';
+import { juicePlusOn } from '../switches.js';
 import type { Sound } from '../ui/sound.js';
 import type { TurnPill } from '../ui/turnpill.js';
 import { $, BOT, HUMAN, store } from './shared.js';

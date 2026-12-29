@@ -11,7 +11,7 @@ describe('a fight whose stage never arrives (no connection)', () => {
     const order: string[] = [];
     vi.resetModules();
     vi.doMock('../src/face-down/stage.js', () => { throw new Error('no connection'); });
-    vi.doMock('../src/test-route.js', async (real) => ({ ...(await real<object>()), faceDownOnRoute: () => true }));
+    vi.doMock('../src/switches.js', async (real) => ({ ...(await real<object>()), faceDownOnRoute: () => true }));
     vi.stubGlobal('location', { search: '' });
     vi.stubGlobal('document', { createElement: () => ({ addEventListener() {} }) });
     const { mountFaceDown } = await import('../src/face-down/index.js');
@@ -20,7 +20,7 @@ describe('a fight whose stage never arrives (no connection)', () => {
     await face.play(step, 1, 1, () => { order.push('board'); return true; });
     await face.play(step, 1, 1, () => false); // the match has moved on: nothing is said about it
     expect(order).toEqual(['board', '7>5']);
-    vi.doUnmock('../src/face-down/stage.js'); vi.doUnmock('../src/test-route.js'); vi.unstubAllGlobals();
+    vi.doUnmock('../src/face-down/stage.js'); vi.doUnmock('../src/switches.js'); vi.unstubAllGlobals();
   });
 });
 

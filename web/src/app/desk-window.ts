@@ -26,7 +26,7 @@ import { deskIcon } from '../ui/desk-icons.js';
 import { enterSurface } from '../ui/interface-motion.js';
 import { browserStorage } from '../../../server/src/client.js';
 import {
-  DESK_NEWS_EVENT, DESK_PANES, DESK_PANE_EVENT, DESK_SHOW_EVENT, deskKicker, deskPanes, deskWindowBox, openingPane,
+  DESK_NEWS_EVENT, DESK_PANE_EVENT, DESK_SHOW_EVENT, deskKicker, deskPanes, deskWindowBox, openingPane,
   rememberedPane, type DeskNews, type DeskPaneId, type DeskPaneLife, type DeskPaneShown,
 } from '../logic/desk-window-plan.js';
 
@@ -400,6 +400,3 @@ export const mountDeskWindow = (hooks: DeskWindowHooks): DeskWindow => {
   });
   return api;
 };
-
-/** Every pane this window can hold, in key order (tests read this to check the icons and words). */
-export const DESK_KEY_ORDER = DESK_PANES;

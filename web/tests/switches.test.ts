@@ -5,16 +5,15 @@
 // experiments)"): SKINS ARE LIVE. The skins no longer read the route; the experimental modes and the
 // readable-moves trial still do. This file pinned "skins are /test only" until that day.
 import { describe, expect, it } from 'vitest';
+import * as switches from '../src/switches.js';
 import {
-  CALM_LIVE, CARD_OBJECTS_LIVE, DEPTH_LIVE, DESCENT_LIVE, FACE_DOWN_LIVE, GRADUAL_MODES_LIVE, HAND_WINDOW_LIVE, RANKED_LIVE,
-  SHORT_COURSE_LIVE, SKINS_LIVE, WIN_SCENE_LIVE, calmOnRoute, cardObjectsOnRoute, depthOnRoute, descentOnRoute, faceDownOnRoute,
-  gradualModesOnRoute, handWindowOnRoute, onTestRoute, rankedOnRoute, shortCourseOnRoute, skinsOnRoute, winSceneOnRoute,
-} from '../src/test-route.js';
+  BAND_LIVE, CALM_LIVE, CARD_OBJECTS_LIVE, DEPTH_LIVE, DESCENT_LIVE, FACE_DOWN_LIVE, GRADUAL_MODES_LIVE, HAND_WINDOW_LIVE,
+  JUICE_PLUS_LIVE, MOMENTS_LIVE, MUSIC_LIVE, RANKED_LIVE, SHORT_COURSE_LIVE, SKINS_LIVE, WIN_SCENE_LIVE,
+  bandOnRoute, calmOnRoute, cardObjectsOnRoute, depthOnRoute, descentOnRoute, faceDownOnRoute, gradualModesOnRoute,
+  handWindowOnRoute, juicePlusOn, momentsOn, musicOnRoute, onTestRoute, rankedOnRoute, readableMoves, shortCourseOnRoute,
+  skinsOnRoute, winSceneOnRoute,
+} from '../src/switches.js';
 import { experimentalVisible } from '../src/experimental/mount.js';
-import { readableMoves } from '../src/readable/switch.js';
-import { JUICE_PLUS_LIVE, juicePlusOn } from '../src/juice-plus/switch.js';
-import { MOMENTS_LIVE, momentsOn } from '../src/moments/switch.js';
-import { BAND_LIVE, MUSIC_LIVE, bandOnRoute, musicOnRoute } from '../src/music/switch.js';
 
 describe('features kept to /test', () => {
   it('knows the /test route and nothing else', () => {
@@ -93,4 +92,14 @@ describe('in the build, and hidden on live', () => {
     expect(live, 'the one switch').toBe(false);
     expect(['/', '/index.html', '/testing/', '/test', '/test/'].map((p) => on(p))).toEqual([false, false, false, true, true]);
   });
+});
+
+// Every switch is a decision of the owner's: a new one is listed here, on the side it is on.
+it('there is no switch this file does not know', () => {
+  const on = Object.entries(switches).filter(([name]) => name.endsWith('_LIVE'));
+  expect(on.filter(([, live]) => live).map(([name]) => name).sort()).toEqual([
+    'CALM_LIVE', 'CARD_OBJECTS_LIVE', 'DEPTH_LIVE', 'DESCENT_LIVE', 'GRADUAL_MODES_LIVE', 'HAND_WINDOW_LIVE', 'JUICE_PLUS_LIVE',
+    'MOMENTS_LIVE', 'MUSIC_LIVE', 'SHORT_COURSE_LIVE', 'SKINS_LIVE', 'WIN_SCENE_LIVE',
+  ]);
+  expect(on.filter(([, live]) => !live).map(([name]) => name).sort()).toEqual(['BAND_LIVE', 'FACE_DOWN_LIVE', 'RANKED_LIVE']);
 });

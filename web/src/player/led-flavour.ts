@@ -25,8 +25,6 @@ export const FLAVOUR_POOLS = {
   'lead-them': { tone: 'red', lines: ['UH OH', 'TRAIL', 'DOWN', 'NO.', 'OOF', 'WATCH', 'FALL', 'HMM', 'LOST', 'HOLD'] },
 } as const satisfies Record<string, FlavourPool>;
 
-export type FlavourKind = keyof typeof FLAVOUR_POOLS;
-
 /**
  * THE OPPONENT'S VOICE (owner, 2026-11-11): in offline free play (practice, level 10+, Blitz) the sign
  * is the opponent, commentator and judge in one — dry, exact, with a punchline, never overused. Same
@@ -47,8 +45,6 @@ export const RIVAL_POOLS = {
   'win': { tone: 'green', motif: 'stars', rival: true, lines: ['GG. RESPECT.', 'damn!', 'REMATCH. NOW.', 'I LET YOU. NO.'] },
   'lose': { tone: 'red', motif: 'scatter', rival: true, lines: ['GOT U', 'GG. NEXT.', 'hehehe', 'AS CALCULATED'] },
 } as const satisfies Record<string, FlavourPool>;
-
-export type RivalKind = keyof typeof RIVAL_POOLS;
 
 /** The opponent speaks at most this many times in one game (on top of the rare gate). */
 export const RIVAL_GAME_CAP = 3;

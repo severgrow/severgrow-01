@@ -4,7 +4,7 @@ import { signInGate } from './accounts/sign-in-gate.js';
 import { IS_TEST, IS_FUTA04, FEATURES } from './channel.js';
 import { mountTurnRim } from './player/turn-rim.js';
 import { mountOpponentBreath } from './juice-plus/opponent-breath.js';
-import { juicePlusOn } from './juice-plus/switch.js';
+import { juicePlusOn } from './switches.js';
 import { mountStartupReveal } from './player/startup.js';
 import { mountMenuZoomLock } from './player/menu-zoom-lock.js';
 import { mountAchievementToast } from './player/achievement-toast.js';
@@ -197,7 +197,7 @@ import { mountTurnGate } from './app/turn-gate.js';
 import { mountEnhancements } from './app/enhancements.js';
 import { askForNewerWorker, serviceWorkerAllowed } from './platform/platform.js';
 import { isAppShell } from './platform/platform.js';
-import { onTestRoute, handWindowOnRoute } from './test-route.js';
+import { onTestRoute, handWindowOnRoute } from './switches.js';
 import { mountBackClosesSheet } from './platform/back-closes-sheet.js';
 import { mountAppBack } from './platform/app-back.js';
 import { installShellShare } from './platform/shell-share.js';
@@ -362,7 +362,7 @@ let throwSwellHeld = false;
 // The animation pump's timeline and the two window listeners that feed it (app/anim-log.ts).
 const { animMarks, animLog } = mountAnimLog();
 
-// Sound returns with the owner's own recordings (2026-11-05, web/public/audio/sfx/, ui/recorded.ts).
+// Sound returns with the owner's own recordings (2026-11-05, art/sounds/sfx/, ui/recorded.ts).
 const recorded = new RecordedFx();
 const sound = new Sound(soundRemoved(), recorded);
 // Sound rework, Phase 2: with the /test switch on, haptics follow the sound switch (Android has the
@@ -456,7 +456,7 @@ mountDescent({
 });
 // 0.87 flourish pass: ten small additions to beats that already exist (ui/flourish-fx.ts).
 const flourish = mountFlourish({ board, tiles: () => queue.board, motion: () => motion(), ring, particles });
-// Readable moves, on /test only (readable/switch.ts): who is who as a match opens, and a red ring on
+// Readable moves, on /test only (switches.ts): who is who as a match opens, and a red ring on
 // a tile the opponent is about to wipe out. null everywhere else, so every call to it is a no-op.
 const readable = mountReadableMoves({
   board, motion: () => motion(), timeScale: () => timeScale(), me: HUMAN, opponent: BOT,
@@ -2048,7 +2048,7 @@ liftBootCover({ reduceMotion: settings.reduceMotion });
 sound.setEffects(settings.effects);
 sound.setMix(settings);
 sound.musicOn = settings.music;
-// The game's music (music/switch.ts; live since 2026-12-13): a Music fader in the Sound group. On
+// The game's music (switches.ts; live since 2026-12-13): a Music fader in the Sound group. On
 // quietly for a player who has never chosen, while the game's sounds are on (owner, 2026-12-13).
 // null where sound is removed: no row, no player, nothing asked of the sound engine.
 music = mountMusic({

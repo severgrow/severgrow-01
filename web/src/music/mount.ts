@@ -25,7 +25,7 @@ import { SETTINGS } from '../../../src/strings.js';
 import { faderLevel, mountFader } from '../ui/fader.js';
 import { MusicPlayer, type MusicDeps, type SectionPort } from './player.js';
 import type { SectionReply, SectionRequest } from './music.worker.js';
-import { bandOnRoute, musicOnRoute } from './switch.js';
+import { bandOnRoute, musicOnRoute } from '../switches.js';
 
 export const MUSIC_KEY = 'music.on';
 export const MUSIC_LEVEL_KEY = 'music.level';

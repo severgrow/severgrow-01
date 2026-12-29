@@ -37,7 +37,7 @@ import type { UndoNudge } from '../logic/mistakes.js';
 import { SAVE_KEY } from '../logic/persist.js';
 import { previewMove } from '../logic/preview.js';
 import { dragPreview } from '../juice-plus/drag-preview.js';
-import { juicePlusOn } from '../juice-plus/switch.js';
+import { juicePlusOn } from '../switches.js';
 import type { Played, Session } from '../logic/session.js';
 import type { Settings } from '../logic/settings.js';
 import { TIPS } from '../logic/tips.js';

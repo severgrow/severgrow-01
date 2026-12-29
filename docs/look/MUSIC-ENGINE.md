@@ -88,7 +88,7 @@ line nearest its middle, and a looping clip leads back to its first key. The mus
 
 ## In the game
 
-**Live since 2026-12-13** (owner: "Yes put music live"; `MUSIC_LIVE` in `web/src/music/switch.ts`).
+**Live since 2026-12-13** (owner: "Yes put music live"; `MUSIC_LIVE` in `web/src/switches.ts`).
 From 2026-12-12 until then it was on /test only, like the trials, so a promote could not bring it to
 futasaku.com before the owner had heard it. Settings has a **Music** row under Sound, remembered in
 its own key.
@@ -207,7 +207,7 @@ mode goes the other way and keeps the music in keys the taps' notes belong to.
 Owner: "Check music - if you have some ways to make better - go for it - have fun with it. If you feel
 like adding some other instruments, live sounding percussions - go for it." `src/music/band.ts` says
 who they are and what they play, `src/music/band-voices.ts` builds their sounds, `BAND_MIX` in
-`render.ts` holds their levels, `BAND_LIVE` in `web/src/music/switch.ts` keeps them on /test until the
+`render.ts` holds their levels, `BAND_LIVE` in `web/src/switches.ts` keeps them on /test until the
 owner has heard them. Without the band the score is what it was, sample for sample.
 
 | Player | What it is | When |

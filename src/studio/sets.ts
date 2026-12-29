@@ -24,7 +24,7 @@ export const isClipSet = (value: unknown): value is ClipSet => EARNED_SETS.some(
  * ARE THE SETS LIVE IN THE GAME? The page's "New sets" box starts from this. YES since the 0.9
  * release (owner, 2026-12-08: skins go live at futasaku.com). It was `false` while the skins were on
  * futasaku.com/test/ only: a clip must not promise a new player something the game does not give.
- * If skins are ever taken back off live (web/src/test-route.ts SKINS_LIVE), set this back too.
+ * If skins are ever taken back off live (web/src/switches.ts SKINS_LIVE), set this back too.
  */
 export const SETS_LIVE = true;
 

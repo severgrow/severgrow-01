@@ -220,13 +220,3 @@ export const scoreAt = (plan: ClipPlan, ms: number): [number, number] =>
 /** The sounds that should start between two times (the page's own playhead, in order). */
 export const soundsBetween = (plan: ClipPlan, fromMs: number, toMs: number): ClipSoundEvent[] =>
   plan.sounds.filter((s) => s.at > fromMs && s.at <= toMs);
-
-/** The answer's plain-English shape, for diagnostics and the report. */
-export const answerSummary = (plan: ClipPlan): string => {
-  const a = plan.answer;
-  if (a.t === 'MegaBomb') return `Blast clears ${plan.strike?.area.length ?? 0} hexes`;
-  if (a.t === 'Bloom') return `Bloom places ${a.hexes.length} tiles`;
-  if (a.t === 'PlayFruit') return 'Bomb removes one tile';
-  if (a.t === 'Sprout') return `Grow places one tile (strength ${plan.before.hands[0].find((c) => c.id === a.card)?.rank ?? '?'})`;
-  return a.t;
-};

@@ -425,9 +425,6 @@ export interface Storage {
   ping(): Promise<void>;
 }
 
-export const openMatchCount = (matches: readonly MatchRecord[]): number =>
-  matches.filter((m) => m.status !== 'finished').length;
-
 export const playerSummary = (p: PlayerRecord): PlayerSummary => ({
   id: p.id,
   kind: p.kind,

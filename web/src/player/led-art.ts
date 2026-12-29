@@ -115,7 +115,6 @@ const KANJI_STROKES: readonly (readonly [number, number][])[] = [
   [[2, 5], [2, 6]],                                    // 8
   [[4, 5], [5, 6]],                                    // 9  last dot, leaning right
 ];
-export const KANJI_DOTS = KANJI_STROKES.flat();
 function kanjiFrames(): string[] {
   const out: string[] = [];
   const cx = Math.round(MID);

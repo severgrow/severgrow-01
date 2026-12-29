@@ -40,5 +40,3 @@ export const TILE_BAR_ICONS = {
     '<path class="line" d="M12 10.5v.2"/>'),
   confirm: KEY_ICON('<path class="line" d="M5.2 12.7l4.4 4.3L18.8 7.2"/>'),
 } as const;
-
-export type TileBarIconName = keyof typeof TILE_BAR_ICONS;

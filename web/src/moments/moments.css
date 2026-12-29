@@ -1,5 +1,5 @@
 /* THE BIG MOMENTS' ONE STYLE FILE (moments/). Every rule is behind `data-moments`, which the page
-   wears only where the moments are on (moments/switch.ts: the test path until the owner says). */
+   wears only where the moments are on (MOMENTS_LIVE in switches.ts). */
 
 /* A surrounded home's own light goes out while the winner's land pours in (moments/closing.ts), and
    stays out on the final board: `strangled` is a state the board redraws with. Opacity and a small

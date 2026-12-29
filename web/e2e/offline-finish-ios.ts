@@ -1,4 +1,4 @@
-// The airplane suite on the iPhone engine (offline-finish.ts).
-process.env.PW_ENGINE = 'webkit';
-await import('./offline-finish.js');
-export {};
+// offline-finish.ts on the iPhone's browser engine.
+import { onIphoneEngine } from './helpers/iphone-engine.js';
+
+await onIphoneEngine('offline-finish');

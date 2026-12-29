@@ -113,7 +113,6 @@ export const LAYOUT = Object.freeze({
     watermark: { x: 290, y: Math.round(FRAME.h - BAND / 2 - NAME.h / 2), w: 500, h: NAME.h },
   } as Record<'mark' | 'hook' | 'bar' | 'watermark' | 'hand', Rect>,
 });
-export type SlotName = keyof typeof LAYOUT.slots;
 
 // ---- the script -----------------------------------------------------------------------------
 

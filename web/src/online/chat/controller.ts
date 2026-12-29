@@ -438,4 +438,3 @@ export const createChatController = (o: {
     },
   };
 };
-export type ChatController = ReturnType<typeof createChatController>;

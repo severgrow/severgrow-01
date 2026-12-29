@@ -412,7 +412,7 @@ describe('the sound lab (test copy only)', () => {
   });
 
   it('its fake match is a real bot game: every sound is in the palette, in order, ending on the result', async () => {
-    const { fakeMatch, OLD_TAKE } = await import('../src/ui/sound-audition.js');
+    const { fakeMatch } = await import('../src/ui/sound-audition.js');
     const m = fakeMatch(14);
     expect(m.cues.length).toBeGreaterThan(40);
     expect(m.cues.slice(0, 7).map((c) => c.name)).toEqual(Array(7).fill('dealCard'));
@@ -420,10 +420,6 @@ describe('the sound lab (test copy only)', () => {
     for (let i = 1; i < m.cues.length; i++) expect(m.cues[i]!.at).toBeGreaterThanOrEqual(m.cues[i - 1]!.at);
     for (const c of m.cues) expect(c.name in PALETTE, c.name).toBe(true);
     expect(fakeMatch(14)).toEqual(m);
-    for (const [name, take] of Object.entries(OLD_TAKE)) {
-      expect(name in PALETTE, name).toBe(true);
-      expect(existsSync(root(`../public/audio/sfx/${take}.mp3`)), take).toBe(true);
-    }
   });
 });
 

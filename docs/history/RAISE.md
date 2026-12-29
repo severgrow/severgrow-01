@@ -1,5 +1,7 @@
 # The raise and Seeds stakes — tested on paper (2026-12-24)
 
+> The tool was removed on 2026-12-29, after the owner's answer. It is in git history: `git show c064b8ab:src/sim/raise.ts`.
+
 Two ideas tested with bots and arithmetic before anything was built (owner, 2026-12-23: PACT "were
 adding some depth of poker style play"; "players put a stake meaning they can play for any 1-10000
 seeds"). **Nothing here is in the game.** Repeat them:

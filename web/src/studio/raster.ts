@@ -286,8 +286,6 @@ const serialize = async (svg: SVGSVGElement, pxWidth: number, pxHeight: number):
   return { text: new XMLSerializer().serializeToString(outer), inks: pictures.map((p) => p.ink), strip };
 };
 
-export const serializeSvg = async (svg: SVGSVGElement, pxWidth: number, pxHeight: number): Promise<string> => (await serialize(svg, pxWidth, pxHeight)).text;
-
 let repaints = 0;
 /** How many times a photograph had to be painted again since the page opened (the browser suite reads it). */
 export const repaintCount = (): number => repaints;

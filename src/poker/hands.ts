@@ -76,10 +76,3 @@ export const bestHand = (cards: readonly PCard[]): Hand => {
   walk(0);
   return best!;
 };
-
-/** A hand's strength as one number (higher is better), for bots. */
-export const handValue = (h: Hand): number => {
-  let v = 0;
-  for (let i = 0; i < 6; i++) v = v * 10 + (h.score[i] ?? 0);
-  return v;
-};

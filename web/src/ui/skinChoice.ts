@@ -25,7 +25,7 @@ import { practiceOpponentSkin } from './practice-skin.js';
 import { campaignSkinsFor, unlockedByCampaign } from '../player/opponent-skin.js';
 import { skinLockKind } from './skin-ids.js';
 import type { SkinId, SkinLock } from './skin-ids.js';
-import { skinsOnRoute } from '../test-route.js';
+import { skinsOnRoute } from '../switches.js';
 import { storedOnlineIdentity } from '../online/identity.js';
 import { browserStorage } from '../../../server/src/client.js';
 import { signedInNickname } from '../accounts/menu-key.js';
@@ -59,7 +59,7 @@ export const isSkinPickerAdmin = (): boolean =>
  * To narrow it back to the owner, replace the body with `signedInNickname() === SKIN_PICKER_ADMIN`.
  */
 // SKINS ARE LIVE (owner, 2026-12-08, the 0.9 release): the address no longer matters; the account
-// does. (2026-11-23 to 12-08 they were /test only; web/src/test-route.ts keeps the one switch.)
+// does. (2026-11-23 to 12-08 they were /test only; web/src/switches.ts keeps the one switch.)
 export const skinPickerVisible = (): boolean => skinsOnRoute() && storedOnlineIdentity()?.kind === 'account';
 
 // The switch's PLUMBING (storage read, server sync, mount) exists everywhere the product UI does.
@@ -408,7 +408,7 @@ export const adoptServerSkin = (saved: TerritoryId | null, issued: number): bool
  */
 export const planetSkinFor = (_ownerId: string, _me: string | null, stored: TerritoryId | null | undefined): TerritoryId | null => {
   if (!stored || !TERRITORY_IDS.includes(stored)) return null;
-  // Where skins are off (web/src/test-route.ts), the planet's atlas has only the four first sets
+  // Where skins are off (web/src/switches.ts), the planet's atlas has only the four first sets
   // (ui/forestAsh.ts faPlanetAllUrl): Cap, Dune, Sakura or Void land is plain colour there, because
   // a slot past that atlas would sample outside it. With skins live every address paints all eight.
   if (isNewSkinId(stored) && !skinsOnRoute()) return null;

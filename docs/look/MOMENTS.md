@@ -10,8 +10,8 @@ fixed side colours, the same amber room light, the same sounds. Only a tile LAND
 > droplets, Toxic bubbles, Cap spores, Dune sand, Sakura petals, Void stars). You see a little of it
 > when a tile lands and all of it when a tile is destroyed.
 
-Everything here is behind one switch, `momentsOn()` in `web/src/moments/switch.ts` (`MOMENTS_LIVE`, pinned
-by `web/tests/test-only-route.test.ts`). It was on /test from 2026-12-20 and is live since 2026-12-29.
+Everything here is behind one switch, `momentsOn()` in `web/src/switches.ts` (`MOMENTS_LIVE`, pinned
+by `web/tests/switches.test.ts`). It was on /test from 2026-12-20 and is live since 2026-12-29.
 
 ## What is built
 

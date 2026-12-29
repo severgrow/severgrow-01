@@ -5,7 +5,6 @@ export const CHAT_PAGE_SIZE = 40;
 export const CHAT_MAX_LENGTH = 280;
 export const CHAT_MATCH_LIMIT = 2000;
 export const CHAT_DAILY_LIMIT = 200;
-export const CHAT_RETENTION_MS = 90 * 86400_000;
 export const validId = (v: unknown): v is string =>
   typeof v === 'string' &&
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);

@@ -209,17 +209,6 @@ export const candidateAt = (state: State, marginMin = ANSWER_MARGIN_MIN): Puzzle
   };
 };
 
-/**
- * How hard the puzzle reads. Easy puzzles have a large gap and few distractions; hard ones have
- * a real choice nearby. Deterministic, so the contact sheet never reshuffles.
- */
-export const difficultyOf = (c: Pick<PuzzleCandidate, 'margin' | 'hand' | 'choices'>): ClipDifficulty => {
-  const ease = c.margin + (c.hand <= 4 ? 1.5 : 0) + (c.choices <= 6 ? 1 : 0) - Math.min(3, c.choices * 0.08);
-  if (ease >= 7) return 'easy';
-  if (ease >= 4.5) return 'medium';
-  return 'hard';
-};
-
 export type PuzzleVerification = {
   ok: boolean;
   reason: string;

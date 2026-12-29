@@ -1,3 +1,4 @@
-process.env.PW_ENGINE = 'webkit';
-await import('./win-scene.js');
-export {};
+// win-scene.ts on the iPhone's browser engine.
+import { onIphoneEngine } from './helpers/iphone-engine.js';
+
+await onIphoneEngine('win-scene');

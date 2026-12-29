@@ -5,7 +5,7 @@
 // and the door falls back to the browser's buzz. The pattern is already light (haptic-rules.ts), so
 // the timers are few and end within a quarter second.
 import { shellHaptics } from '../platform/platform.js';
-import { juicePlusOn } from './switch.js';
+import { juicePlusOn } from '../switches.js';
 
 export type ImpactStyle = 'LIGHT' | 'MEDIUM' | 'HEAVY';
 

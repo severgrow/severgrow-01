@@ -1,7 +1,7 @@
 // NOTHING EXPERIMENTAL ON LIVE, AND THE SKINS ON BOTH ADDRESSES.
 //
 // Live (futasaku.com/) and /test/ are the SAME build at two addresses, so a promote moves code, not a
-// switch: the route is the only gate (web/src/test-route.ts). This proves it on the built product:
+// switch: the route is the only gate (web/src/switches.ts). This proves it on the built product:
 //   * the live address has no Experimental key, even with ?experimental (owner, 2026-11-23:
 //     experimental modes stay on /test, and 2026-12-08: "NOT the experiments");
 //   * OWNER CHANGED THE RULE (2026-12-08, the 0.9 release: "promote /test (including skins ...)"):

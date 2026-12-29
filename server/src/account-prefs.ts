@@ -12,9 +12,6 @@
 //            a newer lesson version replaces an older one (as the device itself does)
 import { ApiError } from './errors.js';
 
-/** Advertised on `/v1/health` so a page can skip the route on an older server. */
-export const ACCOUNT_PREFS_FEATURE = 'account-prefs';
-
 /** The settings that follow the account: exactly the owner's list. Everything else stays per device. */
 // `sfxVolume` joined on 2026-12-01 (sound rework: "one Sound switch + one volume slider, synced with
 // the account like the other settings"). An older server simply drops the field it does not know.
@@ -108,5 +105,3 @@ export const mergePrefs = (a: PrefsDoc, b: PrefsDoc, now: number): PrefsDoc => {
   }
   return { fields, tips: [...new Set([...a.tips, ...b.tips])].sort(), lessons: mergeLessons(a.lessons, b.lessons) };
 };
-
-export const samePrefs = (a: PrefsDoc, b: PrefsDoc): boolean => JSON.stringify(a) === JSON.stringify(b);

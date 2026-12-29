@@ -38,7 +38,6 @@ const REGISTRY = new Map<string, Parts>();
 export const registerMaterial = (name: string, parts: Parts) => REGISTRY.set(name, parts);
 /** Draws one part of a material; quietly does nothing if that material has no such part. */
 export const drawMaterial = (name: MaterialName | string, part: keyof Parts, c: DrawCtx) => REGISTRY.get(name)?.[part]?.(c);
-export const registeredMaterials = () => [...REGISTRY.keys()];
 
 // ---------- shared definitions (built once per board) ----------
 

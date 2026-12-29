@@ -5,7 +5,7 @@ import type { KeyValue } from '../../../server/src/client.js';
 import { RANKED_COPY, UNLOCKS } from '../../../src/strings.js';
 import { readAccountIdentity } from '../logic/account-progress.js';
 import { RANKED_AFTER_DUELS } from '../logic/unlocks.js';
-import { rankedOnRoute } from '../test-route.js';
+import { rankedOnRoute } from '../switches.js';
 import type { RankedApi, StandingWire } from './api.js';
 
 /** `<player id>:<online games finished>`, remembered so an opened Ranked never asks again. */

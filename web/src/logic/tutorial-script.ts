@@ -302,7 +302,6 @@ const TUTORIAL_OPENING = Object.freeze({
 
 export const tutorialLessons = (chapter: number): readonly TutorialLesson[] => lessons[chapter] ?? [];
 export const tutorialLesson = (chapter: number, step: number): TutorialLesson | null => lessons[chapter]?.[step] ?? null;
-export const tutorialChapterId = (chapter: number): TutorialChapterId | null => TUTORIAL_CHAPTER_IDS[chapter] ?? null;
 
 export const resolveLessonTarget = (lesson: TutorialLesson, state: State): LessonTarget | null => {
   if (lesson.focus === 'none' || lesson.action === 'FreeTurn' || lesson.action === 'Opponent') {

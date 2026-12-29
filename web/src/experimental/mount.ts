@@ -4,7 +4,7 @@
 // The screen is built from the menu's own components (`.levels-inner`, `.levels-head`,
 // `.menu-buttons`), and both modes draw on the match's own board and cards (board-host.ts).
 // Everything lives in this folder; removing it and the few wiring lines in main.ts removes the modes.
-import { onTestRoute } from '../test-route.js';
+import { onTestRoute } from '../switches.js';
 import { EXPERIMENTAL_CSS } from './experimental-css.js';
 import { fillIcons } from '../ui/icons.js';
 import type { ExperimentalDeps } from './types.js';

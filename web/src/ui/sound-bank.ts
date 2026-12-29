@@ -228,8 +228,6 @@ export const SOUND_MANIFEST: readonly CueSpec[] = Object.freeze([
   cue('finalTurns', 'body', variants(2, (v) => [...wood(1.1, 70, 0.06, v), ...wood(0.95, 70, 0.055, (v + 1) % 3, 80)])),
 ]);
 
-export const CUE_IDS: readonly string[] = Object.freeze(SOUND_MANIFEST.map((c) => c.id));
-
 /** A stable key for a voice description, so identical voices share one buffer. */
 export const sampleKey = (d: SampleDesc): string =>
   d.kind === 'noise'
@@ -263,12 +261,6 @@ export const PRIME_KEYS: readonly string[] = Object.freeze(primeOrder());
 export const PRIME_BUDGET_MS = 2.5;
 /** The key a missing cue falls back to before the bank has finished filling (always a click). */
 export const PRIME_KEY = PRIME_KEYS[0]!;
-
-/** The click's own voices (press variant 0): the set that must exist before the first gesture
- *  returns. `primeMs` is measured the moment the last of them is baked. */
-export const CLICK_KEYS: readonly string[] = Object.freeze(
-  SOUND_MANIFEST.find((c) => c.id === 'press')!.variants[0]!.map((event) => sampleKey(event.desc)),
-);
 
 function primeOrder(): string[] {
   const ids = ['press', 'tick', 'thud'];

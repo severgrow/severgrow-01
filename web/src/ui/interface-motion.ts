@@ -65,8 +65,6 @@ export const INTERFACE_MOTION = Object.freeze({
   colourOut: 300,
 });
 
-export type SurfaceMotion = Readonly<typeof INTERFACE_MOTION>;
-
 /** Per-call overrides. Surfaces may travel less on a phone; they may not invent new tokens. */
 export type SurfaceOptions = {
   /** Default `INTERFACE_MOTION.open` / `.close`. */

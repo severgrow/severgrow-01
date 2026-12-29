@@ -13,18 +13,6 @@ import { playGame } from '../../../src/sim/run.js';
 import { PALETTE, RecordedFx } from './recorded.js';
 import type { PaletteName, PlayOpts } from './recorded.js';
 
-/** What each sound replaced (the recording the game played before Phase 3), for A/B. */
-export const OLD_TAKE: Partial<Record<PaletteName, string>> = {
-  key: 'ui_press_04', card: 'ui_key_01', hex: 'rock_click_03', toggleOn: 'ui_flick_01', toggleOff: 'ui_flick_02', close: 'ui_tape_close_04',
-  undo: 'ui_flick_02', illegal: 'metal_dull_03', done: 'wood_click_01', draw: 'card_flick_01', drawPile: 'card_fan_cards_01', deal: 'card_fan_01',
-  throw: 'wood_drop_04', land: 'tile_land_01', landTake: 'tile_land_01', gold: 'glass_tap_03', strengthen: 'wood_stack_02', timer: 'glass_tap_soft_02',
-  finalTurns: 'glass_tap_soft_01', notify: 'glass_tap_03', chatIn: 'glass_tap_soft_02', seedTick: 'glass_tap_03', cutTick: 'glass_tap_soft_02',
-  closing: 'wood_stack_02', coins: 'coins_04', bloomCard: 'wood_stack_10', bloom: 'wood_block_drop_01', cut: 'wood_drop_heavy_03',
-  cutBig: 'wood_drop_heavy_03', cutMe: 'metal_dull_03', bomb: 'wood_drop_heavy_04', blast: 'wood_drop_heavy_03', turn: 'glass_ring_01',
-  matchFound: 'wood_block_drop_01', win: 'coins_04', lose: 'metal_dull_01', dealCard: 'card_fan_01', landTop: 'tile_land_01',
-  bloomGrand: 'wood_block_drop_01', cutHuge: 'wood_drop_heavy_03', winGrand: 'coins_04',
-};
-
 export type LabCue = { at: number; name: PaletteName; step?: number; theirs?: boolean };
 
 /** One real bot game as a list of sounds at the game's own pace (seat 0 is "me"). Pure. */
@@ -106,10 +94,6 @@ export const mountSoundLab = (): void => {
     const t = tweak[name];
     fx.play(name, { ...opts, ...(theirs || opts.theirs ? { theirs: true } : {}), gain: (opts.gain ?? 1) * (t?.gain ?? 1), semis: (opts.semis ?? 0) + (t?.semis ?? 0) });
   };
-  const old = (name: PaletteName) => {
-    const take = OLD_TAKE[name];
-    if (take) void new Audio(new URL(`audio/sfx/${take}.mp3`, document.baseURI).href).play().catch(() => undefined);
-  };
   const el = <K extends keyof HTMLElementTagNameMap>(tag: K, text = '', parent: HTMLElement = root): HTMLElementTagNameMap[K] => {
     const e = document.createElement(tag);
     if (text) e.textContent = text;
@@ -159,8 +143,6 @@ export const mountSoundLab = (): void => {
     el('b', name, label);
     el('small', `${voice.layer} · ${voice.file}${'also' in voice ? ` (+${voice.also.length} in rotation)` : ''}`, label);
     button('Play', () => play(name, 'pitch' in voice ? { step: 0 } : {}), row);
-    const ab = button('Old', () => old(name), row);
-    if (!OLD_TAKE[name]) ab.disabled = true;
     const slider = (what: 'gain' | 'semis', min: number, max: number, step: number, start: number, show: (v: number) => string) => {
       const line = el('label', '', row);
       line.className = 'sl';

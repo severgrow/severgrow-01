@@ -1,7 +1,7 @@
 # Ranked (2026-12-27)
 
 Owner: "plan how face down and ranked would be unlocked gradually", then "Yes, on test". **Built, on /test only**
-(`RANKED_LIVE` in `web/src/test-route.ts`). The server's half runs on the one server both addresses share; a page
+(`RANKED_LIVE` in `web/src/switches.ts`). The server's half runs on the one server both addresses share; a page
 on futasaku.com never asks it for anything.
 
 ## In plain words

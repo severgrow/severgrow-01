@@ -36,8 +36,6 @@ export const seedStoneCrop = (owner: Player, strength: number) => {
   return { x: (x0+x1-size)/2, y, size, height: bottom - y, offsetY: y - top };
 };
 
-/** The back of a stone (Face Down): one picture for every number, so its shape gives nothing away. */
-export const STONE_BACK = backUrl;
 const fitStoneArt = (art: SVGSVGElement, owner: Player, strength: number) => {
   const image = art.querySelector('image'), back = strength === 0;
   if (image && (image.getAttribute('href') === backUrl) !== back) {

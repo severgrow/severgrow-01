@@ -35,7 +35,7 @@ import type { BoardView } from '../ui/board.js';
 import type { Sound } from '../ui/sound.js';
 import { vibrate } from '../ui/sound.js';
 import { setCampaignSkins, setPracticeOpponent } from '../ui/skinChoice.js';
-import { juicePlusOn } from '../juice-plus/switch.js';
+import { juicePlusOn } from '../switches.js';
 import { CUE_BUZZ } from '../juice-plus/planet-grow.js';
 import { $, BOT, HUMAN, store } from './shared.js';
 import type { CoachProgress, OnlineLobbyCtl } from './shared.js';

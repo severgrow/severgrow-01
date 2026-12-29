@@ -169,9 +169,6 @@ export const RIVAL_CONFIGS_V012: Record<Rival, LevelConfig> = Object.freeze({
   12: { ...PLANNER, style: 'patient', styleWeight: 1, holdChance: 0.12, holdMargin: 4, fruitPatience: 4, candidates: 8, searchIterations: 8, replyWeight: 0.4, dangerWeight: 0.6, pressureWeight: 0.3, endgame: 12 },
 }) as Record<Rival, LevelConfig>;
 
-/** Any bot's knobs: a ladder level or a rival. */
-export const configFor = (level: BotLevel): LevelConfig => (isRival(level) ? RIVAL_CONFIGS[level] : LEVEL_CONFIGS[level]);
-
 /** A 32-bit seed for the bot's choices, from public numbers only (FNV-1a over the inputs). */
 export const botSeed = (gameSeed: number, level: number, turnNumber: number, actionIndex: number): number => {
   let h = 2166136261;

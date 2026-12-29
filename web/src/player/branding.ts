@@ -1,19 +1,9 @@
 // Owner brand pack (2026-11-07): pure-vector SVGs — never redraw letterforms.
-//   PAINT  → home-screen menu only (true vector paint SVG; CSS drop-shadow OK)
-//   PLAIN  → small logos in menus / in-game / everywhere else
-//   HEX    → app icon + card back (SVG rasterised offline)
-//   FAVICON tree-hex → the page icon only (index.html). Do not import that PNG here: it is
-//   ~710KB and nothing in the app reads it, so an import would ship it inside the JS bundle.
-import paintUrl from '../assets/brand/paint-wordmark.svg?url';
-// The home menu shows the PAINT mark as ONE image rendered from that vector at 4x its largest size
-// (owner, 2026-11-08: the desktop menu showed the brush grain as rectangles behind the letters, which
-// "should never happen"). WebKit can paint the SVG's clipped grain group without its clip; a 4x render
-// of the same vector is just as sharp on a retina screen and cannot come apart. 107 KB (the SVG: 528 KB).
-import paintMenuUrl from '../assets/brand/paint-wordmark-4x.webp?url';
-// EXPERIMENT (owner, 2026-11-09: "replace the paint logo in main menu with the new plain one"): the
-// home menu shows the PLAIN mark, cropped to the paint mark's own box (27 59 1995 565) so the lockup
-// keeps its size and place. One solid fill, no grain group, so nothing can come apart in WebKit.
-// The PAINT render stays shipped (paintMenuUrl) so the experiment is one line to undo.
+//   PLAIN  → every wordmark, the home menu included (owner, 2026-11-09: "replace the paint logo in
+//            main menu with the new plain one"). The menu's file is the same paths cropped to the old
+//            paint mark's box (27 59 1995 565): one solid fill, so nothing can come apart in WebKit.
+//   HEX    → app icon + card back (rasterised offline)
+// The PAINT mark and the page icon's master are in art/brand/: nothing in the game reads them.
 import plainMenuUrl from '../assets/brand/plain-wordmark-menu.svg?url';
 import plainUrl from '../assets/brand/plain-wordmark.svg?url';
 import { bestFit, boardUnits } from '../logic/layout.js';
@@ -22,10 +12,7 @@ import brandingCss from './branding.css?inline';
 
 /** PLAIN wordmark URL — shared by replay video / poster exports and small HUD marks. */
 export const WORDMARK_URL: string = plainUrl;
-/** Home-menu PAINT mark (true vector SVG). */
-export const PAINT_URL: string = paintUrl;
-
-/** PLAIN wordmark viewBox width÷height (`-28 11 2106 662`). The home PAINT box is tighter: 1995×565. */
+/** PLAIN wordmark viewBox width÷height (`-28 11 2106 662`). The home menu's box is tighter: 1995×565. */
 export const WORDMARK_ASPECT = 2106 / 662;
 
 export const BRANDING_CSS = brandingCss;
@@ -78,7 +65,7 @@ export function polishLayout(layout: Layout, v: Viewport, radius: number): Layou
 }
 
 /** Build an SVG wrapping a mark so existing callers that expect SVGSVGElement keep working. */
-function markSvg(id: string, href: string, accessible: boolean, wide: boolean, paint = false): SVGSVGElement {
+function markSvg(id: string, href: string, accessible: boolean, wide: boolean): SVGSVGElement {
   const ns = 'http://www.w3.org/2000/svg';
   const svg = document.createElementNS(ns, 'svg');
   const width = wide ? 2106 : 1254, height = wide ? 662 : 1254;
@@ -96,26 +83,11 @@ function markSvg(id: string, href: string, accessible: boolean, wide: boolean, p
   image.setAttribute('y', '0');
   image.setAttribute('width', String(width));
   image.setAttribute('height', String(height));
-  if (paint) image.setAttribute('class', 'paint-mark');
   svg.append(image);
   return svg;
 }
 
-/** Home-menu PAINT mark as an <img> so the CSS drop-shadow filter applies cleanly. */
-function paintMarkImg(): HTMLImageElement {
-  const img = document.createElement('img');
-  img.className = 'paint-mark';
-  img.src = paintMenuUrl;
-  img.alt = '';
-  img.width = 2000;
-  img.height = 566;
-  img.setAttribute('aria-hidden', 'true');
-  img.decoding = 'async';
-  img.draggable = false;
-  return img;
-}
-
-/** Home-menu PLAIN mark (the 2026-11-09 experiment), same box and shadow as the paint one. */
+/** The home menu's mark. An <img>, so the CSS drop-shadow applies cleanly. */
 function plainMarkImg(): HTMLImageElement {
   const img = document.createElement('img');
   img.className = 'plain-mark';
@@ -128,13 +100,10 @@ function plainMarkImg(): HTMLImageElement {
   img.draggable = false;
   return img;
 }
-/** The paint mark, kept for the experiment's undo. */
-export const homePaintMark = paintMarkImg;
 
 export function drawLogo(_kanji = false) {
   const container = document.getElementById('logo');
   if (!container) return;
-  // Home screen menu: the PLAIN mark (owner experiment, 2026-11-09; was PAINT since 2026-11-07).
   container.replaceChildren(plainMarkImg());
 }
 

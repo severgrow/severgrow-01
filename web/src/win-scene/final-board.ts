@@ -10,7 +10,7 @@ import './final-board.css';
 import type { Player, Terrain, Tile } from '../../../src/engine/index.js';
 import { SLAB } from '../ui/depth/data.js';
 import { DEPTH_ON } from '../ui/depth/pieces.js';
-import { winSceneOnRoute } from '../test-route.js';
+import { winSceneOnRoute } from '../switches.js';
 
 export type FinalPosition = { board: Record<string, Tile | null>; terrain: Record<string, Terrain>; coords: readonly string[]; me: Player };
 /** How long the place may stay empty before the diagram is shown after all. */

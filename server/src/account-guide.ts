@@ -31,6 +31,3 @@ export const mergeAccountGuide = (a: AccountGuideWire, b: AccountGuideWire): Acc
   seen: [...new Set([...a.seen, ...b.seen])].sort().slice(0, MAX_BEATS),
   games: Math.max(a.games, b.games),
 });
-
-export const sameAccountGuide = (a: AccountGuideWire, b: AccountGuideWire): boolean =>
-  a.games === b.games && a.seen.length === b.seen.length && a.seen.every((x, i) => x === b.seen[i]);

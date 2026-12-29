@@ -10,7 +10,7 @@ import type { Advice } from '../../../src/playtest/coach.js';
 import { BLOOM, OPP } from '../../../src/strings.js';
 import { IS_FUTA04 } from '../channel.js';
 import { PAINT_RESOLVE, paintResolve } from '../juice-plus/paint-resolve.js';
-import { juicePlusOn } from '../juice-plus/switch.js';
+import { juicePlusOn } from '../switches.js';
 import type { Lesson } from '../lessons/lessons.js';
 import type { AnimQueue, Step } from '../logic/anim.js';
 import { bloomEndpoints, deskClick, deskHover, deskShape, deskTrace, drawNext, drawStarts, endpointBloom, hexAtPoint, hexesAlong, paintDragBegin, paintEnter, paintGhost, paintMatch, paintProblem, paintRetarget, paintTap, suggestBloom, unavailable } from '../logic/draw.js';

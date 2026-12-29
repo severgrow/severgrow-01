@@ -10,7 +10,7 @@ import { readFileSync, readdirSync, statSync, existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { WORDMARK_URL, PAINT_URL, createHudBrandMark, homePaintMark, mountBranding } from '../src/player/branding.js';
+import { WORDMARK_URL, createHudBrandMark, mountBranding } from '../src/player/branding.js';
 import { mountRootFlags } from '../src/ui/root-flags.js';
 import { descendantsOf, listenerBag, makeEl, type FakeEl } from './helpers/fake-dom.js';
 import { mainSource } from './helpers/main-source.js';
@@ -99,15 +99,15 @@ const brandPage = (o: { quad?: boolean; inGame?: boolean; bigSize?: string } = {
 afterEach(() => { vi.unstubAllGlobals(); });
 
 describe('owner brand pack roles', () => {
-  it('ships the owner pure-vector SVGs plus tree-only favicon and HEX PNG derivative', () => {
+  it('keeps the owner pure-vector SVGs: the ones the game shows beside it, the masters in art/brand', () => {
     for (const name of [
-      'src/assets/brand/favicon-tree-hex.png',
       'src/assets/brand/plain-wordmark.svg',
-      'src/assets/brand/paint-wordmark.svg',
       'src/assets/brand/hex-emblem.svg',
-      'src/assets/brand/hex-emblem.png',
-      'src/assets/brand/plain-wordmark.png',
+      '../art/brand/paint-wordmark.svg',
+      '../art/brand/favicon-tree-hex.png',
     ]) expect(existsSync(join(root, name)), name).toBe(true);
+    // Every page and phone app used to carry a second copy of them (1.6 MB) that nothing opened.
+    expect(existsSync(join(root, 'public/brand'))).toBe(false);
   });
 
   it('tab icon: edge to edge, cream wins a dark browser and off-black is the light fallback (owner, 2026-11-20)', () => {
@@ -135,19 +135,18 @@ describe('owner brand pack roles', () => {
   });
 
   it('PAINT and PLAIN SVGs are pure vector (no embedded raster)', () => {
-    for (const name of ['src/assets/brand/plain-wordmark.svg', 'src/assets/brand/paint-wordmark.svg', 'src/assets/brand/hex-emblem.svg']) {
+    for (const name of ['src/assets/brand/plain-wordmark.svg', '../art/brand/paint-wordmark.svg', 'src/assets/brand/hex-emblem.svg']) {
       const svg = read(name);
       expect(svg, name).not.toMatch(/<image|data:image/);
       expect(svg, name).toMatch(/<path/);
     }
-    expect(read('src/assets/brand/paint-wordmark.svg').match(/<path/g)?.length ?? 0).toBeGreaterThanOrEqual(90);
+    expect(read('../art/brand/paint-wordmark.svg').match(/<path/g)?.length ?? 0).toBeGreaterThanOrEqual(90);
   });
 
-  it('maps PAINT SVG to the home menu and PLAIN SVG to small marks', () => {
+  it('shows the PLAIN mark on every small mark', () => {
     // A mark's address is its file's path, or (inlined) the picture itself, known by its own box.
     const shows = (url: string, file: string, box: string) => url.includes(file) || decodeURIComponent(url).includes(`viewBox='${box}'`) || decodeURIComponent(url).includes(`viewBox="${box}"`);
     expect(shows(WORDMARK_URL, 'plain-wordmark.svg', '-28 11 2106 662'), 'the shared wordmark is PLAIN').toBe(true);
-    expect(shows(PAINT_URL, 'paint-wordmark.svg', '27 59 1995 565'), 'the paint mark is PAINT').toBe(true);
     expect(shows(WORDMARK_URL, 'paint-wordmark.svg', '27 59 1995 565')).toBe(false);
     // every small mark is the PLAIN picture, whole, in the wordmark's own box
     brandPage();
@@ -267,28 +266,6 @@ describe('owner brand pack roles', () => {
     expect(existsSync(join(root, 'src/assets/brand/paint-wordmark-3x.png'))).toBe(false);
     expect(existsSync(join(root, 'src/assets/brand/paint-wordmark-shadow-3x.png'))).toBe(false);
     expect(existsSync(join(root, 'src/assets/brand/paint-wordmark-shadow.png'))).toBe(false);
-  });
-});
-
-describe('the home PAINT mark cannot come apart (owner, 2026-11-08)', () => {
-  it('is one 4x render of the vector: wide enough for a retina desktop menu, and small', async () => {
-    const { readFileSync, statSync } = await import('node:fs');
-    const { fileURLToPath } = await import('node:url');
-    const file = fileURLToPath(new URL('../src/assets/brand/paint-wordmark-4x.webp', import.meta.url));
-    const buf = readFileSync(file);
-    // RIFF....WEBP, VP8L/VP8X: width from the VP8X header (24-bit, little-endian, +1)
-    expect(buf.subarray(0, 4).toString()).toBe('RIFF');
-    expect(buf.subarray(8, 12).toString()).toBe('WEBP');
-    const chunk = buf.subarray(12, 16).toString();
-    const width = chunk === 'VP8X' ? 1 + buf.readUIntLE(24, 3) : 0;
-    expect(width).toBeGreaterThanOrEqual(1800); // the desktop menu shows it at ~450 px, x4
-    expect(statSync(file).size).toBeLessThan(200_000);
-    // the image the paint mark shows is that render, not the SVG
-    brandPage();
-    const img = homePaintMark() as unknown as FakeEl & { src: string };
-    expect(img.tag).toBe('img');
-    expect(img.src.includes('paint-wordmark-4x.webp') || img.src.startsWith('data:image/webp')).toBe(true);
-    expect(img.src).not.toBe(PAINT_URL);
   });
 });
 

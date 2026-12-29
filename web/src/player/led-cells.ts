@@ -60,15 +60,6 @@ export const GLYPH_CHARS: ReadonlySet<string> = new Set(Object.keys(GLYPHS));
 
 export type LedTone = 'amber' | 'red' | 'green' | 'ivory' | 'pink' | 'cyan' | 'score';
 
-/**
- * THE SCORE IS NEUTRAL (owner, 2026-10-20: "the owner does not like the green and red on the
- * points"). The resting face reads "12:8"; it used to paint your digits green and theirs red, so
- * the two numbers looked like good/bad or two colour-coded teams. Now both sides use ONE cream —
- * the palette's own ivory, the brightest quiet ink the display has — and the two numbers are told
- * apart by POSITION (either side of the separator) and the separator itself, never by hue.
- * Ownership colour is untouched everywhere it means something: tiles, territory, outcome tones.
- */
-export const SCORE_INK: LightTone = 'ivory';
 /** The separator keeps the warm amber punctuation it always had; it is not a player's colour. */
 export const SCORE_SEPARATOR_INK: LightTone = 'amber';
 /**

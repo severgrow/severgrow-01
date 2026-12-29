@@ -3,7 +3,7 @@
 Owner: "see if lessons from 1-10 levels could be contained in 3 games instead ... the tutorial feels long.
 Game should look very simple to start with, easy to learn and depth should be added as people go."
 
-Two switches in `web/src/test-route.ts`: `SHORT_COURSE_LIVE`, `GRADUAL_MODES_LIVE`.
+Two switches in `web/src/switches.ts`: `SHORT_COURSE_LIVE`, `GRADUAL_MODES_LIVE`.
 
 ## Three games
 

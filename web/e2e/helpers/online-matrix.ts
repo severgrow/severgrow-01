@@ -248,9 +248,6 @@ export const DEVICES: readonly DeviceProfile[] = Object.freeze([
   },
 ] as const);
 
-export const deviceById = (id: string): DeviceProfile | undefined =>
-  DEVICES.find((d) => d.id === id);
-
 // ---------------------------------------------------------------------------- results
 
 export type Check = { name: string; ok: boolean; note?: string };
@@ -911,16 +908,6 @@ export const readMatchListDeadline = async (
   }
 };
 
-export const readDisplayState = async (
-  session: Session,
-): Promise<{ phase: string; actor: number; hand: number; turnNumber: number } | null> =>
-  session.page.evaluate(() => {
-    const hook = (window as unknown as { __severgrow?: { state: () => null | { phase: string; actor: number; hand: unknown[]; turnNumber: number } } }).__severgrow;
-    const state = hook?.state();
-    if (!state) return null;
-    return { phase: state.phase, actor: state.actor, hand: state.hand.length, turnNumber: state.turnNumber };
-  });
-
 export const canUndo = async (session: Session): Promise<boolean> =>
   session.page.evaluate(() => !!(window as unknown as { __severgrow?: { canUndo: () => boolean } }).__severgrow?.canUndo());
 
@@ -971,11 +958,6 @@ export const drawViaDeck = async (session: Session, useTouch = false): Promise<b
   }
   return false;
 };
-
-export const displayPhase = async (session: Session): Promise<string> =>
-  session.page.evaluate(
-    () => (window as unknown as { __severgrow?: { state: () => null | { phase: string } } }).__severgrow?.state()?.phase ?? '',
-  );
 
 export type EndTurnResult = { ok: boolean; steps: string[] };
 
@@ -1330,9 +1312,4 @@ export const parseRemainingMs = (label: string): number | null => {
     (minutes ? Number(minutes[1]) * 60_000 : 0) +
     (seconds ? Number(seconds[1]) * 1000 : 0)
   );
-};
-
-export const jsonLeaks = (haystack: unknown, needles: number[]): number[] => {
-  const text = JSON.stringify(haystack);
-  return needles.filter((id) => text.includes(`"id":${id}`));
 };

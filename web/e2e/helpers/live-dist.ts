@@ -23,8 +23,6 @@ import { spawn } from 'node:child_process';
 import { servePreview, closePreview } from './preview-port.js';
 import type { ServedPreview } from './preview-port.js';
 
-/** The legacy suites' own output directory (a sibling of `web/dist`, like `web/dist-campaign`). */
-export const LIVE_DIST = 'web/dist-live';
 /** The same directory as vite names it: relative to the config root (`web/`). */
 const LIVE_DIST_OUT_DIR = 'dist-live';
 

@@ -19,7 +19,7 @@ import { chromium } from 'playwright-core';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const brand = join(root, 'web/src/assets/brand');
-const publicBrand = join(root, 'web/public/brand');
+const art = join(root, 'art/brand');
 const iconsDir = join(root, 'web/src/assets/futa04-icons');
 const cardsDir = join(root, 'web/src/assets/cards');
 
@@ -27,7 +27,7 @@ const CHROME = process.env.PW_CHROMIUM
   || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
 
 const PLAIN_SVG = join(brand, 'plain-wordmark.svg');
-const PAINT_SVG = join(brand, 'paint-wordmark.svg');
+const PAINT_SVG = join(art, 'paint-wordmark.svg');
 const HEX_SVG = join(brand, 'hex-emblem.svg');
 
 /** Render an SVG file to a PNG buffer at the given CSS pixel size (deviceScaleFactor 1). */
@@ -73,26 +73,23 @@ const browser = await chromium.launch({
 try {
   const page = await browser.newPage();
   mkdirSync(brand, { recursive: true });
-  mkdirSync(publicBrand, { recursive: true });
+  mkdirSync(art, { recursive: true });
   mkdirSync(iconsDir, { recursive: true });
 
   // PLAIN / PAINT viewBox is 2106×662. Ship crisp PNG fallbacks for OG / email / canvas.
   const plainW = 1053, plainH = 331; // 0.5× viewBox — sharp at HUD and OG sizes
   const plainPng = await rasterSvg(page, PLAIN_SVG, plainW, plainH);
-  writeFileSync(join(brand, 'plain-wordmark.png'), Buffer.from(plainPng, 'base64'));
-  copyFileSync(join(brand, 'plain-wordmark.png'), join(publicBrand, 'plain-wordmark.png'));
+  writeFileSync(join(art, 'plain-wordmark.png'), Buffer.from(plainPng, 'base64'));
   console.log(`plain-wordmark.png ${plainW}×${plainH}`);
 
   const paintPng = await rasterSvg(page, PAINT_SVG, plainW, plainH);
-  writeFileSync(join(brand, 'paint-wordmark.png'), Buffer.from(paintPng, 'base64'));
-  copyFileSync(join(brand, 'paint-wordmark.png'), join(publicBrand, 'paint-wordmark.png'));
-  console.log(`paint-wordmark.png ${plainW}×${plainH} (archive / OG fallback; live UI uses SVG)`);
+  writeFileSync(join(art, 'paint-wordmark.png'), Buffer.from(paintPng, 'base64'));
+  console.log(`paint-wordmark.png ${plainW}×${plainH} (archive)`);
 
-  // HEX emblem → square PNG master for icons + public brand copy.
+  // HEX emblem → square PNG master for icons.
   const hexSize = 1024;
   const hexPng = await rasterSvg(page, HEX_SVG, hexSize, hexSize);
-  writeFileSync(join(brand, 'hex-emblem.png'), Buffer.from(hexPng, 'base64'));
-  copyFileSync(join(brand, 'hex-emblem.png'), join(publicBrand, 'hex-emblem.png'));
+  writeFileSync(join(art, 'hex-emblem.png'), Buffer.from(hexPng, 'base64'));
   console.log(`hex-emblem.png ${hexSize}×${hexSize}`);
 
   // Also refresh the compatibility emblem webp the older icon script accepted.
@@ -138,10 +135,6 @@ try {
   writeFileSync(join(cardsDir, 'back.webp'), Buffer.from(card, 'base64'));
   console.log('cards/back.webp stamped with hex-emblem.svg');
 
-  // Public + src SVG copies stay in sync (already copied by the ship step; re-copy for safety).
-  for (const name of ['plain-wordmark.svg', 'paint-wordmark.svg', 'hex-emblem.svg']) {
-    copyFileSync(join(brand, name), join(publicBrand, name));
-  }
 } finally {
   await browser.close();
 }

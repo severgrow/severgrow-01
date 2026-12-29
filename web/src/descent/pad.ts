@@ -2,7 +2,7 @@
 // The Planet belongs to the online layer and the board to the game; neither may import the other, so
 // they meet here: the online layer says how to take its globe, the descent takes it when a match opens,
 // and the match leaves behind the place on screen the globe should rise from when it is over.
-import { descentOnRoute } from '../test-route.js';
+import { descentOnRoute } from '../switches.js';
 
 /** A tile's place on screen: its centre and the distance to its neighbour's centre, CSS px. */
 export type Berth = { x: number; y: number; tilePx: number };

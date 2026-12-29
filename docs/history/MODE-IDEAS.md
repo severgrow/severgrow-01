@@ -1,5 +1,7 @@
 # Ten ideas for a mode or more depth (2026-12-25)
 
+> The tool was removed on 2026-12-29, after the owner's answer. It is in git history: `git show c064b8ab:src/sim/twists.ts`.
+
 Owner: "explore another 10 ideas for a different mode, expansion, addition, or added depth, so we pick best 1-3
 and build those. They must genuinely add interesting things to the game without making it much more confusing."
 **Nothing here is in the game.** Code: `src/sim/twists.ts`, rules pinned in `tests/sim/twists.test.ts`. The Middle and The

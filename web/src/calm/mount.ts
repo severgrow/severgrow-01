@@ -1,7 +1,7 @@
-// Plays what calm/plan.ts plans (CALM_LIVE in test-route.ts). One per page, wired in main.ts:
+// Plays what calm/plan.ts plans (CALM_LIVE in switches.ts). One per page, wired in main.ts:
 // the board's render calls `turn` when it is at rest, a heavy blow calls `gust`.
 import './calm.css';
-import { calmOnRoute } from '../test-route.js';
+import { calmOnRoute } from '../switches.js';
 import type { TerritoryId } from '../ui/forestAsh.js';
 import { feelGradientId, feelShapePath, paintFeelGradients, SKIN_FEEL } from '../ui/skin-feel.js';
 import { breathFrames, CALM, cloudOn, cloudPath, gustFrames, pick } from './plan.js';

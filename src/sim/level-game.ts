@@ -55,28 +55,6 @@ export const playLevelGame = (
   };
 };
 
-/** Plays `games` games from `firstSeed`, and — when `swapSeats` — each one again with the seats swapped. */
-export const runLevelBatch = (
-  o: {
-    games: number;
-    firstSeed: number;
-    /** Seed step between games, so a sweep can walk the deal without repeating a game. */
-    seedStep?: number;
-    levels: [Level, Level];
-    config?: Partial<RulesConfig>;
-    swapSeats?: boolean;
-  },
-): LevelGameResult[] => {
-  const out: LevelGameResult[] = [];
-  const step = o.seedStep ?? 1;
-  for (let i = 0; i < o.games; i++) {
-    const seed = o.firstSeed + i * step;
-    out.push(playLevelGame(seed, o.levels, o.config));
-    if (o.swapSeats) out.push(playLevelGame(seed, [o.levels[1], o.levels[0]], o.config));
-  }
-  return out;
-};
-
 /** A compact win/draw tally for a batch. */
 export type Tally = {
   games: number;

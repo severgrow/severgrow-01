@@ -101,7 +101,7 @@ sheets/                      the individual contact-sheet pictures
 
 Each video is rendered headlessly frame by frame from the same page (`record=1`, `seek(ms)`) and
 then encoded. The sound is mixed by ffmpeg from the SAME plan the page plays
-(`window.__clip.plan().sounds`), using the game's own recorded takes from `web/public/audio/sfx/`.
+(`window.__clip.plan().sounds`), using the game's own sounds from `web/public/audio/fx/`.
 
 ## Tests
 

@@ -33,11 +33,3 @@ export const graceSpentBetween = (before: MatchRecord | null, after: MatchRecord
   if (!before) return false;
   return after.graceUsed[0] !== before.graceUsed[0] || after.graceUsed[1] !== before.graceUsed[1];
 };
-
-/** Which seat most recently spent a grace (the seat whose count grew), or null. */
-export const graceSeatBetween = (before: MatchRecord | null, after: MatchRecord): Player | null => {
-  if (!before) return null;
-  if (after.graceUsed[1] > before.graceUsed[1]) return 1;
-  if (after.graceUsed[0] > before.graceUsed[0]) return 0;
-  return null;
-};

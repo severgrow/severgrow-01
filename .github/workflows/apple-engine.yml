@@ -2,8 +2,8 @@ name: Apple's engine (long sitting)
 
 # THE GAME ON APPLE'S OWN BROWSER ENGINE. Every other "iPhone engine" check runs WebKit's Linux build, which
 # draws with a different library (Skia) than an iPhone does. This one runs on a GitHub Mac: a new player's
-# three games and then level after level on one page, this build beside the live one, with the memory each
-# holds. A Mac uses the free minutes about ten times faster than Linux, so it runs only for a release
+# three games by taps alone (short-course-ios), then level after level on one page, this build beside the live
+# one, with the memory each holds. A Mac uses the free minutes about ten times faster than Linux, so it runs only for a release
 # branch, when the check itself changes, or by hand. Nothing here touches a live server.
 on:
   workflow_dispatch:
@@ -63,3 +63,6 @@ jobs:
       - name: Play
         continue-on-error: ${{ matrix.build == 'live' }}
         run: LABEL='${{ matrix.what }}' START=${{ matrix.start }} GAMES=${{ matrix.games }} FUTA_DIST="$RUNNER_TEMP/dist" node --import tsx web/e2e/long-sitting.ts
+      - name: The first three games, by taps alone
+        if: matrix.what == 'a new player'
+        run: FUTA_DIST="$RUNNER_TEMP/dist" node --import tsx --import ./scripts/browser-ci-errors.mjs web/e2e/short-course-ios.ts

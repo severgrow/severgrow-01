@@ -114,7 +114,7 @@ describe('a Bomb breaks a tile into what it is made of', () => {
     const slow = breakPieces('void', 0, 0, 2)[3]!, normal = breakPieces('void', 0, 0, 1)[3]!;
     expect(slow.ms).toBe(normal.ms * 2);
     expect(slow.delay).toBe(normal.delay * 2);
-    for (const file of ['break.ts', 'mount.ts', 'switch.ts']) {
+    for (const file of ['break.ts', 'mount.ts']) {
       const source = readFileSync(new URL(`../src/moments/${file}`, import.meta.url), 'utf8');
       expect(source, file).not.toMatch(/Math\.random|Date\.now|requestAnimationFrame|setInterval|setTimeout/);
     }

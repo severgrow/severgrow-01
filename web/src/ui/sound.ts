@@ -12,7 +12,7 @@ import { lightPattern } from '../juice-plus/haptic-rules.js';
 import { playNative } from '../juice-plus/native-haptics.js';
 import { PLANET_GROW } from '../juice-plus/planet-grow.js';
 import { TOUCH, touchOnce } from '../juice-plus/touch-sound.js';
-import { juicePlusOn } from '../juice-plus/switch.js';
+import { juicePlusOn } from '../switches.js';
 import { pitchJitter } from '../logic/feedback.js';
 import { countFigure, goldFigure } from '../logic/sound-play.js';
 import { LIMITER, busGains } from '../logic/audio.js';

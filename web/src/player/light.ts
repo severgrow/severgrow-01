@@ -194,8 +194,5 @@ export const restoreDisplayLight = (): LightSpec => publishLight(displayTone);
 /** The tone currently published (amber until the display says otherwise). */
 export const activeLightTone = (): LightTone => published ?? 'amber';
 
-/** The contract currently published, for canvas work that cannot read CSS variables. */
-export const activeLight = (): LightSpec => LIGHT_TONES[activeLightTone()];
-
 /** Test-only reset, so a suite can start from a known publication. */
 export const resetLightForTests = () => { published = null; displayTone = 'amber'; };

@@ -3,7 +3,7 @@
 Owner decisions, 2026-11-20, rewritten 2026-12-03 ("SKINS. we finish skins"). **Live since 0.9**
 (owner, 2026-12-08: "promote /test (including skins but NOT the experiments)"): futasaku.com and
 /test/ show the same picker, boards and eight-set planet. They were /test only from 2026-11-23 until
-then; `SKINS_LIVE` in `web/src/test-route.ts` is the one switch that takes them back.
+then; `SKINS_LIVE` in `web/src/switches.ts` is the one switch that takes them back.
 
 ## The eight skins, plus Colour
 

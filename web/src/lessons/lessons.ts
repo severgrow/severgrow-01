@@ -8,7 +8,7 @@
 // So any other legal move keeps working: the next beat is simply read from wherever the game now is.
 // docs/game/LESSON-SCRIPTS.md is the same script in prose; the tests keep them in step.
 import {
-  apply, coordKey, hexDistance, homeCoord, isStrangled, legalActions, neighbors, parseKey, viewFor,
+  apply, coordKey, hexDistance, homeCoord, isStrangled, legalActions, neighbors, viewFor,
 } from '../../../src/engine/index.js';
 import type { Action, Card, Coord, Event, State } from '../../../src/engine/index.js';
 import { COURSE as C, LESSON as W } from '../../../src/strings.js';
@@ -1209,6 +1209,3 @@ export const presentedLessonBeat = (beat: Beat | null, tier: LessonTier): Beat |
   if (tier === 'silent') return null;
   return beat;
 };
-
-/** Unused-for-now helper kept beside the board reader: the key of a coordinate string. */
-export const normKey = (k: string): string => coordKey(parseKey(k));

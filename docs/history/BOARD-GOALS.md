@@ -1,5 +1,7 @@
 # The Middle and The Edge — tested with bots (2026-12-25)
 
+> The tool was removed on 2026-12-29, after the owner's answer. It is in git history: `git show c064b8ab:src/sim/goals.ts`.
+
 Two mode ideas from the owner ("surrounding the middle tile to win, or having more tiles on the outskirts
 of the board"), played by bots before anything is drawn. **Nothing here is in the game**, and the normal
 rules and the game's bots are untouched. The code is `src/sim/goals.ts`; its rules are pinned in

@@ -1,13 +1,13 @@
 #!/usr/bin/env node
-// Approved source: web/src/assets/futasaku-primary-logo.svg (owner-supplied, unchanged).
+// Approved source: art/brand/futasaku-primary-logo.svg (owner-supplied, unchanged).
 // Keep established raster canvas sizes for replay exports and older brand tooling.
 // Run this, build-app-icons.mjs, then build-email-wordmark.mjs when replacing the source.
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright-core';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
-const source = readFileSync(`${root}web/src/assets/futasaku-primary-logo.svg`);
+const source = readFileSync(`${root}art/brand/futasaku-primary-logo.svg`);
 const browser = await chromium.launch({
   executablePath: process.env.PW_CHROMIUM || undefined, args: ['--no-sandbox'],
 });
@@ -57,6 +57,4 @@ try {
     frame: `data:image/webp;base64,${readFileSync(`${root}web/src/assets/cards/back-frame.webp`).toString('base64')}`,
   });
   writeFileSync(`${root}web/src/assets/cards/back.webp`, Buffer.from(card, 'base64'));
-  mkdirSync(`${root}web/public/brand`, { recursive: true });
-  writeFileSync(`${root}web/public/brand/futasaku-primary-logo.svg`, source);
 } finally { await browser.close(); }

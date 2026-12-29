@@ -1,7 +1,7 @@
 # Face Down
 
 Owner, 2026-12-25: "Yeah face down sounds good let's try", then "Yeah build it nicely so it's close to what it'd be in game
-finally". **Playable against the computer on `/test` only** (`FACE_DOWN_LIVE` in `web/src/test-route.ts`). Before it:
+finally". **Playable against the computer on `/test` only** (`FACE_DOWN_LIVE` in `web/src/switches.ts`). Before it:
 [`MODE-IDEAS.md`](../history/MODE-IDEAS.md).
 
 ## The rule

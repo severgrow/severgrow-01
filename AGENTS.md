@@ -17,11 +17,8 @@ Full guide: [`docs/RELEASE-FLOW.md`](docs/RELEASE-FLOW.md).
   readable-moves trial: everything behind `onTestRoute`) until the owner explicitly says otherwise.
   Face Down and Ranked are in the live build but HIDDEN there (owner, 2026-12-29: "Include but hidden");
   they open only on the owner's word.
-  Skins are live since 0.9 (owner, 2026-12-08; one switch, `SKINS_LIVE` in `web/src/test-route.ts`).
-  The new look and the three lesson games are live since 2026-12-29; `web/src/test-route.ts` lists every
-  switch, live and hidden.
-  The game's Music is live since 2026-12-13 (owner: "Yes put music live"; one switch, `MUSIC_LIVE`
-  in `web/src/music/switch.ts`).
+  Every switch, live and hidden, is one line in `web/src/switches.ts`: skins (live since 0.9), music
+  (2026-12-13), the new look and the three lesson games (2026-12-29). One changes only on the owner's word.
   Start from the current `live` commit, add the approved work, and
   audit the exact commit's diff from `live`, including assets, server code, and migrations. Run
   `npm run promote -- <clean-sha>` with that tested SHA. `/test/` can contain experiments, so its

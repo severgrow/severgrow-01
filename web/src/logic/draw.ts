@@ -487,7 +487,6 @@ export const suggestBloom = (v: View, blooms: readonly Bloom[], key: string): Bl
 
 export type Desk = { phase: 'idle' } | { phase: 'live'; start: string; hover: string; trail?: string[] };
 export const DESK_IDLE: Desk = Object.freeze({ phase: 'idle' }) as Desk;
-export const deskCancel = (): Desk => DESK_IDLE;
 export const deskHover = (d: Desk, key: string): Desk => (d.phase === 'live' ? { ...d, hover: key } : d);
 /** A fine pointer can trace a legal route between its two clicks. Keep the
  * route only while it remains a valid partial Bloom; the usual shortest route
@@ -561,6 +560,3 @@ export const proximity = (distance: number, radius = S * 3.2): number => {
   const t = Math.max(0, 1 - distance / radius);
   return t * t * (3 - 2 * t);
 };
-
-/** The six neighbour directions (kept for the keyboard and tests). */
-export const NEIGHBOUR_DIRS = DIRECTIONS;

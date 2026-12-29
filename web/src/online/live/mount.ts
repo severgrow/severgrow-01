@@ -9,7 +9,7 @@ import type { Player } from '../../../../src/engine/index.js';
 import { LIVE } from '../../../../src/strings.js';
 import { browserStorage } from '../../../../server/src/client.js';
 import { Sound, soundRemoved, vibrate } from '../../ui/sound.js';
-import { juicePlusOn } from '../../juice-plus/switch.js';
+import { juicePlusOn } from '../../switches.js';
 import { RecordedFx } from '../../ui/recorded.js';
 import { duelApiUrl, duelRegion, onlineBuildEnabled } from '../config.js';
 import { getOnlineMatchId, getOnlineSession, subscribeOnlineSession } from '../duel-runtime.js';

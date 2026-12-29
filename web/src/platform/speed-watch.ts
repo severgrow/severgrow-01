@@ -153,6 +153,3 @@ export const startSpeedReports = (o: { url: string | null; channel: string; allo
   });
   window.addEventListener('pagehide', send);
 };
-
-/** Tests only. */
-export const resetSpeedWatch = (): void => log.reset();

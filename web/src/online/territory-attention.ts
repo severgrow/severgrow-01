@@ -53,12 +53,3 @@ export const waitingChallenges = (
 export const waitingActionCount = (
   payload: Pick<WorldChallengesPayload, 'incoming' | 'outgoing'> | null | undefined,
 ): number => waitingChallenges(payload).length;
-
-/** The lamps' spoken sentence; empty when nothing waits, so a quiet surface stays quiet. */
-export const waitingWords = (count: number, copy: {
-  one: string;
-  many: (n: number) => string;
-}): string => {
-  if (!(count > 0)) return '';
-  return count === 1 ? copy.one : copy.many(count);
-};

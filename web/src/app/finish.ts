@@ -12,7 +12,7 @@ import { signedInNickname } from '../accounts/menu-key.js';
 import { FEATURES, IS_FUTA04 } from '../channel.js';
 import { FINAL_LESSON } from '../lessons/final.js';
 import { COUNT_TICK, countTicker } from '../juice-plus/count-ticks.js';
-import { juicePlusOn } from '../juice-plus/switch.js';
+import { juicePlusOn } from '../switches.js';
 import type { Unlocks } from '../menu/unlocks.js';
 import type { Ranked } from '../ranked/index.js';
 import { graduates, isTeaching } from '../lessons/lessons.js';

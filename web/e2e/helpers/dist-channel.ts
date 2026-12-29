@@ -12,9 +12,6 @@ import type { Page } from 'playwright-core';
 /** The storage prefix a `CHANNEL=futa04` build installs. The single source for these suites. */
 export const FUTA04_STORAGE_PREFIX = 'main2:';
 
-/** The key of the class this guards: every suite fixture that seeds `main2:severgrow.*`. */
-export const FUTA04_SEED_PREFIX = `${FUTA04_STORAGE_PREFIX}severgrow`;
-
 /**
  * Ask the RUNNING app which storage prefix it actually installs (`channel.ts` wraps
  * `Storage.prototype`, so a probe key comes back prefixed). No product change needed:

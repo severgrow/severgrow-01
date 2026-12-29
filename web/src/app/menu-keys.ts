@@ -13,7 +13,7 @@ import { CAMPAIGN, ONLINE } from '../../../src/strings.js';
 import { FEATURES, IS_FUTA04 } from '../channel.js';
 import { experimentalVisible, mountExperimental } from '../experimental/mount.js';
 import type { ExperimentalHandle } from '../experimental/mount.js';
-import { juicePlusOn } from '../juice-plus/switch.js';
+import { juicePlusOn } from '../switches.js';
 import { touchKind } from '../juice-plus/touch-sound.js';
 import type { Unlocks } from '../menu/unlocks.js';
 import type { Ranked } from '../ranked/index.js';

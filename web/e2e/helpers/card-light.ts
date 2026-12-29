@@ -94,9 +94,6 @@ export const hueOf = ([r, g, b]: readonly [number, number, number]): number => {
   return ((h * 60) % 360 + 360) % 360;
 };
 
-/** Hue of a CSS colour string in any of the forms `getComputedStyle` can return. */
-export const hueOfCss = (colour: string): number => hueOf(colourOf(colour).rgb);
-
 /** The shortest angular distance between two hues, 0..180 degrees. */
 export const hueDistance = (a: number, b: number): number => {
   const d = Math.abs(a - b) % 360;

@@ -78,26 +78,25 @@ Check the admin page first. The frontend rollback starts from a checkout with th
   `"ok":true` when the server and the database are up.
 
 **Keep experimental modes out of the live release.** Preview-route gating in
-`web/src/test-route.ts` controls what players see. It does not remove experimental assets, server
+`web/src/switches.ts` controls what players see. It does not remove experimental assets, server
 code or migrations from a commit. Audit those as well as the visible UI when choosing a release.
 The readable-moves trial (`web/src/readable/`) is behind the same gate.
 
 **Tile skins are live since 0.9** (owner, 2026-12-08: "promote /test (including skins but NOT the
 experiments)"). From 2026-11-23 until then they were /test only. One constant, `SKINS_LIVE` in
-`web/src/test-route.ts`, takes them back to /test only (picker, stored choices, and the planet's
-eight-set atlas, overhang and homes); `web/tests/test-only-route.test.ts` pins it.
+`web/src/switches.ts`, takes them back to /test only (picker, stored choices, and the planet's
+eight-set atlas, overhang and homes); `web/tests/switches.test.ts` pins it.
 
 **The game's Music is live since 2026-12-13** (owner, after the release that left it out: "No music
 tho on live .com", then "Yes put music live"). From 2026-12-12 until then it was /test only. One
-constant, `MUSIC_LIVE` in `web/src/music/switch.ts`, takes it back to /test only; the same test file
+constant, `MUSIC_LIVE` in `web/src/switches.ts`, takes it back to /test only; the same test file
 pins it. It is a fader under Sound in Settings, on quietly for a player who has never chosen
 (owner, 2026-12-13: "On quietly by default yeah"; `docs/look/MUSIC-ENGINE.md`).
 
 **The new look and the new player's path are live since 2026-12-29** (owner: "Include but hidden, do the
 rest"): the board with depth, the homes' characters, the solid cards, the big moments, the winning scene, the
 flight between the Planet and the board, the juice pass, the match window, the three lesson games and the
-modes that open as you play. Each has one constant, listed in `web/src/test-route.ts`,
-`web/src/moments/switch.ts` and `web/src/juice-plus/switch.ts`.
+modes that open as you play. Each has one constant in `web/src/switches.ts`.
 
 **In the build but hidden on the live address:** Face Down and Ranked (`FACE_DOWN_LIVE`, `RANKED_LIVE`), the
 band in the music (`BAND_LIVE`), the readable-moves trial and the Experimental modes. They show on /test.

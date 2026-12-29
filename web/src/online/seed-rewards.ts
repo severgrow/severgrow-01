@@ -87,9 +87,6 @@ const read = (storage: KeyValue): PendingSeedProof[] => {
 };
 const write = (storage: KeyValue, pending: PendingSeedProof[]) => storage.set(PENDING_SEED_PROOFS_KEY, JSON.stringify(pending));
 
-/** Whether the proof with this key (`campaign:c1-4`…) is still waiting for the server. */
-export const isSeedProofQueued = (storage: KeyValue, key: string): boolean => read(storage).some((p) => proofKey(p) === key);
-
 /** How many real proofs this device is still owed. Zero means a boot has nothing to ask the server. */
 export const pendingSeedProofCount = (storage: KeyValue): number => read(storage).length;
 

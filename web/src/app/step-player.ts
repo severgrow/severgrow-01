@@ -21,7 +21,7 @@ import { impactPlan } from '../logic/impact.js';
 import type { ImpactKind } from '../logic/impact.js';
 import { COMBO, comboStep, comboTracker, goodStep } from '../juice-plus/combo.js';
 import { LEAD_POP, leadPopFrames, leadPopTarget } from '../juice-plus/lead-pop.js';
-import { juicePlusOn } from '../juice-plus/switch.js';
+import { juicePlusOn } from '../switches.js';
 import { effectBudget } from '../logic/juice.js';
 import { strangleFinish } from '../logic/landmark.js';
 import { HOME_SWAY, homesBeside } from '../logic/home-sway.js';

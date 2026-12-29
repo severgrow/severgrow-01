@@ -25,5 +25,3 @@ export const hexPoints = (size: number): string =>
 
 /** The silhouette in a 24×24 box, as the map draws it (flat left/right edges). */
 export const HEX_TILE_POINTS = hexPoints(11.5);
-/** The hexagon's own aspect: taller than it is wide, because the points are top and bottom. */
-export const HEX_TILE_ASPECT = 22 / (2 * 11.5 * Math.cos(30 * RAD));

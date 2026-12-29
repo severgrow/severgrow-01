@@ -5,8 +5,8 @@ what we have is locked in as 1.0 etc etc and work on those 15 on /test --- take 
 as a big project, it's okay if this pass takes 2 days in total".
 
 - **1.0 is locked**: branch `release/futasaku-1.0` (docs/RELEASE-FLOW.md).
-- **One switch**: `juicePlusOn()` in `web/src/juice-plus/switch.ts`. (`JUICE_PLUS_LIVE`), pinned by
-  `web/tests/test-only-route.test.ts`. Every addition below asks it. It was on /test from 2026-12-15 and is
+- **One switch**: `juicePlusOn()` in `web/src/switches.ts`. (`JUICE_PLUS_LIVE`), pinned by
+  `web/tests/switches.test.ts`. Every addition below asks it. It was on /test from 2026-12-15 and is
   live since 2026-12-29, so "the live path" below means the game as it was until then.
 - **The same contract as the two passes before it** (`FLOURISH` and `JUICE` in
   `web/src/logic/flourish.ts`; docs/PERFORMANCE-RELIABILITY-2026-11.md):

@@ -13,7 +13,7 @@ import { fileURLToPath } from 'node:url';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { MUSIC, MusicPlayer, type SectionPort } from '../src/music/player.js';
 import type { SectionReply, SectionRequest } from '../src/music/music.worker.js';
-import { musicOnRoute } from '../src/music/switch.js';
+import { musicOnRoute } from '../src/switches.js';
 
 type Call = [string, ...number[]];
 class Param {

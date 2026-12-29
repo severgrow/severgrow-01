@@ -15,7 +15,7 @@ import { allNeighbors, coordKey, parseKey } from '../../../src/engine/index.js';
 import { BACKGROUND_NAMES, FOREST_ASH_GEOMETRY, GOLD_ATLAS_SIZE, GOLD_FRAME_HEX_BOXES, GOLD_LOOK_COUNT, GOLD_LOOKS_PER_DESIGN, GOLD_LOOK_ROTATIONS } from './forestAshData.js';
 import type { ForestAshName, ForestAshSprite, SpillDir } from './forestAshData.js';
 import { S, SQ3, hash } from './geom.js';
-import { skinsOnRoute } from '../test-route.js';
+import { skinsOnRoute } from '../switches.js';
 import { sharpOr } from './sharp-art.js';
 import forest1 from '../assets/forest-ash/forest-01.webp?url';
 import forest2 from '../assets/forest-ash/forest-02.webp?url';
@@ -186,7 +186,7 @@ export const faBaseColour = (owner: 0 | 1, pair: readonly [TerritoryId, Territor
 /**
  * The planet's tile atlas, uploaded once when the shared Planet opens: all eight sets in a
  * 2048 x 1024 texture (4 x 2), on the live address and /test alike since skins went live (owner,
- * 2026-12-08). Where skins are off (web/src/test-route.ts) it is the four first sets in one 1024 px
+ * 2026-12-08). Where skins are off (web/src/switches.ts) it is the four first sets in one 1024 px
  * texture (2 x 2); sphere/renderer.ts reads the grid from the image's size.
  */
 export const faPlanetAllUrl = (path?: string): string => (skinsOnRoute(path) ? planetAll8 : planetAll);
@@ -195,7 +195,7 @@ export const faPlanetAllUrl = (path?: string): string => (skinsOnRoute(path) ? p
  * THE PLANET'S OVERHANG (owner, 2026-12-03: "try to respect the tiles spills even on the planet"),
  * wherever skins are on: the atlas of each overhanging ground tile's art outside its hex, and which
  * slot each set's picture wears (`table[set * 9 + picture]`, -1 for none, in TERRITORY_IDS order,
- * which is the planet's set order). Null where skins are off (web/src/test-route.ts).
+ * which is the planet's set order). Null where skins are off (web/src/switches.ts).
  */
 export const faPlanetSpill = (path?: string) => {
   if (!skinsOnRoute(path)) return null;

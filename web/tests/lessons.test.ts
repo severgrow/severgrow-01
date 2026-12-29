@@ -4,7 +4,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 // THE TEN LESSONS, by name: since 2026-12-29 the game teaches with three (course.test.ts). These stay
 // in the code, and tested, until that release has settled.
-vi.mock('../src/test-route.js', async (real) => ({ ...(await real<typeof import('../src/test-route.js')>()), shortCourseOnRoute: () => false }));
+vi.mock('../src/switches.js', async (real) => ({ ...(await real<typeof import('../src/switches.js')>()), shortCourseOnRoute: () => false }));
 import {
   apply, coordKey, createCards, homeCoord, isStrangled, legalActions, mulberry32, neighbors, viewFor,
 } from '../../src/engine/index.js';

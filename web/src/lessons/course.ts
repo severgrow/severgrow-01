@@ -19,7 +19,7 @@ import type { State } from '../../../src/engine/index.js';
 import { campaignLevelByNumber } from '../../../src/campaign/levels.js';
 import { campaignOpening } from '../../../src/campaign/play.js';
 import { COURSE as C, LESSON as W } from '../../../src/strings.js';
-import { shortCourseOnRoute } from '../test-route.js';
+import { shortCourseOnRoute } from '../switches.js';
 import { FINAL_LESSON, finalLessonOpening } from './final.js';
 import type { Lesson } from './lessons.js';
 
@@ -113,5 +113,5 @@ export const COURSE: readonly Lesson[] = Object.freeze([
   ...[4, 5, 6, 7, 8, 9, 10].map(game),
 ] satisfies Lesson[]);
 
-/** Do levels 1-10 teach in three games here? (web/src/test-route.ts holds the switch.) */
+/** Do levels 1-10 teach in three games here? (web/src/switches.ts holds the switch.) */
 export const courseOn = (): boolean => shortCourseOnRoute();

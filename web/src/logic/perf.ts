@@ -140,10 +140,3 @@ export const feel = (rafSubscribers = 0): FeelSnapshot => {
     sampledAt: Math.round((typeof performance !== 'undefined' ? performance.now() : Date.now()) * 10) / 10,
   };
 };
-
-/** Tests only: forget samples between scenarios. */
-export const resetFeel = (): void => {
-  pressSamples.length = 0;
-  frameGapSamples.length = 0;
-  longTasks.length = 0;
-};

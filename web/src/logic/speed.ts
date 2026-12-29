@@ -108,8 +108,6 @@ const summarise = (t: Tally, framesKnown: boolean): SpeedSummary => {
   };
 };
 
-export type SpeedLog = ReturnType<typeof createSpeedLog>;
-
 export const createSpeedLog = () => {
   let all = tally();
   let stretch = tally();

@@ -492,11 +492,6 @@ Source of truth is `web/src/ui/interface-motion.ts`:
   `:focus-visible` ring. Before this pass those two keys had no app focus style at all — the
   browser's own 3px ring — and a 1px border each.
 
-Images: challenge,
-[profile](screens/glass/profile-390x844.png), and their before-shots
-challenge,
-profile.
-
 ## Smoothness + efficiency pass — 2 November 2026
 
 Owner: *"run couple extra smoothness checks and smoothness pack … making sure everything appears as

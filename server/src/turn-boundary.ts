@@ -33,10 +33,3 @@ export const gatedRevisionFor = (match: MatchRecord, seat: Player): number => {
   if (seat === match.state.turnPlayer) return match.revision;
   return match.turnStartRevision;
 };
-
-export const clearDeadline = <T extends MatchRecord>(match: T, now: number): T => ({
-  ...match,
-  turnDeadlineAt: null,
-  status: match.status,
-  updatedAt: now,
-});

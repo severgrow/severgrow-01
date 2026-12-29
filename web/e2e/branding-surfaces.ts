@@ -51,12 +51,9 @@ const check = (ok: boolean, what: string) => {
   console.log(`${ok ? 'PASS' : 'FAIL'}  ${what}`);
 };
 
-// Owner brand pack (2026-11-07): pure-vector SVGs present; HEX/favicon rasters for PWA / tiny marks.
-check(existsSync('web/src/assets/brand/paint-wordmark.svg'), 'PAINT wordmark SVG present');
+// Owner brand pack (2026-11-07): the pure-vector SVGs the game shows.
 check(existsSync('web/src/assets/brand/plain-wordmark.svg'), 'PLAIN wordmark SVG present');
 check(existsSync('web/src/assets/brand/hex-emblem.svg'), 'HEX EMBLEM SVG present');
-check(existsSync('web/src/assets/brand/hex-emblem.png'), 'HEX EMBLEM PNG derivative present');
-check(existsSync('web/src/assets/brand/favicon-tree-hex.png'), 'FAVICON tree-hex asset present');
 
 type View = { w: number; h: number; tag: string };
 const ALL_VIEWS: View[] = [

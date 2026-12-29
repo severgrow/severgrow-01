@@ -1,7 +1,7 @@
 // The Lab (test copy only): one experiment = a map, a deck, a game length and an opponent level.
 // It turns into ordinary engine config overrides; "Classic" gives no overrides at all, so the
 // classic game is untouched. Experiments travel in share links (versioned, decoded safely).
-import { DEFAULT_CONFIG, allCoords, coordKey, hexDistance, parseKey } from '../../../src/engine/index.js';
+import { DEFAULT_CONFIG, coordKey, hexDistance, parseKey } from '../../../src/engine/index.js';
 import type { RulesConfig } from '../../../src/engine/index.js';
 import { SHAPE_LIMITS, buildMap } from './boardgen.js';
 import type { HomesMode, MapResult, ShapeKind } from './boardgen.js';
@@ -156,5 +156,4 @@ export const shortCode = (s: LabSetup): string => {
   return (h >>> 0).toString(16).slice(0, 4);
 };
 
-export const classicCellCount = () => allCoords(CLASSIC.a).length;
 export { coordKey };

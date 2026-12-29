@@ -8,7 +8,6 @@ import { BLOOM, FRUIT, OPP, SPROUT } from '../strings.js';
 
 export { hexName };
 
-export const SUIT_ICONS = ['🌿', '🪨', '💧', '🔥'] as const;
 export const cardName = (c: Card): string => (c.suit === null ? FRUIT.card : `${SUIT_NAMES[c.suit]} ${c.rank}`);
 
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;

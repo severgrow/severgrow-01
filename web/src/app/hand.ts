@@ -10,7 +10,7 @@ import { PILES } from '../../../src/strings.js';
 import { IS_FUTA04, IS_TEST } from '../channel.js';
 import { deckTension } from '../juice-plus/deck-tension.js';
 import { riseHand } from '../juice-plus/hand-rise.js';
-import { juicePlusOn } from '../juice-plus/switch.js';
+import { juicePlusOn } from '../switches.js';
 import { DECK_BEAT, deckMoment } from '../logic/candy.js';
 import { pileBody } from '../ui/feel.js';
 import { liftOf, settleOvershootOf, shadowOf, weightOf } from '../logic/card-weight.js';

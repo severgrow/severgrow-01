@@ -317,11 +317,6 @@ export const drawnTiles = (session: SeatSession): Promise<string[]> =>
     )
     .catch(() => [] as string[]);
 
-export const turnWord = (session: SeatSession): Promise<string> =>
-  session.page
-    .evaluate(() => (document.querySelector('[data-duel-turn]')?.textContent ?? '').trim())
-    .catch(() => '');
-
 export const statePhase = (session: SeatSession): Promise<string> =>
   session.page
     .evaluate(
@@ -424,12 +419,3 @@ export const touchTap = async (session: SeatSession, point: { x: number; y: numb
   if (coarse) return session.page.touchscreen.tap(point.x, point.y);
   await session.page.mouse.click(point.x, point.y);
 };
-
-/** The centre of a drawn hex (screen coordinates). */
-export const hexCentre = async (session: SeatSession, key: string): Promise<{ x: number; y: number } | null> =>
-  session.page.evaluate((k) => {
-    const el = document.querySelector(`#board .hex-cell[data-key="${k}"]`);
-    if (!el) return null;
-    const r = el.getBoundingClientRect();
-    return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
-  }, key);

@@ -126,7 +126,6 @@ export const readAccount = (kv: KeyValue | null): AccountRecord | null => {
 export const writeAccount = (kv: KeyValue | null, a: AccountRecord): boolean => writeJson(kv, ACCOUNT_KEY, a);
 export const clearAccount = (kv: KeyValue | null) => drop(kv, ACCOUNT_KEY);
 
-export const setFlash = (kv: KeyValue | null, f: Flash): boolean => writeJson(kv, FLASH_KEY, f);
 export const takeFlash = (kv: KeyValue | null): Flash | null => {
   const f = readJson<Flash>(kv, FLASH_KEY);
   drop(kv, FLASH_KEY);

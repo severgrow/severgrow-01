@@ -8,7 +8,7 @@
 // to bottom, so the painter's order does all the hiding.
 import { S, SQ3 } from '../geom.js';
 import type { TerritoryId } from '../forestAsh.js';
-import { depthOnRoute } from '../../test-route.js';
+import { depthOnRoute } from '../../switches.js';
 import { DEPTH, DEPTH_PLACES, HOME_SPILLS, SLAB, STANDING_HOMES, type DepthName, type DepthPlace } from './data.js';
 
 export { DEPTH, SLAB };

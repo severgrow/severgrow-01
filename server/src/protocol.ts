@@ -196,7 +196,6 @@ export type MatchListEntry = {
 
 export type CreateMatchResponse = { ok: true; match: MatchSummary; player: MatchViewPayload; serverNow: number };
 
-export type JoinMatchRequest = { inviteCode: string };
 export type JoinMatchResponse = { ok: true; match: MatchSummary; player: MatchViewPayload; serverNow: number };
 
 /** Phase 7 Find Opponent — paired=true when joined an existing open-queue match. */
@@ -231,8 +230,6 @@ export type SubmitActionResponse = {
   player: MatchViewPayload;
   serverNow: number;
 };
-
-export type ReconnectRequest = { sinceRevision?: number };
 
 export type GetViewResponse = { ok: true; player: MatchViewPayload; serverNow: number };
 export type ReconnectResponse = { ok: true; player: MatchViewPayload; serverNow: number };
@@ -285,16 +282,6 @@ export type ReplayResponse = { ok: true; replay: ReplayPayload; serverNow: numbe
 export type ResignResponse = { ok: true; match: MatchSummary; player: MatchViewPayload; serverNow: number };
 export type LinkCodeResponse = { ok: true; code: string; expiresAt: number; serverNow: number };
 export type LinkRedeemResponse = { ok: true; player: PlayerSummary; token: string; serverNow: number };
-export type SweepResponse = {
-  ok: true;
-  timedOut: number;
-  expiredWaiting: number;
-  deletedGuests: number;
-  graceExtended: number;
-  /** Finished duels trimmed under the replay retention rule (never a player's newest ten). */
-  prunedMatches: number;
-  serverNow: number;
-};
 
 /**
  * One tile on the PUBLIC shared world map. Deliberately carries only what a visitor needs: the
@@ -333,6 +320,3 @@ export type WorldMapPayload = {
     saleReturn?: number;
   };
 };
-export type WorldMapResponse = { ok: true } & WorldMapPayload;
-
-export type ApiFailure = { ok: false; code: string; message: string };

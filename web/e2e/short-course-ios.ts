@@ -1,4 +1,4 @@
 // short-course.ts on the iPhone's browser engine.
-process.env.PW_ENGINE = 'webkit';
-await import('./short-course.js');
-export {};
+import { onIphoneEngine } from './helpers/iphone-engine.js';
+
+await onIphoneEngine('short-course');

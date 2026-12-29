@@ -117,8 +117,6 @@ html.futa04-branding #menu #logo svg {
   image-rendering: auto;
 }
 /* PAINT on the home menu: a barely-noticeable almost-black drop shadow so it pops a tiny bit. */
-html.futa04-branding #menu #logo img.paint-mark,
-html.futa04-branding #menu #logo img.plain-mark,
-html.futa04-branding #menu #logo svg.paint-mark {
+html.futa04-branding #menu #logo img.plain-mark {
   filter: drop-shadow(0 1px 1.5px rgba(8, 8, 10, .55));
 }

@@ -4,7 +4,7 @@ import { getOrient, getRotation, toScreen } from '../logic/orient.js';
 import { snapBasis } from '../logic/pixelgrid.js';
 import type { ThemeStyle } from '../logic/themes.js';
 import type { MaterialLook } from '../logic/materials.js';
-import { globePoint, globePoseAt, globeRadialScale, globeUnpoint, type GlobePose } from '../online/map-globe.js';
+import { globePoint, globePoseAt, globeUnpoint, type GlobePose } from '../online/map-globe.js';
 
 /** Used when no look is given (tests, the lab): full material detail. */
 export const FULL_LOOK: MaterialLook = { intensity: 1, textures: true, facets: true, cracks: true, motion: true, depth: 3, rim: 0.4, shadow: 0.5 };
@@ -99,13 +99,6 @@ export const boardBulge = (): GlobePose | null => {
   const radius = Math.max(...pts.map((p) => Math.hypot(p.x - cx, p.y - cy))) + S;
   bulge = globePoseAt(cx, cy, radius, BOARD_BULGE);
   return bulge;
-};
-/** How much smaller a tile is drawn at `key` (1 off the bend). */
-export const tileBulge = (key: string): number => {
-  const pose = boardBulge();
-  if (!pose) return 1;
-  const c = parseKey(key), flat = latticeCentre(c.q, c.r);
-  return globeRadialScale(pose, flat.x, flat.y);
 };
 /** A hex's centre on the FLAT lattice (before any bend): the hit test and the bent corners read it. */
 export const flatCentreOf = (key: string) => {

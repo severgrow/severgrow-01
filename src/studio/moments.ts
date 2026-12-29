@@ -8,7 +8,7 @@
 // THE ONE RULE OF THE STUDIO lives here as data: a moment never stores a board, a hand or a
 // score. Those are rebuilt by the engine every time, so a clip cannot show a position the rules
 // would not produce.
-import { apply, coordKey, legalActionsForState, score } from '../engine/index.js';
+import { apply, legalActionsForState, score } from '../engine/index.js';
 import type { Action, Card, State, Suit } from '../engine/index.js';
 import { ANSWER_MARGIN_MIN, candidateAt, rankMoves, readablePosition, rebuildPuzzle } from '../clip/puzzle.js';
 import type { ScoredMove } from '../clip/puzzle.js';
@@ -669,9 +669,5 @@ export const verifyMoment = (m: Moment): MomentCheck => {
   }
   return { ok: true, reason: 'ok' };
 };
-
-/** The hexes a move names, for the camera and the labels. */
-export const moveHexes = (a: Action): string[] =>
-  a.t === 'Bloom' ? a.hexes.map(coordKey) : a.t === 'Sprout' ? [coordKey(a.coord)] : a.t === 'PlayFruit' || a.t === 'MegaBomb' ? [coordKey(a.target)] : [];
 
 export const moveCards = cardsOf;

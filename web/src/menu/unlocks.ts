@@ -9,7 +9,7 @@ import { readAccountIdentity } from '../logic/account-progress.js';
 import { modeOpen, openedBy, playGoesStraightIn } from '../logic/unlocks.js';
 import type { Mode, UnlockFacts } from '../logic/unlocks.js';
 import { DUEL_MET_KEY } from '../online/lobby/first-duel.js';
-import { gradualModesOnRoute } from '../test-route.js';
+import { gradualModesOnRoute } from '../switches.js';
 
 export const UNLOCK_KEY = 'severgrow.unlocks.v1';
 /** Set by every game ever started on this device (app/start-game.ts). */

@@ -7,7 +7,7 @@ import type { FaceState } from '../../../src/facedown/index.js';
 import { HUMAN } from '../app/shared.js';
 import type { Step } from '../logic/anim.js';
 import type { Played, Session } from '../logic/session.js';
-import { faceDownOnRoute } from '../test-route.js';
+import { faceDownOnRoute } from '../switches.js';
 import type { Stage, StageHooks } from './stage.js';
 import { FACE_DOWN, describeFace, fightMessage, fightTally, resultLine } from './words.js';
 

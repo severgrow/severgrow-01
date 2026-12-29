@@ -21,7 +21,9 @@ describe('docs/', () => {
   it('every link leads somewhere', () => {
     const dead = files.filter((f) => f.endsWith('.md') && !frozen(f)).flatMap((f) => [...read(f).matchAll(/\]\(([^)\s]+)\)/g)]
       .map((m) => m[1]!.split('#')[0]!).filter((u) => u && !/^([a-z]+:|\/)/.test(u))
-      .filter((u) => !existsSync(normalize(join(dirname(f), u)))).map((u) => `${f} -> ${u}`));
+      .map((u) => ({ u, to: normalize(join(dirname(f), u)).replace(/\/$/, '') }))
+      // (In the repo, not merely on this disk: screenshots are ignored by git, so a link to one is dead for everyone else.)
+      .filter(({ to }) => !files.some((x) => x === to || x.startsWith(`${to}/`))).map(({ u }) => u).map((u) => `${f} -> ${u}`));
     expect(dead).toEqual([]);
   });
 

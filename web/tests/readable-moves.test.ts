@@ -10,7 +10,7 @@
 import { readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Step } from '../src/logic/anim.js';
-import { readableMoves } from '../src/readable/switch.js';
+import { readableMoves } from '../src/switches.js';
 import { doomedKeys } from '../src/readable/doomed.js';
 import { FLIGHT, flightPlan, hexClip } from '../src/readable/flight.js';
 import { READABLE_CSS, ensureReadableCss } from '../src/readable/css.js';
@@ -310,7 +310,7 @@ describe('3. who is who', () => {
 });
 
 describe('the rules every effect in the game keeps (docs/VISUAL-CONVENTIONS.md, PERFORMANCE-RELIABILITY)', () => {
-  const files = ['switch.ts', 'doomed.ts', 'flight.ts', 'board-cues.ts', 'tile-flight.ts', 'css.ts'].map((f) => read(`../src/readable/${f}`));
+  const files = ['doomed.ts', 'flight.ts', 'board-cues.ts', 'tile-flight.ts', 'css.ts'].map((f) => read(`../src/readable/${f}`));
   const all = files.join('\n');
 
   it('nothing loops, nothing ticks, nothing asks for frames of its own', () => {

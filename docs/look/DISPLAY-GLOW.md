@@ -6,7 +6,7 @@ This is a **product presentation** change in files shared with the locked futa0.
 build, so it is isolated on its own branch for owner review. It does **not** change
 layout, geometry, hit targets, gameplay, engine, strings or colour meaning, and it is
 **not** deployed to `/futa0.4/` — the owner reviews the screenshots in
-[`docs/screens/glow/`](../screens/glow) first.
+`docs/screens/glow/` first.
 
 ---
 
@@ -24,9 +24,9 @@ maybe we'll work on it further later, but good for now."**
   display's beat. CSS-only, in `web/src/player/smart-cockpit.ts`; no change to layout,
   geometry, hit targets, gameplay, engine, strings or colour meaning.
 - **Evidence.** Raw before/after frames in
-  [`docs/screens/glow/before/`](../screens/glow/before) and
+  `docs/screens/glow/before/` and
   `docs/screens/glow/after/`, with side-by-side strips in
-  [`docs/screens/glow/`](../screens/glow) (`pair-*.png`).
+  `docs/screens/glow/` (`pair-*.png`).
 - **Possible future work (to resume easily):** further tuning across the colour modes and
   a Safari/Firefox cross-browser pass — see §6 (honest notes) and §7 (cross-browser risk)
   below.

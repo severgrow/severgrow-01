@@ -20,12 +20,6 @@ export class RecordingBroadcaster implements MatchBroadcaster {
   }
 }
 
-export const noopBroadcaster: MatchBroadcaster = {
-  async publish(): Promise<void> {
-    /* intentional no-op */
-  },
-};
-
 /** Fire-and-forget: swallow errors so a Realtime outage never rolls back a move. */
 export const safePublish = async (
   broadcaster: MatchBroadcaster | undefined,

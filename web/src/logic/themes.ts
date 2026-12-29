@@ -59,7 +59,6 @@ export const STYLE_TOKENS = [
   'soundBase', // base pitch (Hz) of the sound set
   'soundWave', // oscillator wave of the sound set
 ] as const;
-export type StyleToken = (typeof STYLE_TOKENS)[number];
 
 export type ThemeStyle = {
   font: string;
@@ -198,13 +197,6 @@ export const themeOf = (id: string | undefined): Theme => THEMES[(THEME_IDS as r
 // ---------- colour helpers ----------
 
 const rgb = (hex: string): [number, number, number] => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)) as [number, number, number];
-const toHex = (c: number[]) => `#${c.map((x) => Math.round(x).toString(16).padStart(2, '0')).join('')}`;
-
-/** pct percent of colour a over colour b (plain sRGB mix, like CSS color-mix in srgb). */
-export const mixHex = (a: string, b: string, pct: number): string => {
-  const [x, y] = [rgb(a), rgb(b)];
-  return toHex(x.map((v, i) => (v * pct + y[i]! * (100 - pct)) / 100));
-};
 
 export const resolveColors = (t: Theme): Record<ColorToken, string> => ({ ...t.colors });
 

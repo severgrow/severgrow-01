@@ -19,7 +19,7 @@
 // ONE ACTION, DELIBERATELY: a free tile can be GROWN. Your own land and a rival's land are read-outs
 // here (who holds it, which level), never a SELL or a CHALLENGE key — a stray tap on a result screen
 // must never give away land. The full set stays on the Planet page.
-import { juicePlusOn } from '../juice-plus/switch.js';
+import { juicePlusOn } from '../switches.js';
 import type { DuelClient } from '../../../server/src/client.js';
 import type { WorldMapPayload } from '../../../server/src/protocol.js';
 import type { SeedWallet } from '../../../server/src/seeds/types.js';

@@ -11,7 +11,7 @@ import { interfaceMotionAllowed } from '../ui/interface-motion.js';
 import { ensureReadableCss } from './css.js';
 import { FLIGHT, flightPath, flightPlan, hexClip } from './flight.js';
 import type { FlightPoint } from './flight.js';
-import { readableMoves } from './switch.js';
+import { readableMoves } from '../switches.js';
 
 /** Where the grown tile's centre is on screen (CSS px) and how wide a tile is there. */
 export type FlightTarget = { x: number; y: number; tile: number };

@@ -14,7 +14,6 @@
 //
 // The decision is pure and lives here, not in a store, so the memory adapter and Postgres can never
 // disagree about it (and the suite can prove the rule without a database).
-import type { Player } from '../../src/engine/index.js';
 
 /** How many finished duels each player keeps, with their moves. The owner's number. */
 export const FINISHED_REPLAYS_KEEP = 10;
@@ -66,6 +65,3 @@ export const prunableMatches = (rows: readonly RetentionRow[], now: number): str
     .sort((a, b) => (a.finishedAt! - b.finishedAt!) || a.id.localeCompare(b.id))
     .map((row) => row.id);
 };
-
-/** The seat list a replay payload reports, kept here so the shape stays next to the rule. */
-export type ReplaySeatName = { seat: Player; playerId: string; displayName: string | null; tag: string | null };

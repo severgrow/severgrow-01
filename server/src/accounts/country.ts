@@ -8,7 +8,7 @@
 // reads as "unknown" (no flag) and a write is a quiet no-op, exactly as the streak store treats
 // migration 0028. Nothing else may be swallowed.
 import type { PgPool } from '../storage/postgres.js';
-import { isCountryCode, normalizeCountry } from '../country-code.js';
+import { normalizeCountry } from '../country-code.js';
 
 export type CountryStore = {
   /** Remember this player's country. A no-op when the value is not a country code. */
@@ -57,6 +57,3 @@ export const memoryCountryStore = (): CountryStore & { readonly rows: Map<string
     async read(playerId) { return rows.get(playerId) ?? null; },
   };
 };
-
-/** The country a request came from, ready for `save`. Null keeps the promise at "no country". */
-export const storedCountry = (value: string | null): string | null => (isCountryCode(value) ? normalizeCountry(value) : null);

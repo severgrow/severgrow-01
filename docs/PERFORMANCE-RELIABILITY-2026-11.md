@@ -1533,7 +1533,7 @@ that cannot end early ends by itself, so the fallback is the first build's behav
 ## 0.9 release: skins live at the live address (2026-12-08)
 
 What changed in or near the protected areas: no rendering code. One route test moved
-(`web/src/test-route.ts`, `SKINS_LIVE`): the live address now gets what /test has had since
+(`web/src/switches.ts`, `SKINS_LIVE`): the live address now gets what /test has had since
 2026-12-03, the eight-set planet atlas (`planet-all-8.webp`, 2048 x 1024, 241 kB, in place of the
 four-set 1024 px one, 153 kB), the overhang pass (`planet-spill-8.webp`, 7 kB) and the homes pass
 (`planet-homes-8.webp`, 84 kB). They are still asked for only when a claim on screen wears a set (the
@@ -2130,7 +2130,7 @@ profile no longer fits one screen there, and the suite needs to follow the Skin 
 ## 2026-12-13: the game's Music goes live (measured)
 
 Owner, after the release above left it out: "No music tho on live .com", then "Yes put music
-live". One switch, `MUSIC_LIVE` in `web/src/music/switch.ts`: the Music fader is offered wherever
+live". One switch, `MUSIC_LIVE` in `web/src/switches.ts`: the Music fader is offered wherever
 the game is, down (off) until the player raises it.
 
 **What it costs a player who never raises it: nothing.** No worker, no section, no audio node, no

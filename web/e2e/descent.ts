@@ -260,10 +260,15 @@ const lesson = async () => {
     document.getElementById('menu-tutorial')!.click();
   });
   await page.waitForFunction(() => document.getElementById('game')!.dataset.arrival === 'landed', undefined, { timeout: 22_000 });
-  // Lit once the hand has settled and the sentence is up: on a slow machine that is seconds after the landing, so
-  // the light's own three seconds count from there. (27 and 29 Dec, GitHub: 33 ms into its fade when time ran out.)
+  // Lit once the hand has settled and the sentence is up: on a slow machine that is seconds after the landing, and the
+  // fade's first frame can be seconds after that. (27 and 29 Dec, GitHub: 33 ms, then 0 ms into its fade when three
+  // seconds had passed.) So its three seconds are read on the fade's own clock.
   await page.waitForFunction(() => document.getElementById('tutorial-focus')?.dataset.on === '1', undefined, { timeout: 20_000 });
-  await page.waitForFunction(() => getComputedStyle(document.getElementById('tutorial-focus')!).opacity === '1', undefined, { timeout: 3_000 }).catch(async (e: Error) => {
+  await page.waitForFunction(() => {
+    const light = document.getElementById('tutorial-focus')!;
+    if (light.getAnimations().some((a) => Number(a.currentTime) > 3_000)) throw new Error('three seconds of fade, and still not lit');
+    return getComputedStyle(light).opacity === '1';
+  }, undefined, { timeout: 25_000 }).catch(async (e: Error) => {
     throw new Error(`${e.message} ${await page.evaluate(() => { const l = document.getElementById('tutorial-focus')!, g = document.getElementById('game')!; return JSON.stringify({ light: { ...l.dataset }, opacity: getComputedStyle(l).opacity, arrival: g.dataset.arrival ?? null, page: document.documentElement.className, moving: l.getAnimations().map((a) => `${a.playState} ${String(a.currentTime)}`) }); })}`);
   });
   const seen = await page.evaluate(() => (window as unknown as { __light: { air: number; looks: number } }).__light);

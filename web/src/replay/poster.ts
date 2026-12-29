@@ -24,9 +24,8 @@ import {
   paintBoard,
   screenCoordsOf,
   SIGNATURE_FONT,
-  warmBoardArt,
 } from './board-canvas.js';
-import type { BoardArt, BoardCell, BoardLayout, TileMotion } from './board-canvas.js';
+import type { BoardLayout, TileMotion } from './board-canvas.js';
 import type { ReplayModel } from './timeline.js';
 
 // THE FRAME (owner, 2026-10-30: "board as big as in the game, scoring small, the space between the
@@ -50,14 +49,6 @@ const TAG_SIZE = 22;
 /** Half a capital's height, as a share of its font size (the gaps are measured to the ink). */
 const CAP = 0.36;
 
-/** The one extra line a video frame carries (centred in the gap between the score and the board). */
-export const TURN_H = 40;
-
-/** The board's own pictures, handed over by the module the on-screen board already loaded. */
-export type PosterArt = BoardArt;
-/** Decode those pictures once (idempotent, cached, never rejects). Shared with the video. */
-export const warmPosterArt = (art: BoardArt | null = null): Promise<void> =>
-  Promise.all([warmBoardArt(art), warmReplayFilm()]).then(() => undefined);
 
 export type PosterData = {
   names: readonly [string, string];
@@ -73,8 +64,6 @@ export type PosterData = {
   /** The one brand word the picture carries. */
   mark: string;
 };
-
-export type PosterCell = BoardCell;
 
 export type PosterLayout = {
   /** The result line's box (the video's end hold), centred in the gap under the score row. */
@@ -414,6 +403,3 @@ export const paintPosterCells = (
   const font = getComputedStyle(document.body).fontFamily || 'ui-monospace, monospace';
   paintBoard(g, L.board, { me: d.me, line: css('--rp-line', 'rgba(233, 216, 173, .16)'), font, motion, only: keys });
 };
-
-export const posterBlob = (canvas: HTMLCanvasElement): Promise<Blob | null> =>
-  new Promise((ok) => canvas.toBlob(ok, 'image/png'));

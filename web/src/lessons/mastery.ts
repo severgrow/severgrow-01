@@ -87,7 +87,6 @@ export const tierOf = (count: number): LessonTier =>
 
 const TIER_RANK: Record<LessonTier, number> = { silent: 0, whisper: 1, guide: 2, spotlight: 3 };
 
-export const worse = (a: LessonTier, b: LessonTier): LessonTier => (TIER_RANK[a] <= TIER_RANK[b] ? a : b);
 export const better = (a: LessonTier, b: LessonTier): LessonTier => (TIER_RANK[a] >= TIER_RANK[b] ? a : b);
 
 /** One wrong-tap step up: SILENT→WHISPER, WHISPER→GUIDE, GUIDE→SPOTLIGHT on L1 only. */
@@ -178,10 +177,6 @@ export const firstsKnown = (m: Mastery): ReadonlySet<FirstId> => new Set<FirstId
   ...(m.firsts ?? []),
   ...(['bloom', 'bomb', 'blast', 'strengthen'] as const).filter((k) => (m.counts[k] ?? 0) > 0),
 ]);
-
-/** The power an action plays, if it is one of the three extra powers. */
-export const powerOf = (a: Action): PowerKind | null =>
-  a.t === 'Bloom' ? 'bloom' : a.t === 'PlayFruit' ? 'bomb' : a.t === 'MegaBomb' ? 'blast' : null;
 
 /**
  * The action a played move taught. `before`/`after` are the engine's own states: the new events say

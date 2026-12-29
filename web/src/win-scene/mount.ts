@@ -1,5 +1,5 @@
 // WINNING AS A SCENE (owner, 2026-12-22: "Your land takes over the whole screen first, and the numbers
-// come after"). Its switch: WIN_SCENE_LIVE in test-route.ts.
+// come after"). Its switch: WIN_SCENE_LIVE in switches.ts.
 //
 // One canvas over the match, painted with the board's own pictures on the board's own grid, so the first
 // ring grows out of the real home and the land simply never stops at the board's edge. It draws only
@@ -10,7 +10,7 @@ import './win-scene.css';
 import { DEPTH, DEPTH_ON, homePiece, lipPiece, rockPiece, wallOf } from '../ui/depth/pieces.js';
 import { ROCK_ART_SCALE, faBaseColour, faTileSprite, faVariants, type FaSprite, type FaVariants, type TerritoryId } from '../ui/forestAsh.js';
 import { S, SQ3 } from '../ui/geom.js';
-import { winSceneOnRoute } from '../test-route.js';
+import { winSceneOnRoute } from '../switches.js';
 import { FLOOD, floodPlan, landing, speck, type FloodCell } from './plan.js';
 
 export type WinSceneHooks = {

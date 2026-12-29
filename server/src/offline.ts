@@ -47,9 +47,6 @@ export const parseOfflineCounters = (body: Record<string, unknown>): OfflineCoun
   return { deviceId, played, wins, losses, draws, bestStreak };
 };
 
-/** The record of a player who has never played offline (or never posted it): all zeroes. */
-export const emptyOfflineSummary = (): OfflineSummary => ({ games: 0, wins: 0, draws: 0, longestStreak: 0 });
-
 /**
  * Combine device rows into the account's numbers. Games, wins and draws add up; the longest streak
  * is the MAX, because a streak ends when a device stops playing and another device's run is a new

@@ -11,7 +11,7 @@ import { TILE_BAR_ICONS } from '../tile-bar-icons.js';
 import { ownerLine, ownerSpokenLine } from '../world-selection.js';
 import { ONLINE } from '../../../../src/strings.js';
 import { INTERFACE_MOTION, interfaceMotionAllowed } from '../../ui/interface-motion.js';
-import { juicePlusOn } from '../../juice-plus/switch.js';
+import { juicePlusOn } from '../../switches.js';
 import { browserStorage } from '../../../../server/src/client.js';
 import { lastVisit, newsSince, rememberVisit, visitOf, type WorldNews } from './news.js';
 import type { WorldLens, WorldView, Pane, TileBarAction } from '../world-view.js';

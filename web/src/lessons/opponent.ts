@@ -21,7 +21,7 @@
 //     moves, the grow AND a Bloom, on open ground only (never your tiles, never a key hex).
 // Level 9's real bot did nothing on 39% of its turns: that is fixed for every level in the bots
 // themselves (src/bots/keeps-growing.ts, bots-v0.11).
-import { apply, coordKey, hexDistance, homeCoord, isStrangled, legalActions, neighbors, parseKey, scores, viewFor } from '../../../src/engine/index.js';
+import { apply, coordKey, hexDistance, homeCoord, isStrangled, legalActions, neighbors, scores, viewFor } from '../../../src/engine/index.js';
 import type { Action, Card, Event, State } from '../../../src/engine/index.js';
 import { botSeed } from '../../../src/bots/levels.js';
 import type { Level } from '../../../src/bots/levels.js';
@@ -176,17 +176,3 @@ export const lessonOpponentAction = (lesson: { opponent: LessonOpponent }, s: St
   const seed = botSeed(s.seed, o.bot, s.turnNumber, s.history?.length ?? 0);
   return botFor(CURRENT_BOT_VERSION)!(viewFor(s, OPP), o.bot, seed);
 };
-
-/** Its whole turn from the Draw step, for the tests and the opponent's quick replay. */
-export const playOpponentTurn = (s: State, script: OpponentScript = {}): State => {
-  let next = s;
-  for (let guard = 0; guard < 12 && next.phase !== 'GAME_OVER' && next.actor === OPP; guard++) {
-    const a = scriptedOpponentAction(next, script);
-    if (!a) break;
-    next = apply(next, a);
-  }
-  return next;
-};
-
-/** Keys that stay unused by the script, for readability in lesson data. */
-export const keys = (...k: string[]): readonly string[] => Object.freeze(k.map((x) => coordKey(parseKey(x))));

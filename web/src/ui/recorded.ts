@@ -4,28 +4,26 @@
 // and drops, never play 2 at once, add some effect on turn glass to sound better"; "don't rotate -
 // group - and certain type of buttons should always make a similar sound ... not variety").
 //
-// So the game plays a small FIXED PALETTE of the owner's own takes (web/public/audio/sfx/):
+// So the game plays a small FIXED PALETTE of the owner's own takes (art/sounds/sfx/):
 //   * one take per group, always the same take, no pitch wobble (a Bloom's cards and the Seeds count
 //     still step up in pitch: that is a count, not variety);
 //   * short ones only: no velcro, no zip, no gritty, no long metal, no slides; the synth stabs are
-//     out for now (their files stay in audio/stabs/, unused);
+//     out for now (their files are in git history);
 //   * ONE SOUND PER LAYER: a new sound takes over from the one ringing on its own layer or a quieter
 //     one, with a release; a big sound is never stopped by a small one (see `RELEASE`).
 //     Two that land in the same instant (a Bloom card and its tile) keep the more important one;
 //   * the turn ring is warm and soft: low-passed, a touch lower, a short room tail, only on YOUR turn.
 // Only the palette's takes are fetched (about 25 small files); the key takes decode before the first
 // tap (see `warm`), so even that tap is a recording. MP3's silent lead-in is skipped per take.
-import MAP from './sfx-map.json';
 
-/** The owner's full map (kept for reference; the game plays only `PALETTE`). */
-export const SFX_SETS: Readonly<Record<string, readonly string[]>> = MAP.sets;
-/** Where the takes are served, relative to the page (works at the root and at /test/). */
 /**
+ * Where the takes are served, relative to the page (works at the root and at /test/).
+ *
  * PHASE 3 (owner, 2026-12-01: "the growing still uses the awful velcro sound ... beautiful sounds
  * only"): the game no longer plays the raw recordings. Every file it plays is rendered by the sound
  * foundry (scripts/sound-foundry/foundry.py) into `audio/fx/`: generated wood, glass and metal tones
- * in key, plus the owner's own key, card and stone clicks cleaned up. The 174 raw takes stay in
- * `audio/sfx/` (owner: "for now leave in repo") and are never fetched.
+ * in key, plus the owner's own key, card and stone clicks cleaned up. The 174 raw takes are in
+ * `art/sounds/sfx/` (owner: "for now leave in repo"); the game does not carry them.
  */
 export const SFX_FOLDER = 'audio/fx/';
 /** Below this the start of a take is the MP3's padding, not the sound. */
