@@ -5,9 +5,11 @@
 // Written for the live release of 2026-12-29: Linux's WebKit lost its page at a win now and then, and only
 // Apple's own engine can say whether an iPhone would (.github/workflows/apple-engine.yml runs this on a Mac).
 //   FUTA_DIST=… GAMES=10 node --import tsx web/e2e/long-sitting.ts     (PW_ENGINE=chromium for the other engine)
+// START=11 opens on a phone that has won ten levels: then two builds with different lessons play the same games.
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { chromium, webkit } from 'playwright-core';
+import { CAMPAIGN_LEVELS } from '../../src/campaign/index.js';
 import { productFixture } from './helpers/product-fixture.js';
 
 type Action = { t: string };
@@ -15,6 +17,7 @@ type Hook = { ready(): boolean; busy(): boolean; state(): { phase: string; actor
 
 const ENGINE = process.env.PW_ENGINE === 'chromium' ? 'chromium' : 'webkit';
 const GAMES = Number(process.env.GAMES ?? 10);
+const START = Number(process.env.START ?? 1);
 const NAME = process.env.LABEL ?? 'this build';
 const f = await productFixture({ offlineApiPort: Number(process.env.OFFLINE_API_PORT ?? 65530) });
 const browser = ENGINE === 'webkit' ? await webkit.launch()
@@ -33,10 +36,14 @@ page.on('crash', () => { died = 'the page process died'; });
 page.on('close', () => { died ||= 'the page closed'; });
 // (There is no server here: WebKit reports each refused call as a page error.)
 page.on('pageerror', (e) => { if (!/access control checks/.test(String(e))) errors.push(String(e).slice(0, 200)); });
-await page.addInitScript(() => {
+await page.addInitScript((won) => {
   (window as unknown as Record<string, unknown>).__name = (x: unknown) => x;
   if (!localStorage.getItem('futa05:severgrow.settings.v1')) localStorage.setItem('futa05:severgrow.settings.v1', JSON.stringify({ soundOn: false, soundChosenAt: 4102444800000, music: false }));
-});
+  if (won.length && !localStorage.getItem('futa05:severgrow.campaign.progress.v3')) {
+    localStorage.setItem('futa05:severgrow.unlocks.v1', 'all');
+    localStorage.setItem('futa05:severgrow.campaign.progress.v3', JSON.stringify({ version: 1, unlocked: won.length + 1, completed: won, best: {} }));
+  }
+}, CAMPAIGN_LEVELS.slice(0, START - 1).map((l) => l.id));
 
 /** One move for the player, or how the game stands. */
 const step = (): Promise<string> => page.evaluate(() => {
@@ -57,7 +64,7 @@ try {
   console.log(`${NAME}, ${ENGINE}: the menu holds ${held()} MB`);
   await page.tap('#menu-play');
   await page.waitForTimeout(800);
-  if (await step() === 'none') await page.tap('#menu-campaign');
+  if (await step() === 'none') { await page.tap('#menu-campaign'); await page.waitForTimeout(1500); }
   for (let game = 1; game <= GAMES; game++) {
     let end = '';
     for (const until = Date.now() + 240_000; !end && Date.now() < until;) { end = await step(); if (end === 'none') end = ''; await page.waitForTimeout(120); }

@@ -12,6 +12,7 @@ import { chromium } from 'playwright-core';
 import type { Page } from 'playwright-core';
 import { productFixture } from './helpers/product-fixture.js';
 import { answerOwnedSkins } from './helpers/owned-skins.js';
+import { playedBefore } from './helpers/played-before.js';
 import { openMenuEntry } from './helpers/menu-nav.js';
 
 const fixture = await productFixture({ offlineApiPort: 65530 });
@@ -33,10 +34,10 @@ const setOf = (href: string | null): string => {
   const m = /^(?:home-)?([a-z]+)/.exec(file);
   return m?.[1] ?? '';
 };
-const HOME_OF: Record<string, string> = { forest: 'tree', ash: 'volcano', water: 'whirlpool', toxic: 'reactor', sakura: 'sakura', cap: 'cap', dune: 'dune', void: 'void' };
 
 const open = async (identity: 'account' | 'guest'): Promise<Page> => {
   const page = await browser.newPage({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, reducedMotion: 'reduce' });
+  await playedBefore(page);
   page.on('pageerror', (e) => errors.push(`${identity}: ${e.message}`));
   let ownedAnswered = 0;
   page.on('requestfinished', (r) => { if (/\/v1\/world\/skins\/owned/.test(r.url()) && r.method() === 'GET') ownedAnswered++; });
@@ -84,8 +85,9 @@ const growOne = async (page: Page): Promise<void> => {
 
 const sides = (page: Page) => page.evaluate(() => ({
   homes: [...document.querySelectorAll('#board .fa-home-art image')].map((i) => i.getAttribute('href')),
-  mine: [...document.querySelectorAll('#board .tile.you:not(.root) image.fa-art')].map((i) => i.getAttribute('href')),
-  theirs: [...document.querySelectorAll('#board .tile.bot:not(.root) image.fa-art')].map((i) => i.getAttribute('href')),
+  // (The tile's own top; its side and lip are one shape for every set.)
+  mine: [...document.querySelectorAll('#board .tile.you:not(.root) image.fa-art')].filter((i) => !/\/(wall|lip|rim)-/.test(i.getAttribute('href') ?? '')).map((i) => i.getAttribute('href')),
+  theirs: [...document.querySelectorAll('#board .tile.bot:not(.root) image.fa-art')].filter((i) => !/\/(wall|lip|rim)-/.test(i.getAttribute('href') ?? '')).map((i) => i.getAttribute('href')),
 }));
 
 try {
@@ -96,19 +98,18 @@ try {
   await owner.waitForTimeout(1500);
   const seen = await sides(owner);
   const [myHome, theirHome] = [setOf(seen.homes[0]!), setOf(seen.homes[1]!)];
-  check(myHome === HOME_OF.sakura, `my home wears the bought set (home-${myHome})`);
+  check(myHome === 'sakura', `my home wears the bought set (home-${myHome})`);
   check(seen.mine.length > 0 && seen.mine.every((h) => setOf(h) === 'sakura'), `every tile of mine wears Sakura (${seen.mine.map(setOf).join(', ')})`);
   // The opponent's home and tiles come from one set too (a practice opponent wears a random set).
-  const theirSet = Object.keys(HOME_OF).find((s) => HOME_OF[s] === theirHome) ?? '?';
-  check(theirSet !== 'sakura', `the opponent wears another set (${theirSet})`);
-  check(seen.theirs.every((h) => setOf(h) === theirSet), `the opponent's tiles match its home (${seen.theirs.map(setOf).join(', ') || 'none yet'})`);
+  check(theirHome !== 'sakura', `the opponent wears another set (${theirHome})`);
+  check(seen.theirs.every((h) => setOf(h) === theirHome), `the opponent's tiles match its home (${seen.theirs.map(setOf).join(', ') || 'none yet'})`);
   await owner.close();
 
   // ---- a guest: the free pair, whatever is stored -------------------------------------------------
   const guest = await open('guest');
   await growOne(guest);
   const g = await sides(guest);
-  check(setOf(g.homes[0]!) === 'tree', `a guest's home is Garden's tree (${setOf(g.homes[0]!)})`);
+  check(setOf(g.homes[0]!) === 'forest', `a guest's home is Garden's (${setOf(g.homes[0]!)})`);
   check(g.mine.every((h) => setOf(h) === 'forest'), 'a guest\'s tiles are Garden');
   await guest.close();
 

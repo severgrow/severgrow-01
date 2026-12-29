@@ -199,7 +199,8 @@ export function foldHome(o: Leaving): { rise: Rise; drop: (soft?: boolean) => vo
       seated,
       wait: () => {
         riding = true;
-        root.dataset.homeFold = 'grounded';
+        // (A globe later than the limit finds the tile gone: then there is nothing to hold, and nothing to clean up.)
+        if (!gone) root.dataset.homeFold = 'grounded';
         return FOLD.restMs + Math.max(0, FOLD.ms - (performance.now() - started));
       },
       // The way up is the way down backwards.

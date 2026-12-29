@@ -84,7 +84,7 @@ jobs:
   # Everything from here down is the GAME: skipped on a studio-only push (see `scope`), and only then.
   # `browser` and `browser-release` need these builds, so they are skipped with them.
   # Shared builds (owner, 2026-11-07: fast preview path). Was: each of ~18 matrix jobs rebuilt
-  # (~2–4 min each). Now: one futa04 + three futa05 env variants (lessons / sphere / challenges
+  # (~2–4 min each). Now: one futa04 + two futa05 env variants (sphere / challenges
   # need different VITE_* stubs — a single futa05 artifact caused ERR_CONNECTION_REFUSED on
   # territory-challenges). Measured saving: on the order of 30–50 minutes of redundant rebuild.
   build-futa04:
@@ -133,31 +133,6 @@ jobs:
           path: web/dist
           retention-days: 1
 
-  build-futa05-lessons:
-    name: build futa05 lessons (browser)
-    needs: scope
-    if: needs.scope.outputs.studio_only != 'true'
-    runs-on: ubuntu-24.04
-    timeout-minutes: 20
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 24
-          cache: npm
-      - run: npm ci
-      - run: >
-          CHANNEL=futa05 VITE_FIND_OPPONENT=1
-          VITE_DUEL_API_URL=https://ci.invalid/functions/v1/duel
-          VITE_SUPABASE_URL=https://ci.invalid
-          VITE_SUPABASE_ANON_KEY=ci-placeholder
-          npm run web:build
-      - uses: actions/upload-artifact@v4
-        with:
-          name: dist-futa05-lessons
-          path: web/dist
-          retention-days: 1
-
   build-futa05-challenges:
     name: build futa05 challenges (browser)
     needs: scope
@@ -189,7 +164,7 @@ jobs:
   # workflow on the futa0.5-online commit (docs/RELEASE-FLOW.md). Tests are never deleted.
   # Two jobs (not one matrix + job-level `if: matrix.*`): GHA rejects `matrix` in job `if`.
   browser:
-    needs: [build-futa04, build-futa05-sphere, build-futa05-lessons]
+    needs: [build-futa04, build-futa05-sphere]
     strategy:
       fail-fast: false
       matrix:
@@ -201,7 +176,7 @@ jobs:
           - { suite: futa04-information, artifact: futa04 }
           - { suite: futa04-motion, artifact: futa04 }
           - { suite: turn-guide, artifact: futa04 }
-          - { suite: lessons-3, artifact: futa05-lessons }
+          - { suite: course-robust, artifact: futa05-sphere }
           - { suite: territory-menu, artifact: futa04 }
           - { suite: territory-gestures, artifact: futa04 }
           - { suite: territory-gestures-ios, artifact: futa04 }

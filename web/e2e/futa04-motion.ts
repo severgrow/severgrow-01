@@ -169,11 +169,11 @@ try {
   const bloom = legalActions(viewFor(bloomState,0)).find(action=>action.t==='Bloom');
   assert(bloom?.t==='Bloom','the seeded match offers Bloom');
   await page.evaluate(action=>(window as any).__severgrow.playFor(action,0),bloom);
-  await page.waitForFunction(() => document.querySelectorAll('#board .territory-contour.grow-in').length>0,undefined,{timeout:5000});
-  const wave = await page.locator('#board .territory-contour.grow-in').evaluateAll(paths=>paths.map(path=>getComputedStyle(path).animationDelay));
-  assert(wave.length>0,'new contour edges draw on during Bloom');
+  // OWNER CHANGED THE RULE (2026-12-22/23: no lines round or between tiles): land has thickness, not an outline.
+  let outlined = 0;
+  while (await page.evaluate(() => (window as any).__severgrow.busy())) outlined = Math.max(outlined, await page.locator('#board .territory-contour').count());
   await page.waitForFunction(() => !(window as any).__severgrow.busy(),undefined,{timeout:30000});
-  assert.equal(await page.locator('#board .territory-contour.grow-in').count(),0,'the wave settles into the stable contour');
+  assert.equal(outlined + await page.locator('#board .territory-contour').count(),0,'a Bloom draws no outline round the land, while it grows or after');
 
   // ---- Cut motion: Small stays still; Huge shakes once, ripples by ring, one −N ----
   const openSaved = async (width: number, height: number, save: string, cfg: Record<string, unknown>): Promise<Page> => {

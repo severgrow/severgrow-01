@@ -234,7 +234,8 @@ try {
     assert(layout.visible&&layout.clear,JSON.stringify(layout));
    }
    await p.screenshot({path:`${out}/chat-${p===desktop?'desktop':'phone'}.png`});
-   if(!desk) await p.locator('.match-chat-head-keys button:last-child').click();
+   // On a phone the key opens the match window (live since 2026-12-29); its own ✕ puts it away.
+   if(!desk) await p.locator('#desk-window[data-mode="hand"] .hw-close').click();
   }
   const s=await status(desktop);assert(s?.live);
   const endedAt=Date.now();await live.service.leave(await service.authenticate(credential.token),s.matchId);

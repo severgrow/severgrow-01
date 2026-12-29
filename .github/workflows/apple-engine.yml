@@ -22,7 +22,16 @@ concurrency:
 
 jobs:
   sitting:
-    name: long sitting on a Mac
+    name: long sitting (${{ matrix.what }})
+    strategy:
+      fail-fast: false
+      # The first is the promise (it must pass). The other two play the SAME games on both builds, so what
+      # they hold can be compared; the live one is only a yardstick.
+      matrix:
+        include:
+          - { what: 'a new player', build: this, start: 1, games: 10 }
+          - { what: 'levels 11 on', build: this, start: 11, games: 9 }
+          - { what: 'levels 11 on, live', build: live, start: 11, games: 9 }
     runs-on: macos-latest
     timeout-minutes: 40
     env:
@@ -41,18 +50,16 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
-      - name: Build this version and the live one
+      - name: Build it
         run: |
-          npx vite build --config web/vite.config.ts --outDir "$RUNNER_TEMP/this" --emptyOutDir --logLevel error
-          git worktree add "$RUNNER_TEMP/live-code" origin/live
-          ln -s "$PWD/node_modules" "$RUNNER_TEMP/live-code/node_modules"
-          (cd "$RUNNER_TEMP/live-code" && npx vite build --config web/vite.config.ts --outDir "$RUNNER_TEMP/live" --emptyOutDir --logLevel error)
+          code="$PWD"
+          if [ '${{ matrix.build }}' = live ]; then
+            code="$RUNNER_TEMP/live-code"
+            git worktree add "$code" origin/live
+            ln -s "$PWD/node_modules" "$code/node_modules"
+          fi
+          cd "$code" && npx vite build --config web/vite.config.ts --outDir "$RUNNER_TEMP/dist" --emptyOutDir --logLevel error
       - run: npx playwright-core install webkit
-      - name: This version, twice
-        run: |
-          LABEL='this, first' GAMES=12 FUTA_DIST="$RUNNER_TEMP/this" node --import tsx web/e2e/long-sitting.ts
-          LABEL='this, second' GAMES=5 FUTA_DIST="$RUNNER_TEMP/this" node --import tsx web/e2e/long-sitting.ts
-      - name: The live version, for comparison
-        if: always()
-        continue-on-error: true
-        run: LABEL=live GAMES=12 FUTA_DIST="$RUNNER_TEMP/live" node --import tsx web/e2e/long-sitting.ts
+      - name: Play
+        continue-on-error: ${{ matrix.build == 'live' }}
+        run: LABEL='${{ matrix.what }}' START=${{ matrix.start }} GAMES=${{ matrix.games }} FUTA_DIST="$RUNNER_TEMP/dist" node --import tsx web/e2e/long-sitting.ts

@@ -342,9 +342,10 @@ const openPractice = async (page: Page) => {
   check('3: its glow blooms a little later than the line', mine?.glow === '0.3s', mine?.glow ?? '');
   check('3: when the turn passes it fades slowly (the afterglow)', theirs?.rim === '0.46s' && theirs.glow === '0.46s', JSON.stringify(theirs ?? [...seen.keys()]));
   check('3: nothing with a filter fades: the line wears no halo while it dims', theirs?.halo === 'none' && theirs.filtered === 'none,none', JSON.stringify({ halo: theirs?.halo, filtered: theirs?.filtered }));
-  // Back on my turn and settled: the halo is on again.
-  const litAgain = await page.waitForFunction(() => { const line = document.querySelector('#board .planet-turn-line'); return document.body.dataset.turn === 'you' && !!line && getComputedStyle(line).filter !== 'none' && line.getAnimations().length === 0; }, null, { timeout: 60_000 }).then(() => true, () => false);
-  check('3: once lit and still, the line has its halo back', litAgain);
+  // Back on my turn and settled. The light is a strip in the slab's edge now (owner, 2026-12-22): it glows by a
+  // painted stroke round the back, and never by a filter.
+  const litAgain = await page.waitForFunction(() => { const [line, glow] = ['line', 'glow'].map((n) => document.querySelector(`#board .planet-turn-${n}`)); return document.body.dataset.turn === 'you' && !!line && !!glow && getComputedStyle(line).filter === 'none' && getComputedStyle(glow).opacity === '1' && glow.getAnimations().length === 0; }, null, { timeout: 60_000 }).then(() => true, () => false);
+  check('3: once lit and still, the strip and its glow are full on, with no filter', litAgain);
   await page.screenshot({ path: `${SHOTS}/3-turn-lamp.png` });
   check('menu and match pages raised no script errors', errors.length === 0, errors.join(' | ').slice(0, 300));
   await page.close();

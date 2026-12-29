@@ -209,14 +209,16 @@ docs/WORLD-MAP.md: the key stays hidden until the endpoint answers).
 ## Checks that run on a push (and what was removed, 2026-10-29; preview speedup 2026-11-07)
 
 - `ci.yml` `check`: typecheck + every unit test + the futa04 and futa-test builds.
-- `ci.yml` shared builds: **one futa04** plus **three futa05 env variants** (sphere / lessons /
+- `ci.yml` shared builds: **one futa04** plus **two futa05 env variants** (sphere /
   challenges — different VITE stubs), downloaded by the browser suites (was: each matrix job
   rebuilt — ~2–4 min × ~18). Measured saving: on the order of **30–50 minutes** of redundant
   build time per CI run, without deleting any suite.
 - `ci.yml` browser jobs — two tiers (owner, 2026-11-07: fast preview path + full promote/release
   gates; implemented as separate `browser` / `browser-release` jobs because GHA rejects `matrix` in
   a job-level `if`):
-  - **`browser` (always):** futa04-critical, futa04-information, futa04-motion, lessons-3,
+  - **`browser` (always):** futa04-critical, futa04-information, futa04-motion,
+    short-course and course-robust (the three lesson games played well, and played badly: random taps, a
+    refresh, hints off, the smallest phone),
     territory-menu, territory-gestures, territory-gestures-ios, sphere-test, sphere-test-ios,
     planet-matte, planet-login(-ios), cold-start-slow, cold-start-slow-ios, back-gesture(-ios),
     space-backdrop(-ios) (performance pass, 2026-12-05: opening PLAY copies no screen-sized picture,

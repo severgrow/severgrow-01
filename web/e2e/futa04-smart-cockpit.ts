@@ -199,7 +199,9 @@ try {
     const LIGHT: readonly [number, number, number] = [0xf2, 0xed, 0xe0];
     const growLight=await handLight(page,'#hand .card.playable');
     const growPeak=peakGlow(growLight.shadow), growReach=reachOf(growLight.shadow);
-    check(growPeak>=.5&&growPeak<=.78,`${name}: tappable hand is lit but not blooming (peak ${growPeak})`);
+    // OWNER, 2026-12-23 ("the light on cards is great, but maybe too strong?"): the lamp over the hand shows it
+    // already, so the glow is a third quieter than it was (.5 to .78 until then).
+    check(growPeak>=.36&&growPeak<=.5,`${name}: tappable hand is lit but not blooming (peak ${growPeak})`);
     check(growReach>=20&&growReach<=26,`${name}: the light reaches the card's neighbourhood, not the board (reach ${growReach}px)`);
     check(outerGlow(growLight.shadow).length>=3,`${name}: the lit hand has several soft outer layers`);
     check(hueDistance(hueOf(peakColour(growLight.shadow)),hueOf(LIGHT))<=26,`${name}: the light is the shared near-white, not a suit ink (peak ${JSON.stringify(peakColour(growLight.shadow))})`);

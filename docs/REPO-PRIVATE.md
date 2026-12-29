@@ -54,7 +54,7 @@ running twice.
 
 | Tier | When | Suites | Cost |
 | --- | --- | --- | --- |
-| Blocking | every push | check, builds, futa04-critical, lessons-3, turn-guide, territory-menu, territory-gestures, sphere-test, planet-login, cold-start-slow (Chromium and WebKit), online presence, google-return (both engines) | ~61 min |
+| Blocking | every push | check, builds, futa04-critical, course-robust, turn-guide, territory-menu, territory-gestures, sphere-test, planet-login, cold-start-slow (Chromium and WebKit), online presence, google-return (both engines) | ~61 min |
 | Release-branch only | push to `futa0.5-online` | the full release gate already in [`ci.yml`](../.github/workflows/ci.yml) (`browser-release`) | ~22 min |
 | Nightly | once a day | visual checks and WebKit duplicates, plus [`extra-regressions.yml`](../.github/workflows/extra-regressions.yml) | ~107 min |
 | Manual | before a release | soak, seeds-settle, pwa | no CI cost |

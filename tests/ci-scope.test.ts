@@ -175,12 +175,12 @@ describe('the workflows use it', () => {
   });
 
   it('the game\'s builds and suites are skipped only on a studio-only push', () => {
-    for (const name of ['build-futa04', 'build-futa05-sphere', 'build-futa05-lessons', 'build-futa05-challenges', 'google-return', 'online-presence-journey']) {
+    for (const name of ['build-futa04', 'build-futa05-sphere', 'build-futa05-challenges', 'google-return', 'online-presence-journey']) {
       const j = job(ci, name);
       expect(j, name).toContain("\n    needs: scope\n    if: needs.scope.outputs.studio_only != 'true'\n");
     }
     // the two suite matrices need those builds, so they are skipped with them and never run without
-    expect(job(ci, 'browser')).toContain('needs: [build-futa04, build-futa05-sphere, build-futa05-lessons]');
+    expect(job(ci, 'browser')).toContain('needs: [build-futa04, build-futa05-sphere]');
     expect(job(ci, 'browser-release')).toContain('needs: [build-futa04, build-futa05-challenges, build-futa05-sphere]');
     // no suite was taken out of either list to make this cheaper
     // 25 since 2026-12-04: back-gesture and back-gesture-ios joined (the phone's Back closes a sheet).

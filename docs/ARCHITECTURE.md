@@ -262,7 +262,7 @@ followed by every part.
 - Always: `npm run check` (typecheck + every unit test).
 - Product build: `CHANNEL=futa04 npm run web:build && node scripts/check-channel-assets.mjs`.
 - UI changes: the matching `web/e2e/*.ts` browser suite(s). CI runs the browser matrix in
-  `.github/workflows/ci.yml` (including `lessons-3`, `cut-severe`, `futa04-motion`); the live deploy
+  `.github/workflows/ci.yml` (including `course-robust`, `cut-severe`, `futa04-motion`); the live deploy
   waits for it.
 - Server changes that touch the database: the real-Postgres suites
   (`server/tests/*postgres*.integration.test.ts`) run on two throwaway, offline databases:

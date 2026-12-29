@@ -291,6 +291,7 @@ try {
   {
     const context = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
     await context.addInitScript(() => Object.defineProperty(navigator, 'standalone', { value: true }));
+    await playedBefore(context);
     const page = await context.newPage();
     fake.nextUser = 'homescreen-alice';
     const navigations: string[] = [];
@@ -337,6 +338,7 @@ try {
       // Email is the other way into a Home Screen app, and it must keep opening in place.
       const emailContext = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
       await emailContext.addInitScript(() => Object.defineProperty(navigator, 'standalone', { value: true }));
+      await playedBefore(emailContext);
       const emailPage = await emailContext.newPage();
       await emailPage.goto(`${origin}/`);
       await openMenuEntry(emailPage, 'menu-online');
@@ -348,6 +350,7 @@ try {
   }
   {
     const context = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+    await playedBefore(context);
     const page = await context.newPage();
     fake.nextUser = 'retry-callback';
     // Serve the failed return as a fresh browser document. The recovery UI is the milestone;
