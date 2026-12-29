@@ -26,6 +26,7 @@ import type { WorldChallengeWire } from '../../server/src/seeds/types.js';
 import { CAMPAIGN_LEVELS } from '../../src/campaign/index.js';
 import { serializeProgress } from '../../src/campaign/progress.js';
 import type { CampaignProgress } from '../../src/campaign/progress.js';
+import { playedBefore } from './helpers/played-before.js';
 
 /**
  * A campaign record that has cleared levels 1..22, i.e. "I am on level 23". The app prefixes its
@@ -42,7 +43,7 @@ const progressAt22 = (): string => {
 };
 
 const opt = (n: string) => process.argv.find((a) => a.startsWith(`--${n}=`))?.slice(n.length + 3);
-const DIST = resolve(opt('dist') ?? 'web/dist');
+const DIST = resolve(opt('dist') ?? process.env.FUTA_DIST ?? 'web/dist');
 const OUT = new URL('../../docs/screens/territory-challenges/', import.meta.url).pathname;
 mkdirSync(OUT, { recursive: true });
 // THE MATERIAL PASS'S OWN SCREENSHOTS (owner, 2026-11-02), beside the profile suite's.
@@ -287,6 +288,7 @@ try {
       viewport: { width: size.w, height: size.h }, deviceScaleFactor: 2, hasTouch: true, isMobile: true,
     });
     await page.addInitScript(() => localStorage.clear());
+  await playedBefore(page); // (the menus of a player who has played)
     await page.addInitScript({ content: 'window.__name = (f) => f;' });
     // THIS DEVICE'S CAMPAIGN RECORD, at level 23 (owner report, 2026-10-24: "im at level 23 - but on
     // territory it says im level 11"). Registered after the clear so it wins, and written under every
@@ -365,7 +367,7 @@ try {
       // The local build points realtime at the deliberately closed port 9; Chromium refuses it with
       // ERR_UNSAFE_PORT. That is the harness, not the page, so it is not a page error.
       if (message.type() === 'error' && !message.text().includes('ERR_UNSAFE_PORT')) {
-        errors.push(`console: ${message.text()}`);
+        errors.push(`console: ${message.text()} ${message.location().url}`);
       }
     });
 
@@ -859,6 +861,7 @@ try {
   const page = await browser.newPage({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true });
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.addInitScript(() => localStorage.clear());
+  await playedBefore(page); // (the menus of a player who has played)
   await page.addInitScript({ content: 'window.__name = (f) => f;' });
   // The breath now starts under 3 h (owner, 2026-11-10), so this check's 6 h row is moved to 2 h left.
   const hot = { ...challenges, outgoing: challenges.outgoing.map((c) => (c.id === 'out-1' ? { ...c, expiresAt: NOW + 2 * HOUR } : c)) };
@@ -916,6 +919,7 @@ try {
   console.log('\n=== 844x390 ===');
   const land = await browser.newPage({ viewport: { width: 844, height: 390 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true });
   await land.addInitScript(() => localStorage.clear());
+  await playedBefore(land); // (the menus of a player who has played)
   await land.addInitScript({ content: 'window.__name = (f) => f;' });
   await land.addInitScript(({ progress }) => {
     for (const prefix of ['', 'futa05:', 'futa04:', 'main2:']) {

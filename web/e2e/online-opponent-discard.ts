@@ -18,6 +18,7 @@ import { startLocalDuel, openSeat, openDuel } from './helpers/local-duel.js';
 import { createLiveApi } from '../src/online/live/api.js';
 import { applyAs, legalActions, newGame, viewFor } from '../../src/engine/index.js';
 import { positionSave } from './position.js';
+import { playedBefore } from './helpers/played-before.js';
 
 const out = process.env.SHOTS ?? '/tmp/opponent-discard';
 
@@ -210,6 +211,7 @@ try {
       }).observe(document, { childList:true, subtree:true });
     }, positionSave({ state, level: 7 }));
     await context.addInitScript(FLIGHT_FACTS);
+    await playedBefore(context); // (the menus of a player who has played)
     const page = await context.newPage(); await page.goto(duel.origin);
     await page.waitForFunction(() => (window as any).__severgrow?.ready());
     // Load a test position through the existing classic-resume handler. Product menus hide

@@ -39,10 +39,13 @@ import { CAMPAIGN, RESULT } from '../../src/strings.js';
 import { lessonFor } from '../src/lessons/lessons.js';
 import { CHROME, openDuel, openSeat, startLocalDuel } from './helpers/local-duel.js';
 import { seedSettings } from './helpers/settings-seed.js';
+import { playedBefore } from './helpers/played-before.js';
+import { SEED_CATCH } from '../src/juice-plus/seed-catch.js';
 
 const OUT = new URL('../../docs/screens/finish/', import.meta.url).pathname;
 const PORT = Number(process.env.PORT ?? 4301);
-/** MODES=classic,campaign,online — the online part rebuilds the dist, so it can be left out. */
+/** MODES=seeds is the reward line alone (a part of classic).
+ *  MODES=classic,campaign,online — the online part rebuilds the dist, so it can be left out. */
 const MODES = (process.env.MODES ?? 'classic,campaign,online').split(',').map((s) => s.trim());
 const VIEWPORTS = ([
   { key: '320x568', width: 320, height: 568 },
@@ -393,6 +396,7 @@ const MEASURE_SEEDS = `(() => {
     lines: host && shown(host) ? Math.round(host.getBoundingClientRect().height) : 0,
     rowHeight: r ? Math.round(r.height) : null,
     animations: row ? row.getAnimations({ subtree: true }).length : 0,
+    running: row ? row.getAnimations({ subtree: true }).map((a) => (a.animationName || a.id || 'script') + ' on ' + a.effect.target.getAttribute('class') + ', ' + Math.round(a.currentTime) + ' of ' + Math.round(a.effect.getComputedTiming().endTime) + ' ms').join('; ') : '',
     inside: !!r && r.top >= -1 && r.bottom <= window.innerHeight + 1 && r.left >= -1 && r.right <= window.innerWidth + 1,
     cardOverflow: card ? card.scrollHeight - card.clientHeight : null,
     screenOverflow: screen ? screen.scrollHeight - screen.clientHeight : null,
@@ -401,7 +405,7 @@ const MEASURE_SEEDS = `(() => {
 
 type SeedMeasure = {
   shown: boolean; number: string | null; label: string | null; lines: number;
-  rowHeight: number | null; animations: number; inside: boolean;
+  rowHeight: number | null; animations: number; running: string; inside: boolean;
   cardOverflow: number | null; screenOverflow: number | null;
 };
 
@@ -492,6 +496,7 @@ const clickThrough = async (page: Page, selector: string, tries = 30): Promise<b
  */
 const bootScreen = async (browser: Browser, vp: { width: number; height: number }, moving = false) => {
   const context = await browser.newContext({ viewport: { width: vp.width, height: vp.height }, deviceScaleFactor: 1, hasTouch: vp.width < 800, isMobile: vp.width < 800 });
+  await playedBefore(context); // (the menus of a player who has played)
   const page = await context.newPage();
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
@@ -820,7 +825,7 @@ try {
   // used), so the only honest way to prove it cannot break the one-screen rule is to measure it
   // here. `moving` is the setting the count-up may play in; `static` is Reduce motion, where the
   // line must be the finished line at once, with NO animation running at all.
-  if (MODES.includes('classic')) {
+  if (MODES.includes('classic') || MODES.includes('seeds')) {
     for (const moving of [true, false]) {
       const label = moving ? 'moving' : 'static';
       // 360x640: the tightest real phone whose shots the docs carry for this reveal.
@@ -871,12 +876,12 @@ try {
         check(`seeds static: Reduce motion shows the finished number at once`, first.number === '+50', String(first.number));
         check(`seeds static: nothing is left animating (no loop, nothing to clean up)`, first.animations === 0, `${first.animations}`);
       }
-      // The moment is ~0.95 s end to end (the count lands at ~0.74 s, the emblem's settle and the
-      // number's landing run a little past it), so this covers it with room to spare.
-      await page.waitForTimeout(1_100); // the count and its settle are over well inside this
+      // The count lands at ~0.74 s. With no wallet in sight (a phone's card) one seed then drops into the
+      // line, which pops once (SEED_CATCH): ~1.26 s end to end, and nothing after it.
+      await page.waitForTimeout(1_100 + SEED_CATCH.ms + SEED_CATCH.popMs);
       const settled = await seedMeasure(page);
       check(`seeds ${label}: it lands exactly on the amount`, settled.number === '+50', String(settled.number));
-      check(`seeds ${label}: nothing is still running once it lands`, settled.animations === 0, `${settled.animations}`);
+      check(`seeds ${label}: nothing is still running once it lands`, settled.animations === 0, settled.running || '0');
       check(`seeds ${label}: still no scrolling after it settles`, (settled.cardOverflow ?? 1) <= 0 && (settled.screenOverflow ?? 1) <= 0, `card ${settled.cardOverflow}px / screen ${settled.screenOverflow}px`);
       check(`seeds ${label}: no page errors`, errors.length === 0, errors.slice(0, 2).join(' | '));
       await page.screenshot({ path: `${OUT}seed-reveal-${label}-360x640.png` });

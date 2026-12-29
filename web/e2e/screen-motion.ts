@@ -23,6 +23,7 @@ import { chromium } from 'playwright-core';
 import type { Page } from 'playwright-core';
 import { servePreview } from './helpers/preview-port.js';
 import { openMenuEntry } from './helpers/menu-nav.js';
+import { playedBefore } from './helpers/played-before.js';
 import { INTERFACE_MOTION } from '../src/ui/interface-motion.js';
 import { SCREEN_GROW } from '../src/ui/screen-grow.js';
 
@@ -61,6 +62,7 @@ const SURFACES: Record<string, string> = {
 
 const boot = async (reduceMotion: boolean) => {
   const context = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, deviceScaleFactor: 2 });
+  await playedBefore(context); // (a new player's PLAY goes straight to the first game: no doorway to see)
   const page = await context.newPage();
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));

@@ -17,6 +17,7 @@ import { seedSettings } from './helpers/settings-seed.js';
 import { cellXY } from '../src/online/world-growth.js';
 import { MENU_MAP_OPACITY } from '../src/online/living-territory-css.js';
 import { INTERFACE_MOTION } from '../src/ui/interface-motion.js';
+import { playedBefore } from './helpers/played-before.js';
 /** The dip's offset as the source derives it (`COLOUR_DIP_AT = 0.3 * open / colourIn`), never a
  * typed literal: the arrival's dip must sit inside the geometry handoff. */
 const COLOUR_DIP_AT=0.3*(INTERFACE_MOTION.open/INTERFACE_MOTION.colourIn);
@@ -143,7 +144,7 @@ try{
  const LEGACY_CAMERA=[-300,-150,600,300] as const;
  for(const [name,width,height] of [['phone',390,844],['owner',464,1004],['small',320,568],['large-text',320,568],['pwa',390,844],['tall',430,932],['tablet',768,1024],['desktop',1440,1000],['landscape',844,390]] as const){
   if(process.env.LIVING_CASE||(process.env.LIVING_SIZE&&process.env.LIVING_SIZE!==name))continue;
-  const context=await browser.newContext({viewport:{width,height},hasTouch:name!=='desktop'});const page=await context.newPage();
+  const context=await browser.newContext({viewport:{width,height},hasTouch:name!=='desktop'});await playedBefore(context);const page=await context.newPage();
   let worldReads=0,walletReads=0;page.on('request',r=>{const path=new URL(r.url()).pathname;if(path==='/v1/world')worldReads++;if(path==='/v1/seeds/wallet')walletReads++;});
   await boot(page,{largeText:name==='large-text',pwa:name==='pwa',...(process.env.LIVING_NO_LEGACY?{}:{legacyCamera:LEGACY_CAMERA})});await page.waitForTimeout(500);
   if(name==='large-text')check('Large Text setting is really active',await page.evaluate(()=>document.documentElement.classList.contains('large-text')));
@@ -944,7 +945,7 @@ try{
  if(!process.env.BASELINE_ROOT){
   for(const scenario of [{name:'cached-offline',cached:true,fail:true},{name:'uncached-offline',fail:true},{name:'slow',delay:1600},{name:'anonymous',anonymous:true},{name:'auth-unavailable',anonymous:true,failAuth:true},{name:'empty',empty:true},{name:'cached-empty',empty:true,cached:true},{name:'stale-camera',cached:true,wideCache:true,delay:1600},{name:'bootstrap',delayCode:1600},{name:'inflight-claim'}]){
    if(process.env.LIVING_CASE&&process.env.LIVING_CASE!==scenario.name)continue;
-   const context=await browser.newContext({viewport:{width:390,height:844}}),page=await context.newPage();await boot(page,scenario);
+   const context=await browser.newContext({viewport:{width:390,height:844}});await playedBefore(context);const page=await context.newPage();await boot(page,scenario);
    check(`${scenario.name}: menu stays immediately usable`,await page.locator('#menu-world').isEnabled());
    if((!('empty' in scenario)||!scenario.empty)&&(!scenario.fail||scenario.cached))await page.waitForSelector('[data-living-territory="menu"] .world-map-svg');
    if(scenario.fail&&!scenario.cached)check('failure never fabricates territory',await page.locator('.world-map-svg').count()===0);
@@ -996,7 +997,7 @@ try{
    const free=payload.world.cells.filter((c:any)=>!payload.world.claims.some((v:any)=>v.cellId===c.id));
    const claims=kind==='fresh'?[]:kind==='one'?[free[0]]:[free[0],free[free.length-1]];
    for(const [i,c] of claims.entries())await store.claim(player.player.id,c.id,`${kind}-${i}`,Date.now());
-   const context=await browser.newContext({viewport:{width:390,height:844}}),page=await context.newPage();
+   const context=await browser.newContext({viewport:{width:390,height:844}});await playedBefore(context);const page=await context.newPage();
    await boot(page,{rawIdentity:JSON.stringify({token:player.token,playerId:player.player.id,kind:player.player.kind})});
    await page.waitForSelector('[data-living-territory="menu"] .world-map-svg');await page.waitForTimeout(200);
    check(`${kind}: current ownership drawn honestly`,await page.locator('.world-hex.mine').count()===claims.length);

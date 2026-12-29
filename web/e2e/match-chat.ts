@@ -23,6 +23,7 @@ import { createChatRouter } from '../../server/src/chat/router.js';
 import { MemoryFeedbackStore } from '../../server/src/feedback/feedback.js';
 import { newId } from '../../server/src/ids.js';
 import type { MatchBroadcaster } from '../../server/src/broadcast.js';
+import { playedBefore } from './helpers/played-before.js';
 const out = process.env.SHOTS ?? '/tmp/futasaku-chat-shots';
 mkdirSync(out, { recursive: true });
 let passed = 0;
@@ -127,9 +128,14 @@ const browser = await chromium.launch({
   args: ['--no-sandbox'],
 });
 const errors: string[] = [];
+/**
+ * THE CHAT PANEL OF ITS OWN: tablets and phones held sideways. A phone held upright has the chat inside the
+ * match window (web/e2e/hand-window.ts checks it on both engines, four sizes), a computer in the desk window.
+ */
+const PANEL = { width: 768, height: 1024 };
 const open = async (identity: typeof a) => {
   const ctx = await browser.newContext({
-    viewport: { width: 390, height: 844 },
+    viewport: PANEL,
     isMobile: true,
     hasTouch: true,
   });
@@ -165,6 +171,7 @@ const open = async (identity: typeof a) => {
       pending: null, block: null, rematchBlock: null, limitMs: 60000,
     } } });
   });
+  await playedBefore(ctx); // (the menus of a player who has played)
   const page = await ctx.newPage();
   page.on('pageerror', (e) => errors.push(e.message));
   await page.addInitScript(
@@ -435,7 +442,7 @@ try {
     ),
   );
   check(
-    'ready chat has no redundant availability caption',
+    `ready chat has no redundant availability caption (${await sender.locator('.match-chat-status').evaluate((e) => (e as HTMLElement).hidden ? 'none' : e.textContent)})`,
     await sender.locator('.match-chat-status').isHidden(),
   );
   // ENTER SENDS EVEN WHILE THE CHAT CATCHES UP (2026-12-06). Opening the chat (and every message
@@ -817,9 +824,8 @@ try {
     }
   };
   for (const [width, height] of [
-    [320, 568],
-    [360, 640],
-    [390, 844],
+    [768, 1024],
+    [820, 1180],
     [844, 390],
     [1024, 768],
     [1280, 720],
@@ -1006,7 +1012,7 @@ try {
     await visual.screenshot({ path: `${out}/chat-${width}x${height}.png` });
     await putAway();
     await visual.locator('.match-chat-panel').waitFor({ state: 'hidden' });
-    if (width === 390)
+    if (width === PANEL.width)
       check(
         'cockpit chat focus uses a quiet glow without a bright outline',
         await visual.locator('#match-chat-toggle').evaluate((e) => {
@@ -1027,14 +1033,12 @@ try {
   //     That case is the badge's own token moved to the box such a device produces, because a plain
   //     emulated viewport has no notch; the panel must follow the badge's MEASURED box, not the inset.
   const badgeCases = [
-    [320, 844, false],
-    [360, 640, false],
-    [390, 844, false],
+    [768, 1024, false],
+    [820, 1180, false],
     [1280, 800, false],
     [844, 390, false],
-    [320, 844, true],
-    [360, 640, true],
-    [390, 844, true],
+    [768, 1024, true],
+    [820, 1180, true],
   ] as const;
   const panelBlurs: string[] = [];
   const sharedBlurs: string[] = [];
@@ -1118,7 +1122,7 @@ try {
   // close keys sat on the logo). The page adds `brand-mark` (which shows #hud-brand) after its first
   // layout; a panel laid out before that measured a 0-wide logo and skipped the clearance. Open with the
   // mark not yet drawn, then draw it: the close key must already clear where the mark appears.
-  await visual.setViewportSize({ width: 390, height: 844 });
+  await visual.setViewportSize(PANEL);
   await visual.waitForTimeout(150);
   await visual.evaluate(() => {
     // A notched phone (as the cases above): the safe area puts the mark's top at ~75px.
@@ -1139,7 +1143,7 @@ try {
     const c = document.querySelector<HTMLElement>('.match-chat-head-keys button:last-child')!.getBoundingClientRect();
     return { shown: b.width > 0, gap: c.top - b.bottom, overlapX: Math.min(b.right, c.right) - Math.max(b.left, c.left) };
   });
-  check(`390×844 notched, the logo drawn after the chat opened: the close key still clears it ${JSON.stringify(late)}`,
+  check(`${PANEL.width}×${PANEL.height} notched, the logo drawn after the chat opened: the close key still clears it ${JSON.stringify(late)}`,
     late.shown && (late.overlapX <= 0 || late.gap >= 8));
   await visual.evaluate(() => document.getElementById('chat-badge-late-probe')?.remove());
   await visual.keyboard.press('Escape');
@@ -1154,7 +1158,9 @@ try {
   now += 2000;
   const longMessage = 'あ'.repeat(280);
   await receiver.setViewportSize({ width: 320, height: 568 });
+  // A phone held upright now: the chat is a page of the match window, which opens on the page last used.
   await receiver.locator('#match-chat-toggle').click();
+  await receiver.locator('#desk-window .dw-key[data-pane="chat"]').click();
   await input(receiver).fill(longMessage);
   await input(receiver).press('Enter');
   await receiver.locator('.match-chat-log').getByText(longMessage, { exact: true }).waitFor();
@@ -1163,7 +1169,7 @@ try {
       e.scrollWidth <= e.clientWidth + 1 && document.documentElement.scrollWidth <= innerWidth));
   await receiver.screenshot({ path: `${out}/long-message-mobile.png` });
   await receiver.keyboard.press('Escape');
-  await sender.setViewportSize({ width: 390, height: 844 });
+  await sender.setViewportSize(PANEL);
   if (
     (await sender
       .locator('#match-chat-toggle')
@@ -1223,7 +1229,7 @@ try {
     delete (visualViewport as unknown as {height?: number}).height;
     delete (visualViewport as unknown as {offsetTop?: number}).offsetTop;
   });
-  await sender.setViewportSize({ width: 390, height: 844 });
+  await sender.setViewportSize(PANEL);
 
   await sender.keyboard.press('Escape');
   check(

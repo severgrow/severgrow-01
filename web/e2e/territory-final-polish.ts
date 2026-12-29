@@ -13,6 +13,7 @@ import { WorldEconomyService } from '../../server/src/seeds/service.js';
 import { MatchService } from '../../server/src/service.js';
 import { MemoryStorage } from '../../server/src/storage/memory.js';
 import { seedSettings } from './helpers/settings-seed.js';
+import { playedBefore } from './helpers/played-before.js';
 
 const OUT = process.env.SHOTS ?? '/tmp/territory-final-polish';
 mkdirSync(OUT, { recursive: true });
@@ -58,6 +59,7 @@ try {
   if(process.env.STRESS_ONLY_PHONE && width!==390)continue;
   console.log(`CHECK ${width}x${height}`);
   const context=await browser.newContext({viewport:{width:width!,height:height!},hasTouch:true});
+  await playedBefore(context); // (the menus of a player who has played)
   const page=await context.newPage();failurePage=page;const errors:string[]=[];page.on('pageerror',e=>errors.push(e.message));
   const cells:{id:string;q:number;r:number}[]=[];
   for(let q=-32;q<=32;q++)for(let r=-32;r<=32;r++)if(Math.max(Math.abs(q),Math.abs(r),Math.abs(q+r))<=32)cells.push({id:`${q},${r}`,q,r});

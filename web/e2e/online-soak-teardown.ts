@@ -49,6 +49,7 @@ import {
   retainedHeap,
 } from './helpers/online-probe.js';
 import { type HeapSample, fitSlope, tailSamples } from './helpers/heap-slope.js';
+import { playedBefore } from './helpers/played-before.js';
 
 const OUT = new URL('../../docs/screens/online/', import.meta.url).pathname;
 const PORT = Number(process.env.PREVIEW_PORT ?? 4249);
@@ -1060,6 +1061,7 @@ async function openSeatPersistent(
     },
     { ik: identityKey, identity: { token: guest.token, playerId: guest.playerId, displayName: guest.displayName, kind: 'guest' } },
   );
+  await playedBefore(context); // (the menus of a player who has played; after the clear above)
   const page = await context.newPage();
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto(duel.origin, { waitUntil: 'domcontentloaded' });

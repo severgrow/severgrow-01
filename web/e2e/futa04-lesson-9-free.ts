@@ -4,14 +4,15 @@
 // showing now when its actually happening - but there is opening ritual cards who starts - and the
 // whole game starts from scratch and goes until the end".
 //
-// What this proves, through the real menu and real pointer taps:
-//   * level 9 opens with the Who-starts ritual, and its cards agree with the engine's seat;
+// What this proves, through Settings → Tutorial and real pointer taps:
+//   * lesson 9 opens with the Who-starts ritual, and its cards agree with the engine's seat;
 //   * the board is the small map (19 hexes, radius 2) and the deal is a real one (the engine's
 //     deck, no authored position);
 //   * the info box never eats a tap: the first Draw is one tap while the sentence is open;
 //   * the live cue appears WHILE each action happens (DRAW, a card/tile, the throw, WAIT), and the
 //     old guided-lesson input lock is not active;
-//   * the game plays to a real GAME_OVER, a win completes level 9 and unlocks 10;
+//   * the game plays to a real GAME_OVER, and as a lesson replayed from Settings → Tutorial it changes no
+//     level and no record (2026-12-29: levels 1-10 now teach in three games, so PLAY no longer opens it);
 //   * no page errors.
 //
 // Build CHANNEL=futa04 first. Then:
@@ -155,11 +156,19 @@ const main = async (): Promise<void> => {
     const { page, errors } = await open(browser);
     // ---------------------------------------------------------------- open level 9
     await dismissInstall(page);
-    await page.click('#menu-play');
-    await page.waitForSelector('#menu-campaign:not([hidden])', { timeout: 10_000 });
-    const label = (await page.textContent('#menu-campaign'))?.trim() ?? '';
-    check('PLAY offers LEVEL 9', /LEVEL\s*9\b/.test(label), label);
-    await page.evaluate(() => (document.getElementById('menu-campaign') as HTMLButtonElement | null)?.click());
+    // Levels 1-10 teach in three games now (docs/game/SHORT-COURSE.md): the ten lessons are in Settings → Tutorial.
+    await page.click('#menu-settings');
+    await page.waitForSelector('#sheet-settings:not([hidden])', { timeout: 10_000 });
+    await page.locator('#settings-tutorial').scrollIntoViewIfNeeded();
+    await page.click('#settings-tutorial');
+    await page.waitForSelector('#sheet-tutorial:not([hidden])', { timeout: 5_000 });
+    const tile = page.locator('#tutorial-levels .campaign-tile').nth(8);
+    const label = (await tile.getAttribute('aria-label')) ?? '';
+    check('Settings → Tutorial offers level 9', /\b9\b/.test(label), label);
+    // (The page adds its channel's prefix to every key by itself.)
+    const kept = () => page.evaluate(() => ['severgrow.campaign.progress.v3', 'severgrow.stats.v1'].map((k) => localStorage.getItem(k)));
+    const before = await kept();
+    await tile.click();
 
     // The ritual: a real campaign level 9 opens with the same ceremony as a practice match.
     await page.waitForSelector('#starter-lottery:not([hidden])', { timeout: 25_000 });
@@ -411,26 +420,11 @@ const main = async (): Promise<void> => {
       learnedHidden: document.getElementById('go-learned')?.hidden ?? true,
     }));
     await shot(page, '4-finish');
-    if (end.result?.winner === 0) {
-      check('L9: a win says what it taught', !card.learnedHidden && /PLAY A FULL GAME/.test(card.learned), card.learned);
-      const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('severgrow.campaign.progress.v3') ?? 'null'));
-      check('L9: a win completes level 9 and unlocks level 10',
-        !!saved && Array.isArray(saved.completed) && saved.completed.includes('c1-09') && saved.unlocked >= 10,
-        JSON.stringify(saved));
-    } else {
-      // A real game may be lost; the finish card must be honest, and nothing may be blocked.
-      const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('severgrow.campaign.progress.v3') ?? 'null'));
-      check('L9: a loss takes nothing away and leaves level 9 open',
-        !!saved && !saved.completed.includes('c1-09') && saved.unlocked >= 9, JSON.stringify(saved));
-    }
-    // DECISION 1 (owner, 2026-11-01): lesson 9 is chapter 1 level 9, so a finished match belongs in
-    // the offline record. Read the device's own stats key: the guided-lesson guard excludes the old
-    // scripted TUTORIAL, never a campaign game — including a loss, which is why this sits outside
-    // the win branch.
-    const stats = await page.evaluate(() => JSON.parse(localStorage.getItem('severgrow.stats.v1') ?? 'null'));
-    check('L9: the finished match counts in the offline record (win or loss)',
-      !!stats && stats.played >= 1 && (stats.wins + stats.losses + stats.draws) >= 1,
-      JSON.stringify(stats));
+    if (end.result?.winner === 0) check('L9: a win says what it taught', !card.learnedHidden && /PLAY A FULL GAME/.test(card.learned), card.learned);
+    // A lesson opened from Settings is practice: it writes neither the record nor the levels (app/settings-sheet.ts).
+    // A level won from PLAY is short-course.ts's.
+    const after = await kept();
+    check('L9: played from Settings, win or loss, it changes no level and no record', !!before[0] && JSON.stringify(after) === JSON.stringify(before), `${before} -> ${after}`);
     check('L9: the page threw no errors', errors.length === 0, errors.slice(0, 2).join(' | '));
     console.log(`  cues seen: ${seenCues.map((c) => `${c.phase}:${c.say}`).join(' | ')}`);
     console.log(`  real pointer taps: ${realTaps}`);

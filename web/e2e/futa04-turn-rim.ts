@@ -16,6 +16,7 @@ import { startingPlayerFor } from '../../src/engine/index.js';
 import { servePreview } from './helpers/preview-port.js';
 import { assertDistChannel } from './helpers/dist-channel.js';
 import { endTurnViaPage, openDuel, openSeat, sleep, startLocalDuel, statePhase, tapExposed, waitIdle } from './helpers/local-duel.js';
+import { playedBefore } from './helpers/played-before.js';
 
 const SHOTS = '/tmp/turnrim';
 mkdirSync(SHOTS, { recursive: true });
@@ -148,7 +149,7 @@ try {
   // =============================================================================================
   // 1. OFFLINE PRACTICE (futa04): the ceremony, my own move, and the opponent's cards landing.
   // =============================================================================================
-  const served = await servePreview(4192, { build: { outDir: 'dist' }, logLevel: 'error' });
+  const served = await servePreview(4192, { logLevel: 'error' });
   cleanup.push(() => served.server.close());
   // The engine itself picks a seed that starts with ME, so "ownership alone would light it".
   let seed = 0;
@@ -448,6 +449,7 @@ try {
   // =============================================================================================
   const blitzPage = await browser.newPage({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
   cleanup.push(() => blitzPage.close());
+  await playedBefore(blitzPage); // (Practice opens after the first three games)
   await blitzPage.goto(duel.origin);
   await blitzPage.evaluate(PROBE);
   await blitzPage.waitForSelector('#menu-play', { state: 'visible', timeout: 25000 });

@@ -15,6 +15,7 @@ import { chromium } from 'playwright-core';
 import type { Page } from 'playwright-core';
 import { productFixture } from './helpers/product-fixture.js';
 import { openMenuEntry } from './helpers/menu-nav.js';
+import { playedBefore } from './helpers/played-before.js';
 
 const fixture = await productFixture({ offlineApiPort: 65530 });
 const browser = await chromium.launch({ ...(process.env.PW_CHROMIUM ? { executablePath: process.env.PW_CHROMIUM } : {}), args: ['--no-sandbox'] });
@@ -38,6 +39,7 @@ const plain = (words: string, where: string): void => {
 
 const fresh = async (hash = '') => {
   const context = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, serviceWorkers: 'block' });
+  await playedBefore(context); // (the menus of a player who has played)
   const page = await context.newPage();
   await page.goto(`${fixture.origin}/${hash}`);
   await page.waitForFunction(() => !!(window as unknown as { __severgrow?: { ready?: () => boolean } }).__severgrow?.ready?.(), undefined, { timeout: 60_000 });

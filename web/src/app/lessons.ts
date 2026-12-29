@@ -229,10 +229,11 @@ export function mountLessons(app: LessonsHooks) {
   }
 
   function saveLessonMastery() {
-    // ...and neither does it touch the mastery record the campaign lessons read for their pace.
+    // A one-time hint is over once shown, in a replayed lesson too (it used to stay lit there until a move).
+    app.lessonPowerSeen = new Set(app.lessonMastery.hellos);
+    // ...but a replay never touches the saved record the campaign lessons read for their pace.
     if (app.tutorialReplay) return;
     store.set(LESSON_MASTERY_KEY, encodeMastery(app.lessonMastery));
-    app.lessonPowerSeen = new Set(app.lessonMastery.hellos);
   }
 
   /** A new level starts with its own runtime state; the learned counts persist across levels. */

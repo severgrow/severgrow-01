@@ -191,7 +191,9 @@ export default defineConfig({
     if (existsSync(resolve(output, 'index.html'))) writeFileSync(resolve(output, 'offline.json'), JSON.stringify(offlineList(output)) + '\n');
   } }],
   build: {
-    outDir: 'dist',
+    // FUTA_OUT gives a run its own folder, for the build and for serving it: browser suites that build for
+    // themselves can then run side by side without overwriting each other (helpers/preview-port.ts reads FUTA_DIST).
+    outDir: process.env.FUTA_OUT ? resolve(process.env.FUTA_OUT) : 'dist',
     emptyOutDir: true,
     // THE CLIP STUDIO is a hidden /test marketing surface: its own page and its own entry, built
     // only on the staging channels. The live root and the locked 0.4 line never contain it.

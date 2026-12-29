@@ -23,6 +23,7 @@ import { MemoryLiveStore } from '../../../server/src/live/memory.js';
 import { createLiveRuntime } from '../../../server/src/live/runtime.js';
 import type { FetchLike } from '../../../server/src/client.js';
 import { openMenuEntry } from './menu-nav.js';
+import { playedBefore } from './played-before.js';
 
 /**
  * The Chromium the e2e suites use: PW_CHROMIUM when set, otherwise Playwright's own installed
@@ -259,6 +260,7 @@ export const openSeat = async (
       reduceMotion: options.reduceMotion ?? false,
     },
   );
+  await playedBefore(context); // (the menus of a player who has played)
   const page = await context.newPage();
   if (options.clock) await page.clock.install();
   if (options.reduceMotion) await page.emulateMedia({ reducedMotion: 'reduce' });

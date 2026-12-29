@@ -29,6 +29,7 @@ import { MatchService } from '../../server/src/service.js';
 import { MemoryStorage } from '../../server/src/storage/memory.js';
 import { createTerritoryChatRouter, memoryTerritoryChatStore } from '../../server/src/chat/territory.js';
 import { seedSettings } from './helpers/settings-seed.js';
+import { playedBefore } from './helpers/played-before.js';
 
 const CHROME = process.env.PW_CHROMIUM ?? undefined;
 const SHOTS = process.env.SHOTS ?? '/tmp/ach';
@@ -133,6 +134,7 @@ const browser = await chromium.launch(CHROME ? { executablePath: CHROME } : {});
 try {
   // ---- 1. the phone: the sheet, the shelf, the glow, one press, the filing ----------------------
   const context = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 });
+  await playedBefore(context); // (the menus of a player who has played)
   const page = await context.newPage();
   const errors: string[] = [];
   page.on('pageerror', (error) => errors.push(String(error)));
@@ -227,6 +229,7 @@ try {
 
   // ---- 2. the OS reduce-motion path on a fresh reward -------------------------------------------
   const reduceContext = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2, reducedMotion: 'reduce' });
+  await playedBefore(reduceContext); // (the menus of a player who has played)
   const reducePage = await reduceContext.newPage();
   const reduceErrors: string[] = [];
   reducePage.on('pageerror', (error) => reduceErrors.push(String(error)));
@@ -247,6 +250,7 @@ try {
 
   // ---- 3. the desktop stage --------------------------------------------------------------------
   const deskContext = await browser.newContext({ viewport: { width: 1280, height: 800 }, deviceScaleFactor: 1 });
+  await playedBefore(deskContext); // (the menus of a player who has played)
   const deskPage = await deskContext.newPage();
   const deskErrors: string[] = [];
   deskPage.on('pageerror', (error) => deskErrors.push(String(error)));

@@ -17,7 +17,6 @@ import assert from 'node:assert/strict';
 import { chromium } from 'playwright-core';
 import type { CDPSession, Page } from 'playwright-core';
 import { servePreview, closePreview } from './helpers/preview-port.js';
-import { openMenuEntry } from './helpers/menu-nav.js';
 
 const REPORT_ONLY = process.env.TAP_BUDGET_REPORT === '1';
 const SEED = 219682080;
@@ -235,7 +234,8 @@ for (let deal = 0; deal < DEALS; deal++) {
   const { context, page, cdp } = await open(`${served.url}?seed=${SEED}`);
   await page.waitForFunction(() => { const h = (window as any).__severgrow; return !!h?.state?.(); }, undefined, { timeout: 30_000 });
   await page.waitForFunction(() => { const r = document.getElementById('starter-lottery'); return !r || r.hidden || !r.getClientRects().length; }, undefined, { timeout: 30_000 }).catch(() => undefined);
-  await page.waitForFunction(() => { const h = (window as any).__severgrow; const s = h.state(); return s.actor === 0 && s.phase !== 'GAME_OVER' && !h.busy(); }, undefined, { timeout: 60_000 });
+  // (The lamp says whose turn it is only once the opening ritual has gone; a tap before that lands on the ritual.)
+  await page.waitForFunction(() => { const h = (window as any).__severgrow; const s = h.state(); return s.actor === 0 && s.phase !== 'GAME_OVER' && !h.busy() && document.body.dataset.turn === 'you'; }, undefined, { timeout: 60_000 });
   await page.waitForTimeout(1200);
   const phase = () => page.evaluate(() => (window as any).__severgrow.state().phase as string);
   console.log(`game ${deal + 1} of ${DEALS}, first human phase:`, await phase());
@@ -257,8 +257,9 @@ for (let deal = 0; deal < DEALS; deal++) {
   console.log('phase after:', await phase());
   // ---- waiting: the second turn, with territory joined on both sides, then the hand after the deal
   if ((await phase()) === 'DRAW') {
-    const branches = await page.locator('.territory-branch').count();
-    assert(branches > 0, 'the second turn of this game should have joined territory (the heartbeat is what is measured)');
+    // Read from the game: the flat board drew a branch between joined tiles, the board with depth draws none.
+    const joined = await page.evaluate(() => { const c = (window as any).__severgrow.state().board as Record<string, { owner?: number } | undefined>; const held = [0, 0]; for (const k in c) { const o = c[k]?.owner; if (o === 0 || o === 1) held[o]!++; } return held; });
+    assert(joined.every((n) => n >= 2), `the second turn of this game should have joined territory on both sides (tiles held: ${joined.join(' and ')})`);
     await page.waitForTimeout(1500);
     await waiting(page, cdp, 'waiting: my turn, territory joined');
     await tapAt(page, '#deck');
@@ -275,8 +276,7 @@ for (let deal = 0; deal < DEALS; deal++) {
   const { context, page, cdp } = await open(served.url);
   await page.waitForTimeout(1500);
   await tapAt(page, '#menu-play');
-  await page.waitForTimeout(400);
-  await openMenuEntry(page, 'menu-campaign');
+  // (A new player's PLAY is the first lesson: no menu in between.)
   await page.waitForFunction(() => document.documentElement.classList.contains('tutorial-mode') || document.body.classList.contains('tutorial-mode') || !!document.querySelector('#glass-focus, .glass-focus'), undefined, { timeout: 30_000 }).catch(() => undefined);
   // The lesson's arrival (its sheet, the board's deal, the highlight easing to its target and its
   // last looks at it) is over.

@@ -27,6 +27,7 @@ import type { Action, State } from '../../src/engine/index.js';
 import { verifyLessonProof, verifyTrainingProof } from '../../server/src/seeds/verify.js';
 import { CAMPAIGN_LEVELS } from '../../src/campaign/index.js';
 import { BOT_VERSIONS, CURRENT_BOT_VERSION } from '../../src/bots/versions.js';
+import { playedBefore } from './helpers/played-before.js';
 
 const OUT = '/tmp/seeds-settle';
 const PORT = Number(process.env.PORT ?? 4317);
@@ -404,6 +405,7 @@ const boot = async (
       } catch { /* storage blocked: the app reports it */ }
     })();`,
   });
+  await playedBefore(context); // (the menus of a player who has played)
   const page = await context.newPage();
   if (options.reduceMotion) await page.emulateMedia({ reducedMotion: 'reduce' });
   const errors: string[] = [];

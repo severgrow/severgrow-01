@@ -22,6 +22,7 @@ import { MatchService } from '../../server/src/service.js';
 import { MemoryStorage } from '../../server/src/storage/memory.js';
 import { DEFAULT_SERVER_CONFIG } from '../../server/src/config.js';
 import { openMenuEntry } from './helpers/menu-nav.js';
+import { playedBefore } from './helpers/played-before.js';
 
 const API_PORT = 4311;
 const PREVIEW_PORT = 4218;
@@ -124,6 +125,7 @@ const contexts: BrowserContext[] = [];
 const newPage = async (viewport: { width: number; height: number }) => {
   const ctx = await browser.newContext({ viewport, deviceScaleFactor: 2 });
   contexts.push(ctx);
+  await playedBefore(ctx); // (the menus of a player who has played)
   const page = await ctx.newPage();
   await page.goto(baseUrl, { waitUntil: 'domcontentloaded' });
   await seedDeadIdentity(page);

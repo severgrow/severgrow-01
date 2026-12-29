@@ -409,7 +409,6 @@ try {
     const errs: string[] = [];
     p.on('pageerror', (e) => errs.push(e.message));
     (p as Page & { __blitzErrors?: string[] }).__blitzErrors = errs;
-    await playedBefore(p);
     await p.addInitScript(() => { (window as any).__name = (f: unknown) => f; });
     await p.addInitScript(([saved, lad]) => {
       if (sessionStorage.getItem('seeded')) return;
@@ -419,6 +418,7 @@ try {
       localStorage.setItem('futa05-test:severgrow.blitz.v1', lad as string);
       localStorage.setItem('futa05-test:severgrow.settings.v1', JSON.stringify({ sound: false, soundOn: false, soundChosenAt: 4102444800000, music: false, coach: false, speed: 'fast', reduceMotion: true, autoSkip: false, confirmPolicy: 'always' }));
     }, [save, JSON.stringify(ladder)]);
+    await playedBefore(p); // (after the clear above: the menus of a player who has played)
     await p.goto(TEST_URL);
     await p.waitForFunction(() => !!(window as any).__severgrow, undefined, { timeout: 30000 });
     await p.waitForSelector('#menu-continue', { state: 'attached', timeout: 20000 });

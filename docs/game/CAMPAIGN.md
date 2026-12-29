@@ -161,7 +161,7 @@ completely random. As if you'd be playing card game in real life."
 - Automated:
   - `npx vitest run web/tests/lessons.test.ts web/tests/lesson-*.test.ts`;
   - then build the futa05 channel and run `npx tsx web/e2e/lessons-3.ts`: the lit-only tapper through levels 1-10, random taps, refresh, hints off, level 11;
-  - with a `CHANNEL=futa04` build, `npx tsx web/e2e/futa04-lesson-9-free.ts`: level 9 is a real game — the Who-starts ritual, the 19-hex board, a cue at every action, a real finish and the record/unlock.
+  - with a `CHANNEL=futa04` build, `npx tsx web/e2e/futa04-lesson-9-free.ts`: lesson 9, opened from Settings → Tutorial, is a real game — the Who-starts ritual, the 19-hex board, a cue at every action, a real finish — and changes no level and no record.
 - These prove the levels can always be finished. They do **not** prove a beginner understands them; that needs real new players.
 
 **The first board's art.** A cold first visit waits for the pictures the first lesson composes (the

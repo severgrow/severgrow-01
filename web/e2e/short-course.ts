@@ -94,7 +94,19 @@ const playGame = async (level: number): Promise<{ said: string[]; taps: number; 
   }
   throw new Error(`game ${level} never finished: ${JSON.stringify(await look())}`);
 };
-const waitCard = async () => { await page.waitForFunction(() => !(document.getElementById('gameover') as HTMLElement).hidden, undefined, { timeout: 20_000 }); await page.waitForTimeout(1800); };
+/** The result card. When it does not come, say whether the page went silent (a stopped engine) or kept running without it. */
+const waitCard = async () => {
+  try {
+    await page.waitForFunction(() => !(document.getElementById('gameover') as HTMLElement).hidden, undefined, { timeout: 20_000 });
+  } catch (error) {
+    const answer = await Promise.race([
+      page.evaluate(() => { const h = (window as any).__severgrow; return { phase: h.state()?.phase, busy: h.busy(), visible: document.visibilityState, classes: document.documentElement.className, running: document.getAnimations().filter((a) => a.playState === 'running').length }; }),
+      new Promise<string>((done) => setTimeout(() => done('the page no longer answers'), 5_000)),
+    ]).catch((e) => String(e));
+    throw new Error(`the result card did not come in 20 s: ${JSON.stringify(answer)}`, { cause: error });
+  }
+  await page.waitForTimeout(1800);
+};
 const text = (id: string) => page.evaluate((x) => { const e = document.getElementById(x); return e && !e.hidden ? e.innerText.replace(/\s+/g, ' ').trim() : ''; }, id);
 
 await page.goto(`${fixture.origin}/`);
