@@ -168,7 +168,7 @@ const small = async (): Promise<void> => {
 
 const refreshed = async (): Promise<void> => {
   const { p, errors } = await open(2, 360, 640);
-  for (let i = 0; i < 200; i++) {
+  for (const end = Date.now() + 90_000; Date.now() < end;) {
     const s = await look(p);
     if (s.seen.length >= 2 && s.phase === 'ACT' && s.actor === 0 && !s.busy) break;
     if (s.beat?.explain && s.age > 3100 && !['deck', 'hex', 'card', 'bloom', 'end'].includes(s.beat.lit.t)) await p.touchscreen.tap(180, 200);

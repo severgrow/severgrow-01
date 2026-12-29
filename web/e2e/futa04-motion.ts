@@ -10,6 +10,7 @@ import { positionSave } from './position.js';
 import { PINNED } from '../src/logic/motion.js';
 import { BOOMERANG } from '../src/ui/throw-boomerang.js';
 import { assertDistChannel } from './helpers/dist-channel.js';
+import { playedBefore } from './helpers/played-before.js';
 import { openMenuEntry } from './helpers/menu-nav.js';
 import { pressContext } from './helpers/context-key.js';
 
@@ -194,7 +195,7 @@ try {
   };
   const recordMotion = (p: Page) => p.evaluate(() => {
     const proto = Element.prototype as any;
-    proto.__m = { shakes: 0, tileDelays: [] as number[], sparks: 0, motes: 0, darks: 0, flinches: 0 };
+    proto.__m = { shakes: 0, tileDelays: [] as number[], sparks: 0, pieces: 0, darks: 0, flinches: 0 };
     const orig = proto.animate;
     proto.__mOrig = orig;
     proto.animate = function (this: Element, frames: unknown, opts: unknown) {
@@ -206,7 +207,7 @@ try {
       // a surviving tile beside a Severe cut: the flinch is the only tile animation that dips to 0.94
       if (cls?.contains?.('tile') && json.includes('0.94')) m.flinches++;
       if (cls?.contains?.('fx-spark')) m.sparks++;
-      if (cls?.contains?.('fx-mote')) m.motes++;
+      if (cls?.contains?.('skin-feel')) m.pieces++;
       if (cls?.contains?.('fx-flash') && cls?.contains?.('dark')) m.darks++;
       return orig.call(this, frames, opts);
     };
@@ -225,7 +226,7 @@ try {
     const k = seen.map((t) => Number(t.replace('−', '')));
     return k.length >= 1 && k[k.length - 1] === n && k.every((v, i) => Number.isInteger(v) && v >= 1 && (i === 0 || v > k[i - 1]!));
   };
-  type Recorded = { shakes: number; tileDelays: number[]; sparks: number; motes: number; darks: number; flinches: number };
+  type Recorded = { shakes: number; tileDelays: number[]; sparks: number; pieces: number; darks: number; flinches: number };
   const playCutAndWatch = async (n: number, reduceMotion: boolean) => {
     const { state: cs, action: ca, cut } = cutPosition(n, false);
     assert.equal(cut, n, `a ${n}-tile cut fixture exists`);
@@ -237,7 +238,7 @@ try {
     // count only what the cut itself adds (the replacing Sprout before it may spark)
     // Only the cut emits flinches. Clearing that counter after an asynchronous phase wait can
     // erase the very animation being measured on a fast runner; the preceding Grow never adds one.
-    await p.evaluate(() => { const m = (Element.prototype as any).__m; if (m) { m.sparks = 0; m.motes = 0; m.darks = 0; } });
+    await p.evaluate(() => { const m = (Element.prototype as any).__m; if (m) { m.sparks = 0; m.pieces = 0; m.darks = 0; } });
     for (let i = 0; i < 200; i++) {
       for (const t of await p.evaluate(() => [...document.querySelectorAll('#cut-float .float')].map(e => e.textContent))) if (t) floats.add(t);
       if (!await p.evaluate(() => (window as any).__severgrow.busy())) break;
@@ -342,7 +343,8 @@ try {
       assert(ms < 1000, `a Mega Bomb disappears in under 1000ms (${ms}ms)`);
       assert(m.darks >= 1, 'the Mega Bomb has one dark pulse');
       assert(m.sparks === 0, 'the Mega Bomb adds no sparks');
-      assert(m.motes >= 1, 'each destroyed tile leaves one ash mote');
+      // Since 2026-12-29 a destroyed tile breaks as its own set's material (docs/MOMENTS.md), not as grey ash.
+      assert(m.pieces >= 1, 'each destroyed tile leaves pieces of its own material');
     } finally { await p.close(); }
   }
 
@@ -350,6 +352,7 @@ try {
   // and #menu-new prompts before it opens the levels when a save exists. An isolated context
   // (empty storage) makes this block deterministic; the assertion's intent is unchanged.
   const menuCtx = await browser.newContext({viewport:{width:390,height:844},isMobile:true,hasTouch:true});
+  await playedBefore(menuCtx);
   const menu = await menuCtx.newPage();
   await menu.goto(BASE);
   await openMenuEntry(menu, 'menu-new');

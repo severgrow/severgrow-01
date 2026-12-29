@@ -74,13 +74,15 @@ try {
     kept.push(held());
     console.log(`  ok  game ${game}: ${end}, the card is up; ${kept.at(-1)} MB (${Math.round((Date.now() - started) / 1000)} s)`);
     if (game === GAMES) break;
+    // (The "add to Home Screen" card comes up after a few games: closed as a player would.)
+    if (await page.locator('.install-prompt-scrim').isVisible()) { await page.touchscreen.tap(195, 40); await page.waitForSelector('.install-prompt-scrim', { state: 'hidden' }); }
     await page.tap('#go-rematch');
     await page.waitForFunction(() => { const s = (window as unknown as { __severgrow: Hook }).__severgrow.state(); return !!s && s.phase !== 'GAME_OVER'; }, undefined, { timeout: 30_000 });
   }
   assert.deepEqual(errors, [], 'no page errors');
   console.log(`long-sitting (${NAME}, ${ENGINE}): PASS, ${GAMES} games on one page, ${kept.join(' ')} MB`);
 } catch (e) {
-  console.error(`FAIL  ${NAME}, ${ENGINE}, after ${kept.length} games: ${died || String((e as Error).message).slice(0, 300)}; ${kept.join(' ')} MB`);
+  console.error(`FAIL  ${NAME}, ${ENGINE}, after ${kept.length} games: ${died || String((e as Error).message).slice(0, 300)}; ${kept.join(' ')} MB; on top of the key: ${await page.evaluate(() => { const r = document.getElementById('go-rematch')!.getBoundingClientRect(), t = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2); return `${t?.id || t?.className || t?.tagName} (${Math.round(r.x)},${Math.round(r.y)} ${Math.round(r.width)}x${Math.round(r.height)} of ${innerHeight})`; }).catch(() => '?')}`);
   await browser.close().catch(() => undefined);
   process.exit(1);
 }

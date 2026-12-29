@@ -15,7 +15,7 @@ import { servePreview } from './helpers/preview-port.js';
 import { assertDistChannel } from './helpers/dist-channel.js';
 import { openMenuEntry } from './helpers/menu-nav.js';
 
-const { server, url: BASE } = await servePreview(4197, { logLevel: 'silent', build: { outDir: process.env.FUTA04_DIST ?? 'dist' } });
+const { server, url: BASE } = await servePreview(4197, { logLevel: 'silent' });
 const browser = await chromium.launch({ ...(process.env.PW_CHROMIUM ? { executablePath: process.env.PW_CHROMIUM } : {}), args: ['--no-sandbox'] });
 
 type Counters = { buffers: number; sources: number; starts: number };

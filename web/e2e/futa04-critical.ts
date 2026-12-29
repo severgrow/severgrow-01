@@ -16,7 +16,7 @@ await import('./futa04-sort-layout.js');
 await import('./foundation-restart.js');
 // The page is served on a FREE port (helpers/preview-port.ts) so this suite can run in two
 // worktrees at once without fighting over a hardcoded number.
-const served = process.env.FUTA04_URL ? null : await servePreview(4192, { build: { outDir: process.env.FUTA04_DIST ?? 'dist' }, logLevel: 'silent' });
+const served = process.env.FUTA04_URL ? null : await servePreview(4192, { logLevel: 'silent' });
 const BASE = process.env.FUTA04_URL ?? served!.url;
 const server = served?.server ?? null;
 const browser = await chromium.launch({ ...(process.env.PW_CHROMIUM ? { executablePath: process.env.PW_CHROMIUM } : {}), args: ['--no-sandbox'], ...(process.env.FUTA04_URL && process.env.HTTPS_PROXY ? { proxy: { server: process.env.HTTPS_PROXY } } : {}) });

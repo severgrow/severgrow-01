@@ -24,7 +24,7 @@ import { peakGlow, reachOf } from './helpers/card-light.js';
 const port = Number(process.env.FUTA04_POLISH_PORT ?? 4198);
 const external = process.env.FUTA04_URL;
 const base = external ?? `http://localhost:${port}/`;
-const server = external ? null : await preview({ configFile: 'web/vite.config.ts', build: { outDir: process.env.FUTA04_DIST ?? 'dist' }, preview: { port, strictPort: true }, logLevel: 'silent' });
+const server = external ? null : await preview({ configFile: 'web/vite.config.ts', preview: { port, strictPort: true }, logLevel: 'silent' });
 const browser = await chromium.launch({ ...(process.env.PW_CHROMIUM ? { executablePath: process.env.PW_CHROMIUM } : {}), args: ['--no-sandbox'], ...(external && process.env.HTTPS_PROXY ? { proxy: { server: process.env.HTTPS_PROXY } } : {}) });
 const dir = '/tmp/futa04-board-turn-polish';
 mkdirSync(dir, { recursive: true });

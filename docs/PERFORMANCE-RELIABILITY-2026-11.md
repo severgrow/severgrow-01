@@ -4068,3 +4068,29 @@ Both deaths are `trap invalid opcode` in WPEWebProcess, at 56c8169 and 56c79c9 o
 routine that takes an entry out of an array and compares bytes with a budget: it reads like Skia's GPU resource cache, as the 2026-12-22
 entry says (the library has no names to prove it). Safari on iPhone does not draw with Skia. The owner's iPhone on `/test/`, asked about
 reloads on 2026-12-28: "it's loading all good". Release gate: many wins on Apple's own WebKit on a Mac runner, which has no Skia either.
+
+### The release of 2026-12-29 at the live address: the lost page answered, and the protected numbers
+
+**Apple's own engine** (`.github/workflows/apple-engine.yml`, GitHub's Mac, 390 at 3x, `web/e2e/long-sitting.ts`: game after game on one page, never
+reloading). No page was lost: a new player's 12 games, 5 games and 10 games on this code, 12 on the live one. MB held after each card:
+
+| Sitting | This code | Live (5cb6ac97) |
+| --- | --- | --- |
+| A new player | 397 406 513 554 595 701 800 908 904 973 998 1030; again 411 449 448 557 636 720 836 917 914 990 | 426 462 484 507 531 546 562 581 610 658 695 753 |
+| Level 11 on, the same games on both | 406 502 | 399 484 |
+| The same on Linux's WebKit | 1647 1881 | 1717 1880 |
+
+So **the look costs no memory**: the first row compares whole matches (games 4 on) with the live game's short lessons. Both builds grow with every full match
+in WebKit (about 90 MB on a Mac); the page itself does not (elements, listeners, heap and canvases are level after each game: about 4,000 elements here,
+3,400 live; 161 MB of screen layers against 216). The equal sitting stopped at game 3 on both builds, at the Home Screen card the suite did not close; it does now.
+
+**Linux's WebKit does lose a page** near 1.5 GB (once at the card of game 6, once at game 7; game 2 alone, 13 runs, never). It is the same trap in the
+library as before, in a drawing library Apple does not use. Kept as a known fault of that test browser; the gate for a release is the Mac.
+
+**The protected numbers** (`performance-lifecycle`, 390 at `/`, CPU x4): 0 frames and 0 uploads in every window of the settled Planet (also with 3,000 tiles),
+the resting board, the sleeping menu and the hidden page. Main-thread work at rest, ms/s: Planet 2.3/1.4/3.0, board 13.7/1.0/2.7 (the first window is the
+known high one). Menu drift 60-62 frames in 4 s.
+
+**The moves** (`motion-cost`, this code at `/` against 2c6bde3d at `/test/`, turn about, two runs each; longest task in ms): Blast 129/127 against 119/123,
+Bomb 99/96 against 101/100, Huge Cut 120/123 against 119/114, Bloom 94/92 against 92/104, finish 178/182 against 178/177. (A first single run read 245 for the
+Blast; it did not come back in four.)

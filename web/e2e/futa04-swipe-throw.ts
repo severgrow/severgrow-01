@@ -25,7 +25,7 @@ mkdirSync(SHOTS, { recursive: true });
 
 const served = process.env.FUTA04_URL
   ? null
-  : await servePreview(4196, { build: { outDir: process.env.FUTA04_DIST ?? 'dist' }, logLevel: 'silent' });
+  : await servePreview(4196, { logLevel: 'silent' });
 const BASE = process.env.FUTA04_URL ?? served!.url;
 const browser = await chromium.launch({
   ...(process.env.PW_CHROMIUM ? { executablePath: process.env.PW_CHROMIUM } : {}),

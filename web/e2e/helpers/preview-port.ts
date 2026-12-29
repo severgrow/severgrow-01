@@ -21,7 +21,7 @@ import { createServer } from 'node:http';
 import type { Server } from 'node:http';
 import { existsSync, readFileSync } from 'node:fs';
 import type { AddressInfo } from 'node:net';
-import { extname, join } from 'node:path';
+import { extname, join, resolve } from 'node:path';
 import { preview } from 'vite';
 import type { PreviewServer } from 'vite';
 
@@ -74,7 +74,8 @@ export const servePreview = async (legacyPort: number, options: ServePreviewOpti
   const explicit = requestedPort() || options.port || 0;
   const server = await preview({
     configFile: options.configFile ?? 'web/vite.config.ts',
-    ...(options.build ? { build: options.build } : {}),
+    // FUTA_DIST serves another build folder, in every suite, unless the suite names its own.
+    ...(options.build ? { build: options.build } : process.env.FUTA_DIST ? { build: { outDir: resolve(process.env.FUTA_DIST) } } : {}),
     preview: {
       host: options.host ?? '127.0.0.1',
       port: explicit,

@@ -260,8 +260,10 @@ const lesson = async () => {
     document.getElementById('menu-tutorial')!.click();
   });
   await page.waitForFunction(() => document.getElementById('game')!.dataset.arrival === 'landed', undefined, { timeout: 22_000 });
+  // Lit once the hand has settled and the sentence is up: on a slow machine that is seconds after the landing, so
+  // the light's own three seconds count from there. (27 and 29 Dec, GitHub: 33 ms into its fade when time ran out.)
+  await page.waitForFunction(() => document.getElementById('tutorial-focus')?.dataset.on === '1', undefined, { timeout: 20_000 });
   await page.waitForFunction(() => getComputedStyle(document.getElementById('tutorial-focus')!).opacity === '1', undefined, { timeout: 3_000 }).catch(async (e: Error) => {
-    // 27 Dec: twice of four on GitHub, 0 of 7 here on the same build. The note says what the light was doing.
     throw new Error(`${e.message} ${await page.evaluate(() => { const l = document.getElementById('tutorial-focus')!, g = document.getElementById('game')!; return JSON.stringify({ light: { ...l.dataset }, opacity: getComputedStyle(l).opacity, arrival: g.dataset.arrival ?? null, page: document.documentElement.className, moving: l.getAnimations().map((a) => `${a.playState} ${String(a.currentTime)}`) }); })}`);
   });
   const seen = await page.evaluate(() => (window as unknown as { __light: { air: number; looks: number } }).__light);

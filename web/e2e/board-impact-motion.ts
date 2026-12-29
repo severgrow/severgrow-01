@@ -28,7 +28,7 @@ import type { Player, State } from '../../src/engine/index.js';
 import { servePreview, closePreview } from './helpers/preview-port.js';
 import { positionSave } from './position.js';
 
-const served = process.env.FUTA04_URL ? null : await servePreview(4173, { build: { outDir: process.env.FUTA04_DIST ?? 'dist' }, logLevel: 'silent' });
+const served = process.env.FUTA04_URL ? null : await servePreview(4173, { logLevel: 'silent' });
 const BASE = process.env.FUTA04_URL ?? served!.url;
 const browser = await chromium.launch({
   ...(process.env.PW_CHROMIUM ? { executablePath: process.env.PW_CHROMIUM } : {}),
