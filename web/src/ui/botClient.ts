@@ -1,10 +1,9 @@
 // Asks the bot for a move in a Web Worker, so the page stays responsive while it
 // thinks. Falls back to the main thread if workers are not available or fail.
-import type { Action, Player, State, View } from '../../../src/engine/index.js';
+import type { Action, View } from '../../../src/engine/index.js';
 import { chooseBotAction } from '../../../src/bots/versions.js';
 import type { BotLevel as Level } from '../../../src/bots/levels.js';
 import { isFaceDown } from '../../../src/facedown/index.js';
-import type { TurningPoint } from '../../../src/bots/review.js';
 import type { Advice, CoachInput } from '../../../src/playtest/coach.js';
 
 /** The bot on this thread, where a worker is missing. Face Down's own opponent is fetched only then. */
@@ -18,8 +17,6 @@ let worker: Worker | null = null;
 let failed = false;
 let nextId = 1;
 const jobs = new Map<number, Job>();
-/** Game reviews waiting on the worker. A review is a nicety: without a worker there is none. */
-const reviews = new Map<number, (p: TurningPoint | null) => void>();
 /** Coach advice asked ahead of time (logic/advice-memo.ts). Without a worker: undefined, the page works it out. */
 const advices = new Map<number, (a: Advice | null | undefined) => void>();
 
@@ -30,10 +27,6 @@ const fallBack = () => {
   for (const [id, job] of jobs) {
     jobs.delete(id);
     here(job.view, job.level, job.seed, job.resolve);
-  }
-  for (const [id, resolve] of reviews) {
-    reviews.delete(id);
-    resolve(null);
   }
   for (const [id, resolve] of advices) {
     advices.delete(id);
@@ -46,15 +39,10 @@ const getWorker = (): Worker | null => {
   if (worker) return worker;
   try {
     worker = new Worker(new URL('../bot.worker.ts', import.meta.url), { type: 'module' });
-    worker.onmessage = (e: MessageEvent<{ id: number; action: Action } | { id: number; point: TurningPoint | null } | { id: number; advice: Advice | null }>) => {
+    worker.onmessage = (e: MessageEvent<{ id: number; action: Action } | { id: number; advice: Advice | null }>) => {
       if ('advice' in e.data) {
         advices.get(e.data.id)?.(e.data.advice);
         advices.delete(e.data.id);
-        return;
-      }
-      if ('point' in e.data) {
-        reviews.get(e.data.id)?.(e.data.point);
-        reviews.delete(e.data.id);
         return;
       }
       jobs.get(e.data.id)?.resolve(e.data.action);
@@ -89,16 +77,6 @@ export const askBot = (view: View, level: Level, seed: number): Promise<Action> 
     const id = nextId++;
     jobs.set(id, { view, level, seed, resolve });
     w.postMessage({ id, view, level, seed });
-  });
-
-/** The finished game's turning point for `me` (see src/bots/review.ts), worked out off the main thread. */
-export const askReview = (start: State, log: readonly Action[], me: Player, end: State): Promise<TurningPoint | null> =>
-  new Promise((resolve) => {
-    const w = getWorker();
-    if (!w) return resolve(null);
-    const id = nextId++;
-    reviews.set(id, resolve);
-    w.postMessage({ id, review: { start, log: [...log], me, end } });
   });
 
 /**

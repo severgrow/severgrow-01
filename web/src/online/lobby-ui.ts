@@ -43,7 +43,7 @@ import { mountMatchedPrompt } from './lobby/matched-prompt.js';
 import { mountMatchList } from './lobby/match-list.js';
 import { createMenuOnlineKey } from './lobby/menu-key.js';
 import { createPendingKey } from './lobby/pending-key.js';
-import { mountFirstDuel } from './lobby/first-duel.js';
+import { markDuelMet, mountFirstDuel } from './lobby/first-duel.js';
 import { mountWorldInvitation } from './lobby/world-invitation.js';
 import type { SeedWallet } from '../../../server/src/seeds/types.js';
 
@@ -706,6 +706,7 @@ export const installOnlineLobby = (hooks: LobbyUiHooks): OnlineLobbyController =
 
   const launchDuel = (token: string, player: MatchViewPayload, liveJoin: boolean) => {
     if (hooks.openDuel) {
+      markDuelMet(browserStorage());
       hooks.openDuel({ matchId: player.matchId, seat: player.seat, view: player, token, liveJoin });
       return;
     }

@@ -155,7 +155,11 @@ const parts: Record<string, () => Promise<void>> = {
         check('after a reload the key goes back into the same match', back.seed === m.s.seed && box(back.board) === box(want.board));
         await p.click('#hud-menu');
         await p.click('#gm-howto');
-        await p.locator('#face-down-rules').waitFor({ state: 'visible' });
+        // 29 Dec: once, on GitHub, no window came (never here: 0 of 15, down to a tenth of the speed). What was there instead is written down.
+        await p.locator('#face-down-rules').waitFor({ state: 'visible' }).catch(async (e) => {
+          console.log('NOTE instead of the rules:', await p.evaluate(() => JSON.stringify({ windows: [...document.querySelectorAll('.sheet, [role="dialog"], #futasaku-glass')].filter((w) => w.getClientRects().length > 0).map((w) => w.id || w.className), focus: document.activeElement?.id, phase: (window as unknown as { __severgrow: { state(): { phase: string } | null } }).__severgrow.state()?.phase })));
+          throw e;
+        });
         await p.waitForTimeout(400);
         await shot(p, 'help');
         check('"How to play" opens the short rules, with a way to all of them', await p.locator('#face-down-rules .btn').count() === 2);

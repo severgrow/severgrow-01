@@ -46,7 +46,9 @@ describe('the sign-in toast', () => {
   });
   it('the sign-in path asks the guest\'s own match list before it hands the token over', () => {
     const mount = readFileSync(fileURLToPath(new URL('../src/accounts/mount.ts', import.meta.url)), 'utf8');
-    expect(mount).toContain("'/v1/players/me/matches'");
+    const api = readFileSync(fileURLToPath(new URL('../src/accounts/api.ts', import.meta.url)), 'utf8');
+    expect(api).toContain("'/v1/players/me/matches'");
+    expect(mount).toContain('hasMatches(formerToken)');
     expect(mount).toContain('signInMessage({');
   });
 });

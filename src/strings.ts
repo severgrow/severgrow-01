@@ -69,12 +69,6 @@ export const ONLINE = Object.freeze({
   brand: 'FUTASAKU',
   tagline: 'GROW · CONNECT · CONQUER',
   playOnline: 'Play online',
-  /**
-   * THE MENU KEY'S LIVE WORD (owner, 2026-11-01): while an unfinished duel is waiting on THIS
-   * player's move, the Play online entry says so instead of the generic label, and goes back the
-   * moment the turn passes or the match ends. One word pair, no badge and no second screen.
-   */
-  yourMove: 'your move',
   /** The Play online key's spoken name while matches wait (the visible words never change). */
   menuYourMoveName: (n: number) => `Play online. ${n} ${n === 1 ? 'match' : 'matches'} waiting for your move`,
   menuYourMoveTitle: (n: number) => `${n} ${n === 1 ? 'match waits' : 'matches wait'} for your move`,
@@ -83,7 +77,6 @@ export const ONLINE = Object.freeze({
   connectionOffline: 'Offline',
   connectionReconnecting: 'Reconnecting',
   hubTitle: 'Play online',
-  hubBack: 'Back',
   // The shared Territory: one tile per won duel, the same map for everyone. Read as "Territory"
   // everywhere (owner, 2026-10-16); the field names stay `world*` for compatibility. The screen
   // title is uppercased by CSS, so these store the mixed-case form, never TERRITORY.
@@ -91,8 +84,6 @@ export const ONLINE = Object.freeze({
   worldTitle: 'Planet',
   worldLoading: 'Reading the map',
   worldEmpty: 'No tiles yet. Win a duel to place the first one.',
-  worldTaken: 'taken',
-  worldYou: 'You',
   worldHeld: (filled: number, cells: number) => `${filled} of ${cells} tiles grown`,
   worldError: 'Could not read the map. Try again.',
   // The same two states on the Planet's dot display (owner, 2026-12-13): short words the display can
@@ -133,7 +124,6 @@ export const ONLINE = Object.freeze({
   worldSkinGameValue: (name: string) => `Tiles: ${name}`,
   /** The deliberate second step after Slab: impossible to miss, one line, imperative. */
   worldSkinGamePending: 'Not chosen yet',
-  worldSkinSaved: (planet: string, game: string) => `Planet: ${planet} · Match: ${game}`,
   /** The server did not take a planet skin: the land goes back to what it wore. */
   worldSkinNotSaved: (name: string) => `Not saved. Your land stays ${name}.`,
   /** A locked set's small line: the campaign level that gives it, or the shop that will sell it. */
@@ -164,9 +154,6 @@ export const ONLINE = Object.freeze({
   worldChatPaused: 'Global chat is paused for now.',
   /** Your standing, at the top of the ranking (owner, 2026-10-28: "addictive, satisfying"). */
   worldPlace: (rank: number, players: number) => `#${rank} of ${players}`,
-  worldToPass: (gap: number, name: string) => `${gap} ${gap === 1 ? 'tile' : 'tiles'} to pass ${name}`,
-  worldLeading: 'You hold the most land',
-  worldNoStanding: 'Grow a tile to join the ranking',
   worldSell: (price: number) => `Sell this tile · +${price}`,
   worldSellConfirm: 'Confirm sell',
   /** The sell key's own words (owner, 2026-11-04: a word, not an icon). */
@@ -200,18 +187,14 @@ export const ONLINE = Object.freeze({
   worldSelling: 'Selling…',
   worldSellBusy: 'This tile is in a challenge. Sell it when that is over.',
   worldSellFailed: 'That tile was not sold. Nothing was taken.',
-  worldRankingTitle: 'Planet ranking',
-  worldTiles: (n: number) => `${n} ${n === 1 ? 'TILE' : 'TILES'}`,
   worldConnectedTiles: (n: number) => `${n} CONNECTED TILES`,
   worldMe: 'YOU',
-  worldActivity: 'Recent tiles',
   /** the Seeds invitation card's button that opens the Territory (uppercase, like its LATER sibling) */
   worldInviteOpen: 'OPEN THE PLANET',
   /** the invitation card's quiet dismiss key (uppercase sibling of worldInviteOpen) */
   worldInviteLater: 'LATER',
   /** one line under the balance on the Seeds invitation card */
   worldInviteBody: 'Grow your first tile on the Planet.',
-  playWithFriend: 'Play with a friend',
   findOpponent: 'Find opponent',
   // No baked-in dots: the UI appends the SHARED animated ellipsis (web/src/online/live/wait-dots.ts).
   findOpponentLooking: 'Searching',
@@ -242,15 +225,10 @@ export const ONLINE = Object.freeze({
   matchedPlayNow: 'Play now',
   matchedLater: 'Later',
   matchedNotice: 'Opponent found.',
-  computerVs: 'vs the computer',
   /** Timeout grace (owner rule: one grace per player per match). */
   graceYourWarning: 'Time ran out - one more chance',
   graceYouUsed: 'Grace used',
   graceOpponentUsed: 'Opponent used their grace',
-  graceWarningSr: 'Time ran out. One more chance.',
-  graceOpponentSr: 'Your opponent used their grace.',
-  graceYouSr: 'You used your grace.',
-  yourMatches: 'Your matches',
   /** The disclosure label carries the count: "Your matches (3)". */
   yourMatchesCount: (count: number) => `Your matches (${count})`,
   /** The red badge's spoken name. Never a bare "!" — screen readers hear the sentence. */
@@ -262,7 +240,6 @@ export const ONLINE = Object.freeze({
   joinPrompt: 'Enter the invite code',
   /** a greyed example in the empty code box, as long as a real code (polish, 2026-12-15) */
   joinPlaceholder: `e.g. ${'K7Q2MX8R'.slice(0, INVITE_CODE_LENGTH)}`,
-  joinConfirm: (name: string) => `Join a duel against ${name}?`,
   joinConfirmUnknown: 'Join this duel?',
   joinSubmit: 'Join',
   cancel: 'Cancel',
@@ -296,22 +273,10 @@ export const ONLINE = Object.freeze({
   cancelMatchConfirm: 'Cancel this duel? The invite link stops working.',
   shareInvite: (link: string) => `Join my FUTASAKU duel: ${link}`,
   opponentFallback: 'Friend',
-  /** Who-starts chip in the online duel HUD (perspective-correct, icon + word, never colour only). */
-  starterYou: 'You start',
-  starterOpponent: 'Opponent starts',
-  starterYouSr: 'You move first in this match.',
-  starterOpponentSr: 'Your opponent moves first in this match.',
   statusYourTurn: 'Your turn',
   statusTheirTurn: "Opponent's turn",
   /** Your matches' state column: the same meaning in a word that fits the grid (owner, 2026-11-11). */
   rowTheirTurn: 'Their turn',
-  /**
-   * The turn word while the opponent's finished turn is being replayed. It is NOT "Opponent's
-   * turn": that is the exact confusion the two-phone playtest reported (both phones reading the
-   * same words, on the phone whose turn it already is). The state is derived from the server's
-   * real actor, never from the animation gate.
-   */
-  statusReplaying: 'Replaying their turn',
   /** Shown only if a move is attempted while the opponent's turn is still replaying. */
   statusRevealWait: 'Watching their turn play out',
   statusWaitingFriend: 'Waiting',
@@ -326,16 +291,13 @@ export const ONLINE = Object.freeze({
    * the old identity (and its matches) is gone, so the player knows why their list is empty.
    */
   identityReset: 'Your sign-in was reset. Earlier matches are gone.',
-  linkCodeTitle: 'Use my matches on another browser',
   linkCodeHelp: linkCodeHelpText(),
   linkCodeMake: 'Make a link code',
-  linkCodeRedeem: 'Enter a link code',
   linkCodeDone: (code: string) => `Code ${code} - enter it on the other browser.`,
   openDuelSoon: 'Duel screen opens in the next update.',
   errBadOrExpired: 'That code is wrong or has expired.',
   errCodeFormat: inviteCodeFormatHint(),
   errLinkBroken: 'Link looks broken. Enter the code.',
-  errOwnCode: 'That is your own invite code.',
   errFull: 'That duel is already full.',
   errAlreadyJoined: 'You are already in that duel.',
   errTooMany: 'Too many open duels. Finish or cancel one first.',
@@ -356,7 +318,6 @@ export const ONLINE = Object.freeze({
   hubOffline: 'You are offline. FUTASAKU reconnects by itself.',
   /** Play online while the server is silent: the hub asks again on its own every few seconds. */
   hubRetrying: 'The server did not answer. Trying again.',
-  errNoApi: 'Online play is not configured in this build.',
   errStorage: 'This browser blocked storage. Online matches cannot be kept here.',
   /** Score bar: the same two words offline and online read (You : Opponent). */
   scoreYou: 'You',
@@ -533,7 +494,6 @@ export const RESULT = Object.freeze({
    * THE FOUR KEYS (owner brief, 2026-11-11). The card leads with the one forward action, and the
    * result's details live one tap away in their own window: this is that window's key.
    */
-  growTiles: 'Grow tiles on the planet',
   details: 'Result',
   /**
    * THE PLANET PANE on the card: the resting hint, and its one-off states. The owner's words
@@ -613,8 +573,6 @@ export const REPLAY = Object.freeze({
   turningPoint: 'Turning point',
   /** The notch's own name, with the honest count of tiles the cut took. */
   turningPointLabel: (tiles: number) => `Turning point · ${tiles} tile${tiles === 1 ? '' : 's'}`,
-  /** Said only when this match never cut anything: there is no notch to press. */
-  noTurningPoint: 'No turning point in this match',
   /** The video's one line under the address: what the game is, in its own words (the site's own). */
   tagline: 'Small board. Big decisions.',
   /** The wordmark on the poster and the video (the only brand words the image carries): the address. */
@@ -795,7 +753,6 @@ export const FRUIT = Object.freeze({
   youDid: (hex: string, strength: number) => `You used a Bomb on ${OPP.theirs} ${strength} at ${hex}`,
   oppDid: (strength: number) => `${OPPONENT_LABEL} used a Bomb on your ${strength}`,
   oppTook: `${OPPONENT_LABEL} took the Bomb`,
-  youTook: 'You took the Bomb',
 });
 
 /** Two Bombs together: target + six neighbours. Extra action like Bloom (does not use Grow). */
@@ -1134,7 +1091,6 @@ export const TUTORIAL = Object.freeze({
   showMe: 'Show me',
   skip: 'Skip',
   previous: 'Previous',
-  chaptersBtn: 'Chapters',
   next: 'NEXT',
   exit: 'Exit tutorial',
   chapterDone: 'Chapter done',
@@ -1160,24 +1116,6 @@ export const TUTORIAL = Object.freeze({
     "That's locked for now.",
   ] as const),
   bloomHints: 'Show bloom hints',
-  menuChapters: 'Tutorial chapters',
-  replayTutorial: 'Replay tutorial',
-  winHow: Object.freeze({
-    title: 'How do I win?',
-    lines: Object.freeze([
-      'Surround their home to win at once.',
-      'Or have the most points when the Draw pile runs out.',
-      'Thirty turns each; when the Draw pile runs out, each side gets a fair last turn.',
-      'Ties go to the stronger tiles.',
-    ]),
-  }),
-  bloomHow: Object.freeze({
-    title: 'What can bloom?',
-    set: 'A set: same number, any suits - three to six cards.',
-    run: 'A run: numbers in a row, one suit - three to six cards.',
-    badSuit: 'Not a run: two suits mixed.',
-    badGap: 'Not a run: a gap in the numbers.',
-  }),
 });
 
 /**
@@ -1307,7 +1245,6 @@ export const LIVE = Object.freeze({
   endedLeft: 'Back to 24-hour turns',
   backToYourGame: 'Back to your game',
   backTo: (what: string) => `Back to ${what}`,
-  targetBot: 'your game',
   targetMatch: 'your match',
   targetMenu: 'the menu',
   rematch: 'Rematch',

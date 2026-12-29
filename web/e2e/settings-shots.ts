@@ -13,12 +13,12 @@
 // host would make the file a real-capable entry point that server/tests/quota-guard.test.ts flags.
 // Pass VITE_DUEL_API_URL to deliberately build against a real host. Labels: before / after /
 // after-open (every group expanded).
-import { spawn } from 'node:child_process';
 import { mkdirSync } from 'node:fs';
 import { chromium } from 'playwright-core';
 import type { Browser } from 'playwright-core';
 import { CHROME } from './helpers/local-duel.js';
 import { serveStaticDist } from './helpers/preview-port.js';
+import { buildPage } from './helpers/build-page.js';
 
 const OUT = new URL('../../docs/screens/settings/', import.meta.url).pathname;
 const LABEL = process.env.SETTINGS_SHOT_LABEL ?? 'settings';
@@ -37,15 +37,7 @@ const check = (name: string, ok: boolean, note = '') => {
 };
 
 // ---- build the product channel ----
-await new Promise<void>((resolve, reject) => {
-  const child = spawn(process.execPath, ['./node_modules/vite/bin/vite.js', 'build', '--config', 'web/vite.config.ts', '--outDir', DIST], {
-    env: { ...process.env, CHANNEL: 'futa04', VITE_DUEL_API_URL: DUEL_API },
-    stdio: ['ignore', 'pipe', 'pipe'],
-  });
-  let err = '';
-  child.stderr?.on('data', (b) => (err += String(b)));
-  child.on('exit', (code) => (code === 0 ? resolve() : reject(new Error(err))));
-});
+await buildPage({ CHANNEL: 'futa04', VITE_DUEL_API_URL: DUEL_API }, ['--outDir', DIST]);
 
 mkdirSync(OUT, { recursive: true });
 const { server: staticServer, origin } = await serveStaticDist(new URL(`../../web/${DIST}/`, import.meta.url).pathname);

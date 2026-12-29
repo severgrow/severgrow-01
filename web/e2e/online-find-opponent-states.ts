@@ -10,7 +10,6 @@
 //     "Opponent found" prompt and "Play now" opens the duel. The offline game is never lost.
 //
 //   npx tsx web/e2e/online-find-opponent-states.ts
-import { spawn } from 'node:child_process';
 import { mkdirSync } from 'node:fs';
 import { chromium } from 'playwright-core';
 import type { BrowserContext, Page } from 'playwright-core';
@@ -20,6 +19,7 @@ import { MemoryStorage } from '../../server/src/storage/memory.js';
 import { DEFAULT_SERVER_CONFIG } from '../../server/src/config.js';
 import { preview } from 'vite';
 import { openMenuEntry } from './helpers/menu-nav.js';
+import { buildPage } from './helpers/build-page.js';
 
 const API_PORT = 4301;
 const PREVIEW_PORT = 4208;
@@ -38,20 +38,8 @@ const check = (name: string, ok: boolean, note = '') => {
 };
 
 console.log(`building futa05 for ${apiBase} …`);
-await new Promise<void>((resolve, reject) => {
-  const child = spawn(process.execPath, ['./node_modules/vite/bin/vite.js', 'build', '--config', 'web/vite.config.ts'], {
-    env: {
-      ...process.env,
-      CHANNEL: 'futa05',
-      VITE_FIND_OPPONENT: '1',
-      VITE_DUEL_API_URL: apiBase,
-      // The product window is 5 seconds; the walk shortens it so it never waits the real 5 s.
-      VITE_PARKED_OFFER_MS: '1200',
-    },
-    stdio: ['ignore', 'ignore', 'inherit'],
-  });
-  child.on('exit', (code) => (code === 0 ? resolve() : reject(new Error(`build failed (${code})`))));
-});
+// The product window is 5 seconds; the walk shortens it so it never waits the real 5 s.
+await buildPage({ CHANNEL: 'futa05', VITE_FIND_OPPONENT: '1', VITE_DUEL_API_URL: apiBase, VITE_PARKED_OFFER_MS: '1200' });
 
 const apiConfig = { ...DEFAULT_SERVER_CONFIG, corsOrigins: ['*'] };
 const storage = new MemoryStorage();

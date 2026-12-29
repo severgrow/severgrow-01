@@ -304,10 +304,6 @@
   white-space: nowrap;
 }
 
-/* polish pass 3: the drawing hint has no "look down at your hand" arrow */
-.step-note.draw-note::after {
-  content: none;
-}
 /* the one-time drawing tip: a ghost finger sliding over a mini strip of hexes */
 .draw-demo {
   position: relative;
@@ -405,12 +401,6 @@
   gap: 2px;
   line-height: 1.15;
 }
-.version-btn .vb-sub {
-  font-size: 0.72rem;
-  font-weight: var(--w-text);
-  opacity: 0.72;
-  white-space: normal;
-}
 
 /* ---- UX pass ---- */
 /* scars fade over their two turns, so old ones never look like tiles */
@@ -475,10 +465,3 @@
     --cw: clamp(54px, 15vw, 72px);
   }
 }
-
-/* the corner buttons' names, shown at the start of the first games */
-.board-wrap.show-labels .chip.corner .chip-label {
-  display: inline;
-  font-size: 0.72rem;
-}
-

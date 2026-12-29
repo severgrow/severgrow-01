@@ -94,22 +94,9 @@
   margin: 6px 0 0;
   min-height: 1em;
 }
-.endnote {
-  margin: 4px auto 0;
-  padding: 2px 12px;
-  border-radius: 999px;
-  border: 1.5px solid var(--c-accent);
-  color: var(--c-accent);
-  font-weight: var(--w-num);
-  font-size: 0.85rem;
-  justify-self: center;
-}
 /* Each part keeps its own row even when another part is hidden. */
 .game > .hud {
   grid-row: 1;
-}
-.game > .endnote {
-  grid-row: 3;
 }
 .game > .hint {
   grid-row: 4;
@@ -188,11 +175,6 @@ html:root :is(.levels-head, :is(.online-hub, .online-waiting, .online-join) .onl
 .level-tile.on:not(.difficulty-tile) {
   border-color: var(--c-accent);
   box-shadow: 0 0 0 1px var(--c-accent);
-}
-.lt-icon {
-  display: grid;
-  place-items: center;
-  color: color-mix(in srgb, var(--c-text) 85%, var(--c-bg));
 }
 .lt-name {
   font-weight: var(--w-num);

@@ -11,7 +11,6 @@ import { cellScale, cornerPts, el, hexPath, S } from './geom.js';
 import { goldFrameFit, goldFrameSize } from './goldframe-geometry.js';
 import { getOrient } from '../logic/orient.js';
 
-export { GOLD_FRAME_SCALE, goldFrameSize } from './goldframe-geometry.js';
 
 /** The atlas and the exact crop one bonus hex's frame uses, shared with the replay poster. The crop
  *  is the hex's own bounding box in the atlas: the frame's outer edge lies on the hex. */

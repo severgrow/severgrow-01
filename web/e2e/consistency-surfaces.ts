@@ -9,7 +9,6 @@
 // It builds its OWN futa05 dist (`web/dist-sweep`) against a local in-memory API, so the online
 // surfaces (hub, invite code, your matches, territory) are real, and it never writes `web/dist`.
 // Every surface is shot in its OWN browser context, so no screen can inherit another's leftovers.
-import { spawn } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import type { AddressInfo } from 'node:net';
 import { chromium } from 'playwright-core';
@@ -22,6 +21,7 @@ import { MemoryStorage } from '../../server/src/storage/memory.js';
 import { memoryChatStore } from '../../server/src/chat/memory.js';
 import { createChatRouter } from '../../server/src/chat/router.js';
 import { MemoryFeedbackStore } from '../../server/src/feedback/feedback.js';
+import { buildPage } from './helpers/build-page.js';
 
 const out = process.env.SHOTS ?? '/tmp/sweep/shots';
 mkdirSync(out, { recursive: true });
@@ -42,26 +42,7 @@ const server = createHttpServer({
 await new Promise<void>((r) => server.listen(0, '127.0.0.1', r));
 const api = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
 
-await new Promise<void>((resolve, reject) => {
-  const p = spawn(
-    process.execPath,
-    ['node_modules/vite/bin/vite.js', 'build', '--config', 'web/vite.config.ts', '--outDir', DIST],
-    {
-      env: {
-        ...process.env,
-        CHANNEL: 'futa05',
-        VITE_DUEL_API_URL: api,
-        VITE_SUPABASE_URL: api,
-        VITE_SUPABASE_ANON_KEY: 'local-test',
-      },
-      stdio: ['ignore', 'pipe', 'pipe'],
-    },
-  );
-  let log = '';
-  p.stdout.on('data', (b) => (log += b));
-  p.stderr.on('data', (b) => (log += b));
-  p.on('exit', (c) => (c === 0 ? resolve() : reject(new Error(log))));
-});
+await buildPage({ CHANNEL: 'futa05', VITE_DUEL_API_URL: api, VITE_SUPABASE_URL: api, VITE_SUPABASE_ANON_KEY: 'local-test' }, ['--outDir', DIST]);
 const preview = await servePreview(0, { logLevel: 'error', build: { outDir: DIST } });
 const browser = await chromium.launch({
   executablePath: process.env.PW_CHROMIUM ?? '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',

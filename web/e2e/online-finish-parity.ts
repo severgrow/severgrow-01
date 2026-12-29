@@ -14,7 +14,6 @@
 //      down — the duel HUD hides, the driver stops polling, and a following offline game is offline;
 //   4. the deadline urgency indicator is hidden at 24h, amber under 2h, red under 15m, is text not
 //      colour alone, and never overlaps the menu button, the brand/logo or the board.
-import { spawn } from 'node:child_process';
 import { mkdirSync } from 'node:fs';
 import type { AddressInfo } from 'node:net';
 import { chromium } from 'playwright-core';
@@ -29,6 +28,7 @@ import type { FetchLike } from '../../server/src/client.js';
 import { resultReason, resultTitle } from '../src/logic/log.js';
 import { openMenuEntry } from './helpers/menu-nav.js';
 import { expandYourMatches } from './helpers/lobby-matches.js';
+import { buildPage } from './helpers/build-page.js';
 
 const CHROME = process.env.PW_CHROMIUM;
 const OUT = new URL('../../docs/screens/offline-vs-online/', import.meta.url).pathname;
@@ -58,17 +58,7 @@ const apiBase = `http://127.0.0.1:${(apiServer.address() as AddressInfo).port}`;
 // ---------------------------------------------------------------- build + preview
 
 const buildWithApi = async (): Promise<void> =>
-  new Promise((resolve, reject) => {
-    const child = spawn(process.execPath, ['./node_modules/vite/bin/vite.js', 'build', '--config', 'web/vite.config.ts'], {
-      env: { ...process.env, PATH: process.env.PATH, CHANNEL: 'futa05', VITE_DUEL_API_URL: apiBase },
-      stdio: ['ignore', 'pipe', 'pipe'],
-    });
-    let err = '';
-    child.stderr?.on('data', (b) => {
-      err += String(b);
-    });
-    child.on('exit', (code) => (code === 0 ? resolve() : reject(new Error(`web:build failed: ${err}`))));
-  });
+  buildPage({ CHANNEL: 'futa05', VITE_DUEL_API_URL: apiBase });
 
 await buildWithApi();
 const previewServer = await preview({

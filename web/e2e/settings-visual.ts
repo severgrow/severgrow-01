@@ -1,23 +1,12 @@
 // The essentials sheet stays legible over a lit menu, including Large text and landscape phones.
 import assert from 'node:assert/strict';
-import { spawn } from 'node:child_process';
 import { mkdirSync } from 'node:fs';
 import { chromium } from 'playwright-core';
 import { preview } from 'vite';
 import { seedSeen, seedSettings } from './helpers/settings-seed.js';
+import { buildPage } from './helpers/build-page.js';
 
-await new Promise<void>((resolve, reject) => {
-  const child = spawn(process.execPath, ['node_modules/vite/bin/vite.js', 'build', '--config', 'web/vite.config.ts'], {
-    // VITE_ACCOUNTS forces the real Account group on this local build (mount.ts's own test door).
-    // The group is what makes the Settings plate taller than a 320x568 screen in production, so the
-    // suite must photograph the same sheet the player gets — not a shorter test-only one.
-    env: { ...process.env, CHANNEL: 'futa05', VITE_DUEL_API_URL: 'http://127.0.0.1:9',
-      VITE_SUPABASE_URL: 'http://127.0.0.1:9', VITE_SUPABASE_ANON_KEY: 'local-visual-check', VITE_ACCOUNTS: 'on' },
-    stdio: ['ignore', 'ignore', 'inherit'],
-  });
-  child.on('error', reject);
-  child.on('exit', (code) => code === 0 ? resolve() : reject(new Error(`Build failed: ${code}`)));
-});
+await buildPage({ CHANNEL: 'futa05', VITE_DUEL_API_URL: 'http://127.0.0.1:9', VITE_SUPABASE_URL: 'http://127.0.0.1:9', VITE_SUPABASE_ANON_KEY: 'local-visual-check', VITE_ACCOUNTS: 'on' });
 const server = await preview({ configFile: 'web/vite.config.ts', preview: { host: '127.0.0.1', port: 4258, strictPort: true }, logLevel: 'silent' });
 const browser = await chromium.launch(process.env.PW_CHROMIUM ? { executablePath: process.env.PW_CHROMIUM } : {});
 if (process.env.SHOTS) mkdirSync(process.env.SHOTS, { recursive: true });

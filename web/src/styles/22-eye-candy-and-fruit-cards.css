@@ -133,30 +133,6 @@
   animation: none;
 }
 
-/* A. my root: a heartbeat when hemmed in (a gentle swell, never a flash) */
-.eye-candy .tile.root.root-watch,
-.eye-candy .tile.root.root-danger {
-  transform-box: fill-box;
-  transform-origin: center;
-  animation: root-beat var(--beat, 1500ms) ease-in-out infinite;
-}
-@keyframes root-beat {
-  0%,
-  40%,
-  100% {
-    transform: scale(1);
-  }
-  12% {
-    transform: scale(1.07);
-  }
-  24% {
-    transform: scale(1.03);
-  }
-}
-.reduce-motion .tile.root.root-watch,
-.reduce-motion .tile.root.root-danger {
-  animation: none;
-}
 .root-warn {
   position: absolute;
   top: 10px;

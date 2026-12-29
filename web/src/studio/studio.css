@@ -348,8 +348,6 @@ html:not(.v075) .studio .btn.st-btn:not(.link) {
 .studio .st-batch { z-index: 3; }
 .studio .st-batch > .btn.st-btn.primary { flex: 1 1 12rem; }
 .studio .st-batch-more { flex: 1 1 100%; }
-.studio .st-check { display: flex; gap: 8px; align-items: center; min-height: 44px; font-size: .88rem; cursor: pointer; }
-.studio .st-check input { width: 20px; height: 20px; accent-color: #f5d8a4; }
 
 /* ---------- one clip, opened ---------- */
 .studio .st-detail {

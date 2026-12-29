@@ -271,7 +271,7 @@ describe('each doorway goes through it', () => {
     expect(src).toContain('if (!leaveToKey(sheet, { onDone: done })) done();');
   });
   it('the sign-in sheets', () => {
-    const src = read('../src/accounts/mount.ts');
+    const src = read('../src/accounts/dom.ts');
     expect(src).toContain('if (!growFromKey(panel, pressedKey())) enterSurface(panel);');
     expect(src).toContain('leaveToKey(panel, { onDone: () => { panel.hidden = true; } });');
   });

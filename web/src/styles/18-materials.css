@@ -56,9 +56,6 @@
 .st-fire-hot {
   stop-color: var(--m-fireHot);
 }
-.st-fire-tip {
-  stop-color: var(--m-fireTip);
-}
 .mat-grain {
   opacity: calc(0.22 * var(--m-intensity, 1));
   pointer-events: none;
@@ -66,10 +63,6 @@
 /* moss: a living cushion, matte and dense */
 .moss-body {
   stroke: none;
-}
-.moss-gap {
-  fill: var(--m-mossDeep);
-  opacity: 0.55;
 }
 .grass-blade {
   fill: none;

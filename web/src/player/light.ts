@@ -191,8 +191,5 @@ export function publishDisplayLight(tone: LedTone | string): LightSpec {
 /** Hand the room back to the display after an outcome beat. One write, not a loop. */
 export const restoreDisplayLight = (): LightSpec => publishLight(displayTone);
 
-/** The tone currently published (amber until the display says otherwise). */
-export const activeLightTone = (): LightTone => published ?? 'amber';
-
 /** Test-only reset, so a suite can start from a known publication. */
 export const resetLightForTests = () => { published = null; displayTone = 'amber'; };

@@ -14,7 +14,7 @@
 //
 // Screenshots go to docs/screens/replay/ (or $SHOTS).
 //   CHANNEL=futa05 npx tsx web/e2e/replay-video.ts
-import { spawn, spawnSync } from 'node:child_process';
+import { spawnSync } from 'node:child_process';
 import { mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { chromium } from 'playwright-core';
 import type { Page } from 'playwright-core';
@@ -22,6 +22,7 @@ import { legalActions, viewFor } from '../../src/engine/index.js';
 import type { Action, State } from '../../src/engine/index.js';
 import { servePreview } from './helpers/preview-port.js';
 import { seedSettings } from './helpers/settings-seed.js';
+import { buildPage } from './helpers/build-page.js';
 
 const CHROME =
   process.env.PW_CHROMIUM ??
@@ -185,14 +186,7 @@ const suiteEnv = {
   VITE_SUPABASE_ANON_KEY: process.env.VITE_SUPABASE_ANON_KEY ?? 'local',
 };
 if (process.env.REPLAY_VIDEO_SKIP_BUILD !== '1') {
-  await new Promise<void>((resolve, reject) => {
-    const child = spawn(process.execPath, ['node_modules/vite/bin/vite.js', 'build', '--config', 'web/vite.config.ts'], {
-      env: { ...process.env, ...suiteEnv },
-      stdio: ['ignore', 'ignore', 'inherit'],
-    });
-    child.on('error', reject);
-    child.on('exit', (code) => (code === 0 ? resolve() : reject(new Error(`web:build failed: ${code}`))));
-  });
+  await buildPage(suiteEnv);
 }
 
 const { server, origin } = await servePreview(4337, { logLevel: 'error' });

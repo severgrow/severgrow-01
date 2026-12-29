@@ -1,18 +1,19 @@
-# Futasaku browser game
+# The game in the browser
 
-Vanilla TypeScript/SVG interface to the deterministic engine in `../src/engine`.
-Node >=20.19; install with `npm ci`.
+Plain TypeScript, SVG, CSS and a little WebGL around the engine in [`../src/engine`](../src/engine).
 
-- `CHANNEL=futa04 npm run web:dev`: current Futasaku 0.4 game.
-- `CHANNEL=futa04 npm run web:build`: current production build into `web/dist/`.
-- `npm run web:dev` / `npm run web:build`: historical live channel retained for compatibility checks.
-- `CHANNEL=test npm run web:dev`: historical Lab/Watch/Design comparison channel.
-- `npm run check`: strict types and full unit suite.
-- `MAIN_REFERENCE=/path/to/protected-main node --import tsx scripts/classic-parity.ts`: per-action Classic parity at levels 1–9.
-- `CHANNEL=futa04 node scripts/check-channel-assets.mjs`: assert candidate asset isolation after build.
-- `node --import tsx web/e2e/futa04-critical.ts`: actual candidate critical browser flows at nine viewports.
+| Folder | What is in it |
+| --- | --- |
+| `src/main.ts`, `src/app/` | Starts the page and wires the screens; no feature code |
+| `src/switches.ts` | What is live and what only `/test/` shows |
+| `src/logic/` | Input, saves, settings, layout maths, motion values: no pictures |
+| `src/ui/`, `src/player/` | The board, cards, effects, sound; the cockpit and its glass |
+| `src/online/`, `src/accounts/` | Online games, the Planet, chat; signing in |
+| `src/<feature>/` | One folder a feature, each with a `mountX(hooks)` |
+| `tests/` | Unit tests |
+| `e2e/` | Browser suites, in Chromium and in the iPhone's engine (`-ios`) |
+| `clip/`, `content/`, `art/` | The owner's tools: clips, Content Studio, Art Lab |
 
-Use `PW_CHROMIUM` for a provided Chromium executable. Channels share a browser origin but not
-save/settings/stat keys. Main uses legacy keys; Test uses `test:`; Futa04 uses `futa04:`.
-Do not merge this branch into Main or push to Dev. Baseline verification is recorded in
-`../docs/FUTASAKU_0_4_BASELINE.md`; real-device Safari/Android checks are separate from headless coverage.
+How to add to it: [Architecture](../docs/ARCHITECTURE.md). How it must look:
+[Visual conventions](../docs/VISUAL-CONVENTIONS.md). What must stay fast:
+[Performance and reliability](../docs/PERFORMANCE-RELIABILITY-2026-11.md).

@@ -172,13 +172,6 @@ const drawnOver = (d: number, pose: GlobePose): number => {
 export const globePoseAt = (cx: number, cy: number, radius: number, falloff: number, shape = GLOBE_SHAPE): GlobePose | null =>
   poseAt(cx, cy, radius, falloff, shape);
 
-/** The RADIAL size factor at a flat point: how much the curve squeezes a tile toward the rim. */
-export const globeRadialScale = (pose: GlobePose, x: number, y: number): number => {
-  const d = Math.hypot(x - pose.cx, y - pose.cy);
-  if (d >= pose.knee) return MIN_RADIAL;
-  return 1 - pose.falloff * (1 + pose.shape) * Math.pow(d / pose.radius, pose.shape);
-};
-
 /** The inverse of `globePoint`: the flat point that is DRAWN at (x, y). Exact to a hundredth. */
 export const globeUnpoint = (pose: GlobePose, x: number, y: number): { x: number; y: number } => {
   const dx = x - pose.cx, dy = y - pose.cy;

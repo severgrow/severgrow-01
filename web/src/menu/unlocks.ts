@@ -1,6 +1,6 @@
 // The menu's side of "modes open as you play" (logic/unlocks.ts holds the rules). It reads what the menu
 // already has in hand: this device's level record, the account's, and three stored marks. No request, no
-// timer, no listener. Off /test everything is open and nothing here says a word.
+// timer, no listener.
 import type { KeyValue } from '../../../server/src/client.js';
 import { CAMPAIGN_LEVELS } from '../../../src/campaign/index.js';
 import { UNLOCKS } from '../../../src/strings.js';

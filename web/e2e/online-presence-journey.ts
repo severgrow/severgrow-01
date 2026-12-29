@@ -1,7 +1,7 @@
 // Two authenticated clients against the real HTTP services; Supabase's existing wire is simulated.
 // Account classification is a memory fixture, not a production account or authentication-provider test.
 import assert from 'node:assert/strict';
-import { spawnSync } from 'node:child_process';
+import { buildPage } from './helpers/build-page.js';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { chromium, type Page, type WebSocketRoute } from 'playwright-core';
 import { productFixture } from './helpers/product-fixture.js';
@@ -40,10 +40,7 @@ const server=createHttpServer({service,config,live:chainRouters(live.router(serv
  store:memoryChatStore(memory,new MemoryFeedbackStore()),notifier:{async publish(id,payload){send(id,'chat',payload);}}}))});
 const port=4305,api=`http://127.0.0.1:${port}`;
 await new Promise<void>(resolve=>server.listen(port,'127.0.0.1',resolve));
-if(process.env.JOURNEY_SKIP_BUILD!=='1') {
- const build=spawnSync(process.execPath,['node_modules/vite/bin/vite.js','build','--config','web/vite.config.ts'],{env:{...process.env,CHANNEL:'futa05',VITE_DUEL_API_URL:api,VITE_SUPABASE_URL:api,VITE_SUPABASE_ANON_KEY:'local',VITE_FIND_OPPONENT:'1',VITE_LIVE_DUELS:'1'},encoding:'utf8'});
- assert.equal(build.status,0,build.stderr);
-}
+if(process.env.JOURNEY_SKIP_BUILD!=='1')await buildPage({CHANNEL:'futa05',VITE_DUEL_API_URL:api,VITE_SUPABASE_URL:api,VITE_SUPABASE_ANON_KEY:'local',VITE_FIND_OPPONENT:'1',VITE_LIVE_DUELS:'1'});
 const fixture=await productFixture();
 // Transport-only recovery checks may use the supported WebGL fallback on software-GPU hosts.
 // Default visual/performance journeys retain their original rendering conditions.

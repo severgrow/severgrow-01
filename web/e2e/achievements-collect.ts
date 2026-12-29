@@ -13,7 +13,6 @@
 //   * screenshots at 390x844 and 1280x800, plus the reduce-motion sheet.
 //
 //   PW_CHROMIUM=/opt/pw-browsers/chromium npx tsx web/e2e/achievements-collect.ts
-import { spawn } from 'node:child_process';
 import { mkdirSync } from 'node:fs';
 import type { AddressInfo } from 'node:net';
 import { chromium } from 'playwright-core';
@@ -30,6 +29,7 @@ import { MemoryStorage } from '../../server/src/storage/memory.js';
 import { createTerritoryChatRouter, memoryTerritoryChatStore } from '../../server/src/chat/territory.js';
 import { seedSettings } from './helpers/settings-seed.js';
 import { playedBefore } from './helpers/played-before.js';
+import { buildPage } from './helpers/build-page.js';
 
 const CHROME = process.env.PW_CHROMIUM ?? undefined;
 const SHOTS = process.env.SHOTS ?? '/tmp/ach';
@@ -70,15 +70,7 @@ const rootedGuest = async (cell: string, tag: string) => {
 const phone = await rootedGuest('-2,-4', 'phone');
 const desk = await rootedGuest('0,0', 'desk');
 
-await new Promise<void>((resolve, reject) => {
-  const child = spawn(process.execPath, ['./node_modules/vite/bin/vite.js', 'build', '--config', 'web/vite.config.ts'], {
-    env: { ...process.env, CHANNEL: 'futa04', VITE_DUEL_API_URL: apiBase, VITE_SUPABASE_URL: 'http://127.0.0.1:9', VITE_SUPABASE_ANON_KEY: 'local-e2e-anon-key' },
-    stdio: ['ignore', 'ignore', 'pipe'],
-  });
-  let err = '';
-  child.stderr.on('data', (d) => (err += String(d)));
-  child.on('exit', (code) => (code === 0 ? resolve() : reject(new Error(`build failed: ${err}`))));
-});
+await buildPage({ CHANNEL: 'futa04', VITE_DUEL_API_URL: apiBase, VITE_SUPABASE_URL: 'http://127.0.0.1:9', VITE_SUPABASE_ANON_KEY: 'local-e2e-anon-key' });
 const web = await preview({ configFile: 'web/vite.config.ts', preview: { host: '127.0.0.1', port: 0 }, logLevel: 'error' });
 const origin = web.resolvedUrls?.local?.[0]?.replace(/\/$/, '') ?? '';
 

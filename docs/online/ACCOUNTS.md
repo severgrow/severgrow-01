@@ -81,7 +81,7 @@ browser ──(1) PKCE: verifier stays on the device──▶ Supabase /auth/v1/
 | Wiring | `server/src/index.ts`, `server/src/edge-entry.ts` (bundle rebuilt) |
 | Name tags | `src/player-tag.ts`; Settings only (`web/src/accounts/menu-key.ts`, `web/src/accounts/mount.ts`); not the match list — owner 2026-11-09, `web/src/online/lobby.ts` |
 | Browser: PKCE, records | `web/src/accounts/core.ts` |
-| Browser: screens | `web/src/accounts/mount.ts` (one line in `web/src/main.ts`) |
+| Browser: screens | `web/src/accounts/mount.ts` with `api.ts`, `dom.ts`, `policies.ts`, `profiles.ts` (one line in `web/src/main.ts`) |
 | Words, privacy policy | `src/strings.ts` → `ACCOUNT`, `PRIVACY` |
 | Tests | `server/tests/accounts.test.ts` (21), `server/tests/accounts-postgres.integration.test.ts` (4, real Postgres), `web/tests/accounts-core.test.ts` (9), `web/tests/player-tag.test.ts` (4), `web/e2e/accounts-google.ts` (browser, 40+ checks) |
 | Screenshots | `docs/screens/accounts/` |

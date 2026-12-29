@@ -4,7 +4,6 @@
 //   PW_CHROMIUM=/opt/pw-browsers/chromium-1194/chrome-linux/chrome npx tsx web/e2e/live-duels.ts
 //   SHOTS=1 ... also writes docs/screens/live/*.png at 390x844.
 import { applyAs, legalActions, matchSetup, stateFromSetup, viewFor } from '../../src/engine/index.js';
-import { spawn } from 'node:child_process';
 import { mkdirSync } from 'node:fs';
 import type { AddressInfo } from 'node:net';
 import { chromium } from 'playwright-core';
@@ -22,6 +21,7 @@ import { createLiveRuntime } from '../../server/src/live/runtime.js';
 import type { MatchListEntry } from '../../server/src/protocol.js';
 import { CHROME, openDuel, openSeat } from './helpers/local-duel.js';
 import type { LocalDuel, LocalMatch, SeatSession } from './helpers/local-duel.js';
+import { buildPage } from './helpers/build-page.js';
 
 const PORT = 4231;
 const dist = process.env.FUTA_DIST;
@@ -99,22 +99,7 @@ await new Promise<void>((resolve) => apiServer.listen(0, '127.0.0.1', resolve));
 const apiBase = `http://127.0.0.1:${(apiServer.address() as AddressInfo).port}`;
 console.log(`local live duel API on ${apiBase}`);
 
-await new Promise<void>((resolve, reject) => {
-  const child = spawn(process.execPath, ['./node_modules/vite/bin/vite.js', 'build', '--config', 'web/vite.config.ts', ...(dist ? ['--outDir',dist] : [])], {
-    env: {
-      ...process.env,
-      CHANNEL: 'futa05',
-      VITE_LIVE_DUELS: '1',
-      VITE_DUEL_API_URL: apiBase,
-      VITE_SUPABASE_URL: 'http://127.0.0.1:9',
-      VITE_SUPABASE_ANON_KEY: 'local-e2e-anon-key',
-    },
-    stdio: ['ignore', 'pipe', 'pipe'],
-  });
-  let err = '';
-  child.stderr?.on('data', (b) => (err += String(b)));
-  child.on('exit', (code) => (code === 0 ? resolve() : reject(new Error(err))));
-});
+await buildPage({ CHANNEL: 'futa05', VITE_LIVE_DUELS: '1', VITE_DUEL_API_URL: apiBase, VITE_SUPABASE_URL: 'http://127.0.0.1:9', VITE_SUPABASE_ANON_KEY: 'local-e2e-anon-key' }, dist ? ['--outDir', dist] : []);
 const previewServer = await preview({ ...(dist ? {build:{outDir:dist}} : {}), configFile: 'web/vite.config.ts', preview: { host: '127.0.0.1', port: PORT, strictPort: true }, logLevel: 'error' });
 const origin = previewServer.resolvedUrls?.local?.[0]?.replace(/\/$/, '') ?? `http://127.0.0.1:${PORT}`;
 const nodeFetch: FetchLike = (url, init) => fetch(url, init);

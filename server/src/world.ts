@@ -98,7 +98,6 @@ export const parseWorldCell = (id: string): WorldCell | null => {
   if (hexDistance(q, r) > WORLD_LIMIT && !isPlanetCell(id)) return null;
   return { id, q, r };
 };
-export const worldCell = (id: string): WorldCell | null => parseWorldCell(id);
 /**
  * The neighbours of a cell. On the planet these are the planet's own neighbours: inside the world
  * everyone already plays on they are exactly the six flat ones; past a pentagon the flat arithmetic

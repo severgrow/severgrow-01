@@ -7,11 +7,11 @@
 //
 //   PW_CHROMIUM=/path/to/chrome npx tsx web/e2e/starter-ritual.ts
 //   SHOTS=1 ... also writes docs/screens/ritual/e2e-*.png
-import { spawn } from 'node:child_process';
 import { mkdirSync } from 'node:fs';
 import { chromium } from 'playwright-core';
 import type { Browser, Page } from 'playwright-core';
 import { preview } from 'vite';
+import { buildPage } from './helpers/build-page.js';
 
 const CHROME =
   process.env.PW_CHROMIUM ??
@@ -27,25 +27,7 @@ const check = (name: string, ok: boolean, note = ''): void => {
 };
 
 const build = (): Promise<void> =>
-  new Promise((resolve, reject) => {
-    const child = spawn(
-      process.execPath,
-      ['./node_modules/vite/bin/vite.js', 'build', '--config', 'web/vite.config.ts'],
-      {
-        env: {
-          ...process.env,
-          CHANNEL: 'futa05',
-          VITE_DUEL_API_URL: 'http://127.0.0.1:65534',
-          VITE_SUPABASE_URL: 'http://127.0.0.1:65534',
-          VITE_SUPABASE_ANON_KEY: 'k',
-        },
-        stdio: ['ignore', 'pipe', 'pipe'],
-      },
-    );
-    let err = '';
-    child.stderr?.on('data', (b) => (err += String(b)));
-    child.on('exit', (code) => (code === 0 ? resolve() : reject(new Error(`web:build failed: ${err}`))));
-  });
+  buildPage({ CHANNEL: 'futa05', VITE_DUEL_API_URL: 'http://127.0.0.1:65534', VITE_SUPABASE_URL: 'http://127.0.0.1:65534', VITE_SUPABASE_ANON_KEY: 'k' });
 
 type StarterState = { startingPlayer?: number; turnPlayer: number; actor: number; turnNumber: number };
 

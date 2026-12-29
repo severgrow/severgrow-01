@@ -10,13 +10,13 @@
 //   npx tsx web/e2e/tutorial-names.ts
 // It builds its own CHANNEL=futa04 copy into web/dist-tutorial-names (ignored), so it never fights a
 // running preview or another suite, and it needs no prior `web:build`.
-import { spawn } from 'node:child_process';
 import { mkdirSync } from 'node:fs';
 import { chromium } from 'playwright-core';
 import { CHROME } from './helpers/local-duel.js';
 import { serveStaticDist } from './helpers/preview-port.js';
 import { seedSeen, seedSettings } from './helpers/settings-seed.js';
 import { LESSON } from '../../src/strings.js';
+import { buildPage } from './helpers/build-page.js';
 
 const DIST = 'dist-tutorial-names';
 const SHOTS = process.env.SHOTS ?? '/tmp/sg-lessons-shots';
@@ -36,15 +36,7 @@ const check = (name: string, ok: boolean, note = '') => {
 };
 
 // ---- build the product channel into its own folder ----
-await new Promise<void>((resolve, reject) => {
-  const child = spawn(process.execPath, ['./node_modules/vite/bin/vite.js', 'build', '--config', 'web/vite.config.ts', '--outDir', DIST], {
-    env: { ...process.env, CHANNEL: 'futa04', VITE_DUEL_API_URL: DUEL_API },
-    stdio: ['ignore', 'pipe', 'pipe'],
-  });
-  let err = '';
-  child.stderr?.on('data', (b) => (err += String(b)));
-  child.on('exit', (code) => (code === 0 ? resolve() : reject(new Error(err))));
-});
+await buildPage({ CHANNEL: 'futa04', VITE_DUEL_API_URL: DUEL_API }, ['--outDir', DIST]);
 
 mkdirSync(SHOTS, { recursive: true });
 const { server, origin } = await serveStaticDist(new URL(`../../web/${DIST}/`, import.meta.url).pathname);

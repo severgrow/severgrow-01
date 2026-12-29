@@ -2,7 +2,6 @@
 // Realtime frames are delivered through Playwright's Supabase wire simulator; no live quota.
 // CHAT_TEST_DATABASE_URL=postgres://...localhost... PW_CHROMIUM=/usr/bin/chromium npx tsx web/e2e/match-chat.ts
 import assert from 'node:assert/strict';
-import { spawn } from 'node:child_process';
 import { mkdirSync } from 'node:fs';
 import type { AddressInfo } from 'node:net';
 import { Pool } from 'pg';
@@ -24,6 +23,7 @@ import { MemoryFeedbackStore } from '../../server/src/feedback/feedback.js';
 import { newId } from '../../server/src/ids.js';
 import type { MatchBroadcaster } from '../../server/src/broadcast.js';
 import { playedBefore } from './helpers/played-before.js';
+import { buildPage } from './helpers/build-page.js';
 const out = process.env.SHOTS ?? '/tmp/futasaku-chat-shots';
 mkdirSync(out, { recursive: true });
 let passed = 0;
@@ -97,31 +97,7 @@ await service.joinMatch(
   m.match.inviteCode,
 );
 const id = m.match.matchId;
-await new Promise<void>((resolve, reject) => {
-  const p = spawn(
-    process.execPath,
-    [
-      'node_modules/vite/bin/vite.js',
-      'build',
-      '--config',
-      'web/vite.config.ts',
-    ],
-    {
-      env: {
-        ...process.env,
-        CHANNEL: 'futa05',
-        VITE_DUEL_API_URL: base,
-        VITE_SUPABASE_URL: base,
-        VITE_SUPABASE_ANON_KEY: 'local-test',
-      },
-      stdio: ['ignore', 'pipe', 'pipe'],
-    },
-  );
-  let log = '';
-  p.stdout.on('data', (b) => (log += b));
-  p.stderr.on('data', (b) => (log += b));
-  p.on('exit', (c) => (c === 0 ? resolve() : reject(new Error(log))));
-});
+await buildPage({ CHANNEL: 'futa05', VITE_DUEL_API_URL: base, VITE_SUPABASE_URL: base, VITE_SUPABASE_ANON_KEY: 'local-test' });
 const preview = await servePreview(0, { logLevel: 'error' });
 const browser = await chromium.launch({
   executablePath: process.env.PW_CHROMIUM ?? '/usr/bin/chromium',

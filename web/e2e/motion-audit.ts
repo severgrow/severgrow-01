@@ -4,24 +4,16 @@
 // the game. Used to tune the animation pass and to keep it honest afterwards.
 //
 //   PW_CHROMIUM=/opt/pw-browsers/chromium-1194/chrome-linux/chrome npx tsx web/e2e/motion-audit.ts
-import { spawn } from 'node:child_process';
 import { chromium } from 'playwright-core';
 import { preview } from 'vite';
 import { legalActionsForState } from '../../src/engine/index.js';
 import type { Action, State } from '../../src/engine/index.js';
 import { CHROME } from './helpers/local-duel.js';
+import { buildPage } from './helpers/build-page.js';
 
 const PORT = 4245;
 const GAMES = Number(process.env.GAMES ?? 3);
-await new Promise<void>((resolve, reject) => {
-  const child = spawn(process.execPath, ['./node_modules/vite/bin/vite.js', 'build', '--config', 'web/vite.config.ts', ...(process.env.PROFILE ? ['--minify', 'false'] : [])], {
-    env: { ...process.env, CHANNEL: 'futa05', VITE_DUEL_API_URL: 'http://127.0.0.1:9', VITE_SUPABASE_URL: 'http://127.0.0.1:9', VITE_SUPABASE_ANON_KEY: 'k' },
-    stdio: ['ignore', 'pipe', 'pipe'],
-  });
-  let err = '';
-  child.stderr?.on('data', (b) => (err += String(b)));
-  child.on('exit', (code) => (code === 0 ? resolve() : reject(new Error(err))));
-});
+await buildPage({ CHANNEL: 'futa05', VITE_DUEL_API_URL: 'http://127.0.0.1:9', VITE_SUPABASE_URL: 'http://127.0.0.1:9', VITE_SUPABASE_ANON_KEY: 'k' }, process.env.PROFILE ? ['--minify', 'false'] : []);
 const server = await preview({ configFile: 'web/vite.config.ts', preview: { host: '127.0.0.1', port: PORT, strictPort: true }, logLevel: 'error' });
 const browser = await chromium.launch({ executablePath: CHROME });
 

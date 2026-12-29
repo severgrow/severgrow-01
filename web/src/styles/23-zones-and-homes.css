@@ -1,20 +1,7 @@
 /* =================================================================
    Step 3: three fixed zones, a calmer board, icon-only tools
    ================================================================= */
-/* the hint row: one line of text, with Undo beside it only when something can be undone */
-.hint-row {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  height: 100%;
-  padding: 0 16px;
-  min-width: 0;
-}
 /* while a move waits for Confirm, the forecast bar takes the message row */
-.dock.confirming .hint-row {
-  display: none;
-}
 .forecast-slot {
   display: flex;
   align-items: center;
@@ -22,14 +9,6 @@
 }
 .forecast-slot > .confirm {
   flex: 1;
-}
-.hint-row .hint-line {
-  flex: 0 1 auto;
-  min-width: 0;
-  padding: 0;
-  line-height: 1.3;
-  height: auto;
-  font-size: 0.95rem; /* 15pt */
 }
 .undo-chip {
   flex: none;
@@ -625,4 +604,3 @@ html.align-overlay::before {
   display: block;
   margin: 4px 0 12px;
 }
-

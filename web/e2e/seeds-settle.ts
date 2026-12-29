@@ -17,7 +17,6 @@
 //
 //   node --import tsx web/e2e/seeds-settle.ts      (writes /tmp/seeds-settle/*.png)
 //   (the suite sets its own CHANNEL + the online triple, so a plain shell is enough)
-import { spawn } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { chromium } from 'playwright-core';
 import type { Browser, BrowserContext, Page, Route } from 'playwright-core';
@@ -28,6 +27,7 @@ import { verifyLessonProof, verifyTrainingProof } from '../../server/src/seeds/v
 import { CAMPAIGN_LEVELS } from '../../src/campaign/index.js';
 import { BOT_VERSIONS, CURRENT_BOT_VERSION } from '../../src/bots/versions.js';
 import { playedBefore } from './helpers/played-before.js';
+import { buildPage } from './helpers/build-page.js';
 
 const OUT = '/tmp/seeds-settle';
 const PORT = Number(process.env.PORT ?? 4317);
@@ -66,21 +66,7 @@ const check = (name: string, ok: boolean, note = '') => {
 };
 
 const build = (): Promise<void> =>
-  new Promise((resolve, reject) => {
-    const child = spawn(process.execPath, ['./node_modules/vite/bin/vite.js', 'build', '--config', 'web/vite.config.ts'], {
-      env: {
-        ...process.env,
-        CHANNEL: 'futa05',
-        VITE_DUEL_API_URL: ORIGIN,
-        VITE_SUPABASE_URL: process.env.VITE_SUPABASE_URL || 'http://127.0.0.1:9',
-        VITE_SUPABASE_ANON_KEY: process.env.VITE_SUPABASE_ANON_KEY || 'local-e2e-anon-key',
-      },
-      stdio: ['ignore', 'pipe', 'pipe'],
-    });
-    let err = '';
-    child.stderr?.on('data', (b) => { err += String(b); });
-    child.on('exit', (code) => (code === 0 ? resolve() : reject(new Error(`web:build failed: ${err}`))));
-  });
+  buildPage({ CHANNEL: 'futa05', VITE_DUEL_API_URL: ORIGIN, VITE_SUPABASE_URL: process.env.VITE_SUPABASE_URL || 'http://127.0.0.1:9', VITE_SUPABASE_ANON_KEY: process.env.VITE_SUPABASE_ANON_KEY || 'local-e2e-anon-key' });
 
 /** The three states the card can show, measured on the real card. */
 const MEASURE = `(() => {

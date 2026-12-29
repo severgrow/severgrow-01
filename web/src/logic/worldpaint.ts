@@ -4,7 +4,7 @@
 // vigour t (blended across same-owner borders, see vigour.ts). Pure and deterministic: the
 // same board always gives the same pixels, and painting any rectangle on its own gives
 // exactly the pixels of that rectangle in a full repaint (so partial redraws are safe).
-import { CLEAR_ZONE, inClearZone } from './materials.js';
+import { inClearZone } from './materials.js';
 import type { ThemeId } from './themes.js';
 import { toBoard } from './orient.js';
 import { S, centreOf, fieldT, hexAt, lavaLook, lavaPalette, mossLook, mossPalette, wfbm, wnoise } from './vigour.js';
@@ -303,4 +303,3 @@ export const rectFor = (keys: readonly string[], scale: number, margin = S * 0.6
   return { x0: sx0, y0: sy0, w: Math.ceil((x1 - sx0) * scale), h: Math.ceil((y1 - sy0) * scale), scale };
 };
 
-export { CLEAR_ZONE };

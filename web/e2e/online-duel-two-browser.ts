@@ -1,7 +1,6 @@
 // Phase 6 — two-browser Playwright proof: create/join, Draw private, Throw reveals, resign.
 // Starts a local duel API (CORS *) + Vite preview with VITE_DUEL_API_URL baked in.
 //   npx tsx web/e2e/online-duel-two-browser.ts
-import { spawn } from 'node:child_process';
 import type { AddressInfo } from 'node:net';
 import { chromium } from 'playwright-core';
 import type { Browser, Page } from 'playwright-core';
@@ -11,6 +10,7 @@ import { openMenuEntry, waitMenuEntry } from './helpers/menu-nav.js';
 import { createHttpServer } from '../../server/src/http.js';
 import { MatchService } from '../../server/src/service.js';
 import { MemoryStorage } from '../../server/src/storage/memory.js';
+import { buildPage } from './helpers/build-page.js';
 
 const CHROME =
   process.env.PW_CHROMIUM ??
@@ -54,26 +54,7 @@ const settingsInit = () => {
 };
 
 const buildWithApi = async (apiBase: string): Promise<void> =>
-  new Promise((resolve, reject) => {
-    const child = spawn(
-      process.execPath,
-      ['./node_modules/vite/bin/vite.js', 'build', '--config', 'web/vite.config.ts'],
-      {
-        env: {
-          ...process.env,
-          PATH: process.env.PATH,
-          CHANNEL: 'futa04',
-          VITE_DUEL_API_URL: apiBase,
-        },
-        stdio: ['ignore', 'pipe', 'pipe'],
-      },
-    );
-    let err = '';
-    child.stderr?.on('data', (b) => {
-      err += String(b);
-    });
-    child.on('exit', (code) => (code === 0 ? resolve() : reject(new Error(`web:build failed: ${err}`))));
-  });
+  buildPage({ CHANNEL: 'futa04', VITE_DUEL_API_URL: apiBase });
 
 const openPlayer = async (browser: Browser, origin: string, label: string): Promise<Page> => {
   const context = await browser.newContext({

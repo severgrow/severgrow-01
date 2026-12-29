@@ -93,9 +93,6 @@ html.v075 .campaign-tile[data-state='current'] * { color: inherit; }
 html.v075 :is(.world-invitation-card button,.world-chat-send,.world-chat-mod button) {
   font-weight: var(--w-ui-regular,400); border-radius: 10px; filter: none;
 }
-html.v075 .world-colour-swatch.current {
-  background: var(--dark-glass); box-shadow: var(--lk-pressed);
-}
 html.v075 :is(.world-challenge-meta,.world-challenge-notice) {
   font-size: var(--instrument-label-size); letter-spacing: var(--instrument-tracking);
   color: var(--instrument-muted);

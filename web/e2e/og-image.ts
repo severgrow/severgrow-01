@@ -21,7 +21,6 @@
 // The tail of this file then VERIFIES the share path it just fed (absolute og:image, real file,
 // exact 1200x630, no stale branding, icons present). A failure exits non-zero.
 import { mkdirSync, readFileSync, readdirSync, writeFileSync, existsSync } from 'node:fs';
-import { spawn } from 'node:child_process';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright-core';
@@ -30,6 +29,7 @@ import { legalActions, viewFor } from '../../src/engine/index.js';
 import type { Action, State } from '../../src/engine/index.js';
 import { serveStaticDist } from './helpers/preview-port.js';
 import { CHROME } from './helpers/local-duel.js';
+import { buildPage } from './helpers/build-page.js';
 
 const REPO = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const INDEX_HTML = resolve(REPO, 'web/index.html');
@@ -100,19 +100,7 @@ const humanMove = async (page: Page): Promise<boolean> => {
 };
 
 const buildDist = (): Promise<void> =>
-  new Promise((resolveBuild, reject) => {
-    const child = spawn(process.execPath, ['./node_modules/vite/bin/vite.js', 'build', '--config', 'web/vite.config.ts'], {
-      env: {
-        ...process.env,
-        CHANNEL: process.env.CHANNEL ?? 'futa04',
-        ...(process.env.VITE_DUEL_API_URL ? { VITE_DUEL_API_URL: process.env.VITE_DUEL_API_URL } : {}),
-      },
-      stdio: ['ignore', 'pipe', 'pipe'],
-    });
-    let err = '';
-    child.stderr?.on('data', (b) => (err += String(b)));
-    child.on('exit', (code) => (code === 0 ? resolveBuild() : reject(new Error(`web:build failed: ${err}`))));
-  });
+  buildPage({ CHANNEL: process.env.CHANNEL ?? 'futa04', ...(process.env.VITE_DUEL_API_URL ? { VITE_DUEL_API_URL: process.env.VITE_DUEL_API_URL } : {}) });
 
 if (!NO_BUILD) await buildDist();
 

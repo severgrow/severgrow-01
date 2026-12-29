@@ -22,7 +22,6 @@
 //   SEEDS_LIVE_API=https://<project>.supabase.co/functions/v1/duel … the SAME walks against the
 //     deployed server (one fresh guest per walk, forwarded from Node so no CORS wall); a real receipt
 //     is written for the exact player id printed as `LIVE guest …`. Opt-in: CI never spends quota.
-import { spawn } from 'node:child_process';
 import { mkdirSync, readFileSync, readdirSync } from 'node:fs';
 import { chromium } from 'playwright-core';
 import type { Browser, Page, Route } from 'playwright-core';
@@ -35,6 +34,7 @@ import { CURRENT_BOT_VERSION } from '../../src/bots/versions.js';
 import { verifyCampaignProof } from '../../server/src/seeds/verify.js';
 import { LAUNCH_BONUS_MULTIPLIER, campaignSeedReward } from '../../server/src/seeds/config.js';
 import { SEEDS_IDENTITY_UNVERIFIED } from '../src/online/seed-icon.js';
+import { buildPage } from './helpers/build-page.js';
 
 const OUT = process.env.SEEDS_SHOTS ?? '/tmp/seeds33';
 const TAG = process.env.SHOT_TAG ?? 'after';
@@ -108,22 +108,7 @@ const check = (name: string, ok: boolean, note = '') => {
   console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${note ? `  (${note})` : ''}`);
 };
 
-const build = (): Promise<void> => new Promise((resolve, reject) => {
-  if (process.env.SKIP_BUILD === '1') { resolve(); return; }
-  const child = spawn(process.execPath, ['./node_modules/vite/bin/vite.js', 'build', '--config', 'web/vite.config.ts'], {
-    env: {
-      ...process.env,
-      CHANNEL: 'futa05',
-      VITE_DUEL_API_URL: LOCAL_API,
-      VITE_SUPABASE_URL: process.env.VITE_SUPABASE_URL || 'http://127.0.0.1:9',
-      VITE_SUPABASE_ANON_KEY: process.env.VITE_SUPABASE_ANON_KEY || 'local-e2e-anon-key',
-    },
-    stdio: ['ignore', 'pipe', 'pipe'],
-  });
-  let err = '';
-  child.stderr?.on('data', (b) => { err += String(b); });
-  child.on('exit', (code) => (code === 0 ? resolve() : reject(new Error(`web:build failed: ${err}`))));
-});
+const build = (): Promise<void> => buildPage({ CHANNEL: 'futa05', VITE_DUEL_API_URL: LOCAL_API, VITE_SUPABASE_URL: process.env.VITE_SUPABASE_URL || 'http://127.0.0.1:9', VITE_SUPABASE_ANON_KEY: process.env.VITE_SUPABASE_ANON_KEY || 'local-e2e-anon-key' });
 
 const MEASURE = `(() => {
   const host = document.getElementById('go-seeds');

@@ -28,7 +28,20 @@ const processes = () => execFileSync('ps', ['-axo', 'pid=,rss=,command='], { enc
   .map((m) => ({ pid: m![1]!, mb: Math.round(Number(m![2]) / 1024) }));
 const before = new Set(processes().map((p) => p.pid));
 const page = await browser.newPage({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 3, hasTouch: true });
-const held = () => Math.max(0, ...processes().filter((p) => !before.has(p.pid)).map((p) => p.mb));
+const mine = () => processes().filter((p) => !before.has(p.pid)).sort((a, b) => b.mb - a.mb)[0];
+const held = () => mine()?.mb ?? 0;
+/** What the memory is made of (a Mac only; a report, never a reason to fail): the biggest kinds in the
+ *  system's own table, so a climb has a name. */
+const madeOf = (when: string) => {
+  if (process.platform !== 'darwin') return;
+  try {
+    const table = execFileSync('sudo', ['-n', 'vmmap', '--summary', mine()!.pid], { encoding: 'utf8', maxBuffer: 1 << 26, stdio: ['ignore', 'pipe', 'ignore'] });
+    const mb = (t: string) => Number.parseFloat(t) * ({ K: 1 / 1024, M: 1, G: 1024 }[t.at(-1)!] ?? 0);
+    const kinds = table.split('\n').map((l) => /^(\S.*?)\s{2,}([\d.]+[KMG])\s+([\d.]+[KMG])\s+([\d.]+[KMG])\s+([\d.]+[KMG])/.exec(l)).filter((m) => !!m && !/^TOTAL/.test(m[1]!))
+      .map((m) => ({ name: m![1]!, dirty: mb(m![4]!), swapped: mb(m![5]!) })).filter((k) => k.dirty + k.swapped >= 4).sort((a, b) => b.dirty - a.dirty).slice(0, 12);
+    console.log(`      ${when}: ${/Physical footprint:\s+(\S+)/.exec(table)?.[1] ?? '?'} in all; ${kinds.map((k) => `${k.name} ${Math.round(k.dirty)}${k.swapped >= 1 ? `+${Math.round(k.swapped)} swapped` : ''}`).join(', ')}`);
+  } catch (e) { console.log(`      ${when}: not read (${String((e as Error).message).slice(0, 120)})`); }
+};
 
 const errors: string[] = [];
 let died = '';
@@ -73,11 +86,18 @@ try {
     await page.waitForTimeout(2500);
     kept.push(held());
     console.log(`  ok  game ${game}: ${end}, the card is up; ${kept.at(-1)} MB (${Math.round((Date.now() - started) / 1000)} s)`);
+    if (game === 2 || game === GAMES) madeOf(`game ${game}`);
     if (game === GAMES) break;
     // (The "add to Home Screen" card comes up after a few games: closed as a player would.)
     if (await page.locator('.install-prompt-scrim').isVisible()) { await page.touchscreen.tap(195, 40); await page.waitForSelector('.install-prompt-scrim', { state: 'hidden' }); }
     await page.tap('#go-rematch');
     await page.waitForFunction(() => { const s = (window as unknown as { __severgrow: Hook }).__severgrow.state(); return !!s && s.phase !== 'GAME_OVER'; }, undefined, { timeout: 30_000 });
+  }
+  // A phone that runs short asks every app to give back what it can spare: how much of it is spare?
+  if (process.platform === 'darwin') {
+    try { execFileSync('sudo', ['-n', 'memory_pressure', '-S', '-l', 'critical', '-s', '6'], { stdio: 'ignore', timeout: 60_000 }); } catch { /* the reading below says it all */ }
+    await page.waitForTimeout(4000);
+    console.log(`      asked for memory back: ${held()} MB`); madeOf('after');
   }
   assert.deepEqual(errors, [], 'no page errors');
   console.log(`long-sitting (${NAME}, ${ENGINE}): PASS, ${GAMES} games on one page, ${kept.join(' ')} MB`);

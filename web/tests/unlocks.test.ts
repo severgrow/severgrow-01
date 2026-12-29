@@ -1,8 +1,10 @@
 // Modes open as you play (owner, 2026-12-27); web/src/logic/unlocks.ts and web/src/menu/unlocks.ts.
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { modeOpen, openedBy, playGoesStraightIn } from '../src/logic/unlocks.js';
 import type { Mode, UnlockFacts } from '../src/logic/unlocks.js';
 import { UNLOCK_KEY, readVeteran, unlockFacts } from '../src/menu/unlocks.js';
+import { markDuelMet } from '../src/online/lobby/first-duel.js';
 import { UNLOCKS } from '../../src/strings.js';
 
 const NEW: UnlockFacts = { veteran: false, account: false, level: 0, duels: 0, metOnline: false };
@@ -41,6 +43,11 @@ describe('what just opened', () => {
     expect(openedBy(20, NEW)).toEqual(['face-down']);
     expect(openedBy(20, { ...NEW, veteran: true })).toEqual([]);
   });
+  it('never announces a mode this player already had', () => {
+    expect(openedBy(3, { ...NEW, metOnline: true, level: 3 })).toEqual([]);
+    expect(openedBy(10, { ...NEW, account: true, level: 10 })).toEqual([]);
+    expect(openedBy(20, { ...NEW, account: true, level: 20 })).toEqual(['face-down']);
+  });
   it('in words a player would use', () => {
     expect(UNLOCKS.opened(['practice', 'online'])).toBe('Practice and Play online are open.');
     expect(UNLOCKS.opened(['face-down'])).toBe('Face Down is open.');
@@ -56,7 +63,7 @@ describe('what just opened', () => {
 
 const kv = (start: Record<string, string> = {}) => {
   const m = new Map(Object.entries(start));
-  return { get: (k: string) => m.get(k) ?? null, set: (k: string, v: string) => { m.set(k, v); return true; }, m };
+  return { get: (k: string) => m.get(k) ?? null, set: (k: string, v: string) => { m.set(k, v); return true; }, remove: (k: string) => { m.delete(k); }, m };
 };
 
 describe('on the device', () => {
@@ -74,6 +81,18 @@ describe('on the device', () => {
     expect(readVeteran(null, 0)).toBe(true);
     expect(readVeteran({ get: () => { throw new Error('no'); }, set: () => false }, 0)).toBe(true);
     expect(readVeteran({ get: () => null, set: () => false }, 0)).toBe(true);
+  });
+  // 2026-12-29: someone new joined a friend's match by link, closed the page and came back to a menu with PLAY alone,
+  // which started lesson 1. The match could not be reached.
+  it('a match opened by a friend\'s link keeps the way back to it on the menu', () => {
+    const phone = kv({ [UNLOCK_KEY]: 'new' });
+    const facts = () => unlockFacts({ storage: phone, completed: [], account: null, signedIn: false, duels: 0 });
+    expect(playGoesStraightIn(facts())).toBe(true);
+    markDuelMet(phone);
+    expect(modeOpen('online', facts())).toBe(true);
+    expect(playGoesStraightIn(facts())).toBe(false);
+    const lobby = readFileSync(new URL('../src/online/lobby-ui.ts', import.meta.url), 'utf8');
+    expect(lobby).toMatch(/if \(hooks\.openDuel\) \{\s*markDuelMet\(browserStorage\(\)\);/);
   });
   it('counts the account and this device alike', () => {
     const f = unlockFacts({ storage: kv({ [UNLOCK_KEY]: 'new' }), completed: ['c1-01', 'c1-02'], account: [1, 2, 3], signedIn: false, duels: 0 });

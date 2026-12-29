@@ -75,7 +75,7 @@ describe('the account key knows what to say before any network', () => {
     const layout = main.slice(main.indexOf('function layoutMenu('), main.indexOf('function layoutMenu(') + 6000);
     expect(layout).toContain('paintEarlyAccountKey(');
     const mount = read('../src/accounts/mount.ts');
-    expect(mount).toContain('GOOGLE_ON_KEY');
+    expect(read('../src/accounts/api.ts')).toContain('kv?.set(GOOGLE_ON_KEY,');
     // A key shown early but then found to be off is taken away again, so no dead key stays up.
     expect(mount).toMatch(/if \(!available && !emailAvailable && !signedIn\(\)\) \{[\s\S]{0,400}hidden = true/);
   });

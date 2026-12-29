@@ -8,7 +8,6 @@
 //   pay      a WON random deal sends its seed with the proof; the real verifier accepts it and pays.
 //
 //   node --import tsx web/e2e/campaign-random-deals.ts     (PW_CHROMIUM=<chrome>; SKIP_BUILD=1 reuses web/dist)
-import { spawn } from 'node:child_process';
 import { chromium } from 'playwright-core';
 import type { Browser, Page, Route } from 'playwright-core';
 import { preview } from 'vite';
@@ -16,7 +15,9 @@ import { CAMPAIGN_LEVELS, RANDOM_DEALS_FEATURE } from '../../src/campaign/index.
 import { legalActions, viewFor } from '../../src/engine/index.js';
 import type { Action, State } from '../../src/engine/index.js';
 import { botSeed, chooseLevelAction } from '../../src/bots/levels.js';
+import { CURRENT_BOT_VERSION } from '../../src/bots/versions.js';
 import { verifyCampaignProof } from '../../server/src/seeds/verify.js';
+import { buildPage } from './helpers/build-page.js';
 
 const PORT = Number(process.env.PORT ?? 4331);
 const ORIGIN = `http://127.0.0.1:${PORT}`;
@@ -39,22 +40,7 @@ const check = (name: string, ok: boolean, note = '') => {
   console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${note ? `  (${note})` : ''}`);
 };
 
-const build = (): Promise<void> => new Promise((resolve, reject) => {
-  if (process.env.SKIP_BUILD === '1') { resolve(); return; }
-  const child = spawn(process.execPath, ['./node_modules/vite/bin/vite.js', 'build', '--config', 'web/vite.config.ts'], {
-    env: {
-      ...process.env,
-      CHANNEL: 'futa05',
-      VITE_DUEL_API_URL: LOCAL_API,
-      VITE_SUPABASE_URL: 'http://127.0.0.1:9',
-      VITE_SUPABASE_ANON_KEY: 'local-e2e-anon-key',
-    },
-    stdio: ['ignore', 'pipe', 'pipe'],
-  });
-  let err = '';
-  child.stderr?.on('data', (b) => { err += String(b); });
-  child.on('exit', (code) => (code === 0 ? resolve() : reject(new Error(`web:build failed: ${err}`))));
-});
+const build = (): Promise<void> => buildPage({ CHANNEL: 'futa05', VITE_DUEL_API_URL: LOCAL_API, VITE_SUPABASE_URL: 'http://127.0.0.1:9', VITE_SUPABASE_ANON_KEY: 'local-e2e-anon-key' });
 
 type Posted = { levelId: string; dealSeed?: number; paid: boolean };
 
@@ -216,7 +202,8 @@ try {
 
   // ---- pay: a won random deal sends its seed and is paid by the real verifier ----
   {
-    const { context, page, errors, posts } = await boot(browser, [RANDOM_DEALS_FEATURE]);
+    // A win against the newest bot waits until the server says it knows that bot (online/seed-rewards.ts), so this one says so.
+    const { context, page, errors, posts } = await boot(browser, [RANDOM_DEALS_FEATURE, CURRENT_BOT_VERSION]);
     let won: State | null = null;
     await openCampaign(page, true);
     for (const salt of [0x1234567, 0x9e3779b9, 0x7f4a7c15, 0x2545f491]) {
@@ -227,8 +214,8 @@ try {
     }
     check('pay: a random level-11 deal was won', !!won);
     if (won) {
-      await page.waitForFunction(() => (document.getElementById('go-seeds')?.textContent ?? '').trim() !== '', undefined, { timeout: 20_000 })
-        .catch(() => undefined);
+      // (The card shows the amount at once, before the server is asked: owner, 2026-11-17. So the request itself is waited for.)
+      for (const end = Date.now() + 20_000; !posts.some((p) => p.levelId === LEVEL.id) && Date.now() < end;) await page.waitForTimeout(100);
       const post = posts.find((p) => p.levelId === LEVEL.id);
       check('pay: the proof was sent', !!post, JSON.stringify(posts));
       check('pay: it names the deal it was won on', post?.dealSeed === won.seed && won.seed !== LEVEL.seed, `${post?.dealSeed} vs ${won.seed}`);

@@ -14,7 +14,6 @@
 //   - the map never scrolls the page sideways while dragging.
 //
 //   PW_CHROMIUM=/opt/pw-browsers/chromium npx tsx web/e2e/territory-gestures.ts
-import { spawn } from 'node:child_process';
 import type { AddressInfo } from 'node:net';
 import { chromium, type Page, type BrowserContext } from 'playwright-core';
 import { preview } from 'vite';
@@ -31,6 +30,7 @@ import { seedSettings } from './helpers/settings-seed.js';
 // The window this suite dispatches against and asserts on — one number, shared with production.
 import { DOUBLE_TAP_MS } from '../src/logic/double-tap.js';
 import { playedBefore } from './helpers/played-before.js';
+import { buildPage } from './helpers/build-page.js';
 
 const CHROME = process.env.PW_CHROMIUM ?? undefined;
 const SKIP_BUILD = process.env.SKIP_BUILD === '1';
@@ -102,25 +102,7 @@ const identity = JSON.stringify({
 });
 
 if (!SKIP_BUILD)
-  await new Promise<void>((resolve, reject) => {
-    const child = spawn(
-      process.execPath,
-      ['./node_modules/vite/bin/vite.js', 'build', '--config', 'web/vite.config.ts'],
-      {
-        env: {
-          ...process.env,
-          CHANNEL: 'futa04',
-          VITE_DUEL_API_URL: apiBase,
-          VITE_SUPABASE_URL: 'http://127.0.0.1:9',
-          VITE_SUPABASE_ANON_KEY: 'local-e2e-anon-key',
-        },
-        stdio: ['ignore', 'ignore', 'pipe'],
-      },
-    );
-    let err = '';
-    child.stderr.on('data', (d) => (err += String(d)));
-    child.on('exit', (code) => (code === 0 ? resolve() : reject(new Error(`build failed: ${err}`))));
-  });
+  await buildPage({ CHANNEL: 'futa04', VITE_DUEL_API_URL: apiBase, VITE_SUPABASE_URL: 'http://127.0.0.1:9', VITE_SUPABASE_ANON_KEY: 'local-e2e-anon-key' });
 const web = await preview({
   configFile: 'web/vite.config.ts',
   preview: { host: '127.0.0.1', port: 0 },

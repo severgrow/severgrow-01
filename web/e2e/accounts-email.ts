@@ -1,6 +1,5 @@
 /** Real browser + real account router; only Supabase mail/token delivery is faked. */
 import assert from 'node:assert/strict';
-import { spawn } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { mkdirSync } from 'node:fs';
 import { createServer } from 'node:http';
@@ -14,6 +13,7 @@ import { createHttpServer } from '../../server/src/http.js';
 import { MatchService } from '../../server/src/service.js';
 import { MemoryStorage } from '../../server/src/storage/memory.js';
 import { createAccountsRouter, MemoryIdentityLinkStore, supabaseAuthProvider } from '../../server/src/accounts/accounts.js';
+import { buildPage } from './helpers/build-page.js';
 
 const port = (server: ReturnType<typeof createServer>) => (server.address() as AddressInfo).port;
 let mailRequests=0, enabled=true, loseExchange=false, googleOn=false;
@@ -57,10 +57,7 @@ const api=createHttpServer({service,config:{...DEFAULT_SERVER_CONFIG,corsOrigins
 }});
 await new Promise<void>(r=>api.listen(0,'127.0.0.1',r));
 const apiBase=`http://127.0.0.1:${port(api)}`;
-await new Promise<void>((resolve,reject)=>{
-  const child=spawn(process.execPath,['node_modules/vite/bin/vite.js','build','--config','web/vite.config.ts'],{env:{...process.env,CHANNEL:'futa05',VITE_DUEL_API_URL:apiBase,VITE_SUPABASE_URL:supabase,VITE_SUPABASE_ANON_KEY:'local',VITE_ACCOUNTS:'on'},stdio:'ignore'});
-  child.on('exit',code=>code===0?resolve():reject(new Error(`build ${code}`)));
-});
+await buildPage({ CHANNEL:'futa05',VITE_DUEL_API_URL:apiBase,VITE_SUPABASE_URL:supabase,VITE_SUPABASE_ANON_KEY:'local',VITE_ACCOUNTS:'on' });
 const server=await preview({configFile:'web/vite.config.ts',preview:{host:'127.0.0.1',port:0},logLevel:'silent'});
 const origin=`http://127.0.0.1:${(server.httpServer.address() as AddressInfo).port}`;
 const browser=process.env.ACCOUNTS_WEBKIT==='1'

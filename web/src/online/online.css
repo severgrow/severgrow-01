@@ -95,13 +95,6 @@
 }
 /* A card inside the panel is a part of it, not a second pane of glass on the first. */
 .online-hub .online-inner > .online-card { background: none; -webkit-backdrop-filter: none; backdrop-filter: none; box-shadow: none; padding: 0; }
-.online-section {
-  margin: 0.4rem 0 0;
-  font-size: 0.95rem;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  opacity: 0.85;
-}
 /* "Your matches" disclosure (owner, 2026-10-25): collapsed by default, so the red "!" rides the
    BUTTON too, where it is readable with the list shut. Dark glass: the same 10px radius, hairline
    and dark mix as .online-row below, and a 44px touch target like every other lobby key. */

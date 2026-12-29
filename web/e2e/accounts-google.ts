@@ -6,7 +6,6 @@
 //   PW_CHROMIUM=/opt/pw-browsers/chromium-1194/chrome-linux/chrome npx tsx web/e2e/accounts-google.ts
 //   SHOTS=1 ... also writes docs/screens/accounts/*.png
 import { playedBefore } from './helpers/played-before.js';
-import { spawn } from 'node:child_process';
 import { createHash, randomUUID } from 'node:crypto';
 import { mkdirSync } from 'node:fs';
 import { createServer } from 'node:http';
@@ -28,6 +27,7 @@ import { playerTag } from '../../src/player-tag.js';
 import { CHROME } from './helpers/local-duel.js';
 import { openMenuEntry, waitMenuEntry } from './helpers/menu-nav.js';
 import { expandYourMatches } from './helpers/lobby-matches.js';
+import { buildPage } from './helpers/build-page.js';
 
 const PORT = 4243;
 const SHOTS = process.env.SHOTS === '1';
@@ -135,15 +135,7 @@ const apiServer = createHttpServer({ service, config, live: chainRouters(account
 await new Promise<void>((resolve) => apiServer.listen(0, '127.0.0.1', resolve));
 const apiBase = `http://127.0.0.1:${(apiServer.address() as AddressInfo).port}`;
 
-await new Promise<void>((resolve, reject) => {
-  const child = spawn(process.execPath, ['./node_modules/vite/bin/vite.js', 'build', '--config', 'web/vite.config.ts'], {
-    env: { ...process.env, CHANNEL: 'futa05', VITE_DUEL_API_URL: apiBase, VITE_SUPABASE_URL: authBase, VITE_SUPABASE_ANON_KEY: 'local-anon', VITE_ACCOUNTS: 'on' },
-    stdio: ['ignore', 'pipe', 'pipe'],
-  });
-  let err = '';
-  child.stderr?.on('data', (b) => (err += String(b)));
-  child.on('exit', (code) => (code === 0 ? resolve() : reject(new Error(err))));
-});
+await buildPage({ CHANNEL: 'futa05', VITE_DUEL_API_URL: apiBase, VITE_SUPABASE_URL: authBase, VITE_SUPABASE_ANON_KEY: 'local-anon', VITE_ACCOUNTS: 'on' });
 const previewServer = await preview({ configFile: 'web/vite.config.ts', preview: { host: '127.0.0.1', port: PORT, strictPort: true }, logLevel: 'error' });
 const origin = `http://127.0.0.1:${PORT}`;
 const browser = process.env.GOOGLE_WEBKIT === '1' ? await webkit.launch() : await chromium.launch({ executablePath: process.env.CI ? chromium.executablePath() : CHROME,

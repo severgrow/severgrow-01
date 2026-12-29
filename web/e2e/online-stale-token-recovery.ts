@@ -12,7 +12,6 @@
 //
 // It builds a local CHANNEL=futa05 app with VITE_DUEL_API_URL baked to a local MatchService, so it
 // needs no network. Run: npx tsx web/e2e/online-stale-token-recovery.ts
-import { spawn } from 'node:child_process';
 import { mkdirSync } from 'node:fs';
 import { chromium } from 'playwright-core';
 import type { BrowserContext, Page } from 'playwright-core';
@@ -23,6 +22,7 @@ import { MemoryStorage } from '../../server/src/storage/memory.js';
 import { DEFAULT_SERVER_CONFIG } from '../../server/src/config.js';
 import { openMenuEntry } from './helpers/menu-nav.js';
 import { playedBefore } from './helpers/played-before.js';
+import { buildPage } from './helpers/build-page.js';
 
 const API_PORT = 4311;
 const PREVIEW_PORT = 4218;
@@ -49,18 +49,7 @@ const check = (name: string, ok: boolean, note = '') => {
 };
 
 console.log(`building futa05 for ${apiBase} …`);
-await new Promise<void>((resolve, reject) => {
-  const child = spawn(process.execPath, ['./node_modules/vite/bin/vite.js', 'build', '--config', 'web/vite.config.ts'], {
-    env: {
-      ...process.env,
-      CHANNEL: 'futa05',
-      VITE_FIND_OPPONENT: '1',
-      VITE_DUEL_API_URL: apiBase,
-    },
-    stdio: ['ignore', 'ignore', 'inherit'],
-  });
-  child.on('exit', (code) => (code === 0 ? resolve() : reject(new Error(`build failed (${code})`))));
-});
+await buildPage({ CHANNEL: 'futa05', VITE_FIND_OPPONENT: '1', VITE_DUEL_API_URL: apiBase });
 
 const apiConfig = { ...DEFAULT_SERVER_CONFIG, corsOrigins: ['*'] };
 const service = new MatchService({ storage: new MemoryStorage(), config: apiConfig });

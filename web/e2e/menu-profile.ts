@@ -20,7 +20,6 @@
 //      no choice was ever stored), 20.5px, on the name's baseline — and the plate is dense enough
 //      that the menu's ambient gradient cannot draw a wash across a row.
 import assert from 'node:assert/strict';
-import { spawn } from 'node:child_process';
 import { createServer } from 'node:http';
 import { existsSync, mkdirSync, readFileSync } from 'node:fs';
 import { extname, join } from 'node:path';
@@ -33,6 +32,7 @@ import { SEEDS_WORD } from '../src/online/seed-icon.js';
 import { edgeStrokeSpread, GLASS, materialMismatches, readMaterial } from './helpers/glass-material.js';
 import { RECORDER, arrivalOver, centre, settledBox, stillPoint, takeGrows } from './helpers/grow-recorder.js';
 import { SCREEN_GROW } from '../src/ui/screen-grow.js';
+import { buildPage } from './helpers/build-page.js';
 
 const DIST = process.env.FUTA_DIST ?? 'web/dist';
 const SHOTS = process.env.SHOTS === '1';
@@ -141,22 +141,7 @@ const plateBand = async (
 // ---- build the 0.5 product channel with accounts ON, against the placeholder project ----
 // `FUTA_REUSE_DIST=1` reuses an existing web/dist (a local iteration speed-up when the machine is
 // loaded); the default, and what CI runs, always builds.
-if (process.env.FUTA_REUSE_DIST !== '1') await new Promise<void>((resolve, reject) => {
-  const child = spawn(process.execPath, ['./node_modules/vite/bin/vite.js', 'build', '--config', 'web/vite.config.ts'], {
-    env: {
-      ...process.env,
-      CHANNEL: 'futa05',
-      VITE_ACCOUNTS: 'on',
-      VITE_SUPABASE_URL: SUPA,
-      VITE_SUPABASE_ANON_KEY: 'local',
-      VITE_DUEL_API_URL: API,
-    },
-    stdio: ['ignore', 'pipe', 'pipe'],
-  });
-  let err = '';
-  child.stderr?.on('data', (b) => (err += String(b)));
-  child.on('exit', (code) => (code === 0 ? resolve() : reject(new Error(err))));
-});
+if (process.env.FUTA_REUSE_DIST !== '1') await buildPage({ CHANNEL: 'futa05', VITE_ACCOUNTS: 'on', VITE_SUPABASE_URL: SUPA, VITE_SUPABASE_ANON_KEY: 'local', VITE_DUEL_API_URL: API });
 
 // ---- serve the built page ----
 const types: Record<string, string> = {

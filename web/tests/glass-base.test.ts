@@ -12,7 +12,7 @@ const imports = (source: string): string[] => [...source.matchAll(/^import\s[^;]
 
 describe('the window look, without the lesson highlight', () => {
   it('no window borrows the look from the highlight\'s module', () => {
-    for (const file of ['feedback/mount.ts', 'accounts/mount.ts', 'online/rematch-confirm.ts', 'online/live/ui.ts']) {
+    for (const file of ['feedback/mount.ts', 'accounts/dom.ts', 'online/rematch-confirm.ts', 'online/live/ui.ts']) {
       const from = imports(read(file));
       expect(from.filter((path) => /glass-surface\.js$/.test(path)), file).toEqual([]);
       expect(from.some((path) => /glass-base\.js$/.test(path)), file).toBe(true);

@@ -121,15 +121,6 @@
     opacity: 1;
   }
 }
-.step-note {
-  margin: 0;
-  align-self: center;
-  padding: 10px 14px;
-  border-radius: 999px;
-  border: 1.5px dashed var(--c-accent);
-  color: var(--c-accent);
-  font-weight: var(--w-num);
-}
 .hint {
   margin: 4px 16px 0;
   min-height: 1.35em;

@@ -73,10 +73,6 @@
   padding: 0 10px;
   font-size: 14px;
 }
-.dock .table-row > .moves .step-note {
-  font-size: 14px;
-  text-align: center;
-}
 /* the forecast bar covers the whole pile row while a move waits for Confirm */
 .dock .table-row > .forecast-slot {
   position: absolute;

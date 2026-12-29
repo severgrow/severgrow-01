@@ -29,6 +29,7 @@ import { styleSource } from './helpers/style-source.js';
 const read = (rel: string) => readFileSync(fileURLToPath(new URL(rel, import.meta.url)), 'utf8');
 const html = read('../index.html');
 const mountSource = read('../src/accounts/mount.ts');
+const profilesSource = read('../src/accounts/profiles.ts');
 const cacheSource = read('../src/online/territory-cache.ts');
 const lobbySource = lobbyUiSource();
 const styleCss = styleSource();
@@ -303,8 +304,8 @@ describe('a signed-in player ALWAYS has a colour, so the tile is never absent', 
 
   it('is what the profile is opened with, before any request can fail', () => {
     // `profileFacts` starts from the derived colour; the public profile aggregate can only REPLACE it.
-    expect(mountSource).toMatch(/colour: profileColour\(identity\.playerId\)/);
-    expect(mountSource).not.toMatch(/colour: null/);
+    expect(profilesSource).toMatch(/colour: profileColour\(identity\.playerId\)/);
+    expect(profilesSource).not.toMatch(/colour: null/);
   });
 
   it('sizes the tile so the hexagon READS as one, and puts it on the name’s baseline', () => {
@@ -355,8 +356,8 @@ describe('a signed-in player ALWAYS has a colour, so the tile is never absent', 
 
   it('is what the profile is opened with, before any request can fail', () => {
     // `profileFacts` starts from the derived colour; the public profile aggregate can only REPLACE it.
-    expect(mountSource).toMatch(/colour: profileColour\(identity\.playerId\)/);
-    expect(mountSource).not.toMatch(/colour: null/);
+    expect(profilesSource).toMatch(/colour: profileColour\(identity\.playerId\)/);
+    expect(profilesSource).not.toMatch(/colour: null/);
   });
 });
 
@@ -373,13 +374,13 @@ describe('the numbers are the Territory entry’s own reads, reused', () => {
   });
 
   it('is fed by the shared Territory cache, not a second request in the account module', () => {
-    expect(mountSource).toContain("import { cachedTerritory, readTerritoryWallet } from '../online/territory-cache.js'");
-    expect(mountSource).toMatch(/const pair = cachedTerritory\(identity\.playerId\)/);
-    expect(mountSource).toMatch(/seeds: pair\?\.seeds \?\? null/);
-    expect(mountSource).toMatch(/tiles: pair\?\.tiles \?\? null/);
+    expect(profilesSource).toContain("import { cachedTerritory, readTerritoryWallet } from '../online/territory-cache.js'");
+    expect(profilesSource).toMatch(/const pair = cachedTerritory\(identity\.playerId\)/);
+    expect(profilesSource).toMatch(/seeds: pair\?\.seeds \?\? null/);
+    expect(profilesSource).toMatch(/tiles: pair\?\.tiles \?\? null/);
     // The account and menu share the same pending wallet read even before the lobby mounts.
-    expect(mountSource).toMatch(/void readTerritoryWallet\(identity\.playerId,/);
-    expect(mountSource).not.toMatch(/worldMap/);
+    expect(profilesSource).toMatch(/void readTerritoryWallet\(identity\.playerId,/);
+    expect(profilesSource).not.toMatch(/worldMap/);
   });
 
   it('keeps the cached pair tied to the identity it was read for', () => {
@@ -389,16 +390,16 @@ describe('the numbers are the Territory entry’s own reads, reused', () => {
   });
 
   it('builds the all-time win total from both halves, and says unknown when one is missing', () => {
-    expect(mountSource).toContain('matchesWonEver(facts.offline, facts.online)');
-    expect(mountSource).not.toMatch(/matchesWon: null\s*,\s*\n\s*offline/); // no longer hard-coded
+    expect(profilesSource).toContain('matchesWonEver(facts.offline, facts.online)');
+    expect(profilesSource).not.toMatch(/matchesWon: null\s*,\s*\n\s*offline/); // no longer hard-coded
   });
 
   it('asks the account for its offline record once per open, and never polls', () => {
-    expect(mountSource).toContain("apiPost('/v1/players/me/offline'");
-    expect(mountSource).toContain("apiGet('/v1/players/me/offline'");
+    expect(profilesSource).toContain("apiPost('/v1/players/me/offline'");
+    expect(profilesSource).toContain("apiGet('/v1/players/me/offline'");
     // The offline push happens on a finished game and on open — never on a timer.
-    expect(mountSource).not.toMatch(/setInterval\([^)]*offline/i);
-    expect(mountSource).toContain("addEventListener('futasaku:offline-game'");
+    expect(profilesSource).not.toMatch(/setInterval\([^)]*offline/i);
+    expect(profilesSource).toContain("addEventListener('futasaku:offline-game'");
   });
 });
 

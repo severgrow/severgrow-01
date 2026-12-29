@@ -38,16 +38,7 @@
   :root {
     --cw: clamp(42px, 6.5vw, 56px);
   }
-.step-note {
-  margin: 0;
-  align-self: center;
-  padding: 10px 14px;
-  border-radius: 999px;
-  border: 1.5px dashed var(--c-accent);
-  color: var(--c-accent);
-  font-weight: var(--w-num);
-}
-.hint {
+  .hint {
     display: none;
   }
 }

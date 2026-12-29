@@ -317,20 +317,6 @@
 #sheet-profile .sp-level[hidden] {
   display: none;
 }
-/* The visitor's colour hex, beside the swatch: a quiet mono caption, never a new row. */
-#sheet-profile .sp-hex {
-  flex: none;
-  font-family: var(--font-ui);
-  font-size: 0.52rem;
-  line-height: 1;
-  letter-spacing: 0.12em;
-  color: var(--c-muted);
-  white-space: nowrap;
-}
-#sheet-profile .sp-hex[hidden],
-#sheet-profile:not([data-mode='visitor']) .sp-hex {
-  display: none;
-}
 
 /* Short screens (320x568, 360x640): the air comes out first; every row stays at least 44px here
    (the very shortest take 40px text lines further down: see SEVEN LINES ON THE SMALLEST SCREENS). */
@@ -634,4 +620,3 @@
 .history li {
   padding: 6px 0;
 }
-

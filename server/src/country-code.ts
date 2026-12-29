@@ -17,4 +17,3 @@ export const normalizeCountry = (value: unknown): string | null => {
   return code;
 };
 
-export const isCountryCode = (value: unknown): value is string => normalizeCountry(value) !== null;

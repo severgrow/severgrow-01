@@ -9,15 +9,15 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 
-const mount = readFileSync(new URL('../src/accounts/mount.ts', import.meta.url), 'utf8');
+const dom = readFileSync(new URL('../src/accounts/dom.ts', import.meta.url), 'utf8');
 
 /** The `sheet()` factory's own body, from its declaration to the next top-level declaration. */
 const sheetBody = (): string => {
-  const from = mount.indexOf('const sheet = (id: string, label: string) => {');
+  const from = dom.indexOf('const sheet = (id: string, label: string) => {');
   expect(from).toBeGreaterThan(-1);
-  const to = mount.indexOf('\n};\n', from);
+  const to = dom.indexOf('\n};\n', from);
   expect(to).toBeGreaterThan(from);
-  return mount.slice(from, to);
+  return dom.slice(from, to);
 };
 const between = (body: string, start: string, end: string): string => {
   const a = body.indexOf(start);

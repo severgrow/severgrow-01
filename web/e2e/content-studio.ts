@@ -230,8 +230,9 @@ try {
   await clipReady(page);
   await openFold(page, 'cover');
   await page.getByRole('button', { name: 'Show the cover' }).click();
-  await page.waitForTimeout(400);
-  const coverPixels = await page.evaluate(() => {
+  // The next frame paints it, and on a slow machine that frame is late (2026-12-29, GitHub: 400 ms on, the clip was
+  // still there): so the picture is read until the clip's own display has gone, for up to 15 seconds.
+  const readCover = () => page.evaluate(() => {
     const c = document.querySelector<HTMLCanvasElement>('.st-big')!;
     const g = c.getContext('2d')!;
     const k = c.width / 1080;
@@ -245,6 +246,8 @@ try {
     });
     return { above: above!, hook: hook!, series: series!, mark: mark!, below: below! };
   });
+  let coverPixels = await readCover();
+  for (const end = Date.now() + 15_000; coverPixels.above >= 40 && Date.now() < end;) { await page.waitForTimeout(200); coverPixels = await readCover(); }
   check(coverPixels.hook > 300 && coverPixels.series > 60 && coverPixels.mark > 60, `the cover preview shows the hook, the number and the mark (${JSON.stringify(coverPixels)})`);
   check(coverPixels.above < 40 && coverPixels.below < 40, `and nothing lit above or below what a profile grid keeps (${coverPixels.above}, ${coverPixels.below})`);
   const [coverFile] = await Promise.all([page.waitForEvent('download', { timeout: 60_000 }), (async () => {

@@ -148,13 +148,6 @@ html.futasaku-product #campaign .campaign-chapters {
   html:not(.large-text) #tutorial-levels > .campaign-tile { grid-column: auto; padding-inline: 4px; }
 }
 
-/* Weak-spot buttons: just the icon until switched on. */
-.chip .chip-label {
-  display: none;
-}
-.chip[aria-pressed='true'] .chip-label {
-  display: inline;
-}
 .chip.corner {
   min-width: 40px;
   min-height: 40px;
@@ -198,4 +191,3 @@ html.futasaku-product #campaign .campaign-chapters {
   background: var(--c-danger);
   color: var(--c-bg);
 }
-

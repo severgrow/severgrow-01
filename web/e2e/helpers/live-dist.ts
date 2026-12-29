@@ -19,29 +19,15 @@
 // verify the same build in every worktree.
 //
 // The build is done once per process (memoised) and `CHANNEL=live` matches CI exactly.
-import { spawn } from 'node:child_process';
 import { servePreview, closePreview } from './preview-port.js';
 import type { ServedPreview } from './preview-port.js';
+import { buildPage } from './build-page.js';
 
 /** The same directory as vite names it: relative to the config root (`web/`). */
 const LIVE_DIST_OUT_DIR = 'dist-live';
 
 const buildLiveDist = (): Promise<void> =>
-  new Promise((resolve, reject) => {
-    const child = spawn(
-      process.execPath,
-      ['./node_modules/vite/bin/vite.js', 'build', '--config', 'web/vite.config.ts', '--outDir', 'dist-live'],
-      {
-        env: { ...process.env, PATH: process.env.PATH, CHANNEL: 'live' },
-        stdio: ['ignore', 'pipe', 'pipe'],
-      },
-    );
-    let err = '';
-    child.stderr?.on('data', (b) => {
-      err += String(b);
-    });
-    child.on('exit', (code) => (code === 0 ? resolve() : reject(new Error(`live web:build failed: ${err}`))));
-  });
+  buildPage({ CHANNEL: 'live' }, ['--outDir', LIVE_DIST_OUT_DIR]);
 
 let built: Promise<void> | null = null;
 

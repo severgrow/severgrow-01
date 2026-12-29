@@ -186,21 +186,6 @@ html.final-turns .game::after {
   letter-spacing: 0.02em;
 }
 /* overhaul item 12: the board as a place (one light, top left) */
-.l-plate {
-  filter: drop-shadow(0 10px 16px color-mix(in srgb, #000 55%, transparent));
-}
-.sun-hi {
-  stop-color: #f2ede4;
-  stop-opacity: 0.07;
-}
-.sun-mid {
-  stop-color: #f2ede4;
-  stop-opacity: 0;
-}
-.sun-lo {
-  stop-color: #000;
-  stop-opacity: 0.22;
-}
 .plate-sun {
   pointer-events: none;
 }
@@ -208,14 +193,6 @@ html.final-turns .game::after {
   fill: none;
   stroke-width: 1.5;
   stroke-linejoin: round;
-}
-.edge-hi {
-  stop-color: #f2ede4;
-  stop-opacity: 0.22;
-}
-.edge-lo {
-  stop-color: #f2ede4;
-  stop-opacity: 0;
 }
 .soil-speck {
   fill: var(--c-text);

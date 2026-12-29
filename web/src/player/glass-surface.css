@@ -160,7 +160,6 @@ html.futa04-tutorial .cam-fade { opacity: 0 !important; }
 }
 #futasaku-glass[data-mode='tutorial'][data-fade='out'] { opacity:.94; }
 #futasaku-glass[data-mode='tutorial'][data-fade='in'] { opacity:1; }
-#futasaku-glass .glass-chapter { color:#bcae8d; font:600 10px/1.1 monospace; letter-spacing:.16em; white-space:nowrap; }
 #futasaku-glass .glass-copy { font-weight:650; letter-spacing:.09em; text-wrap:balance; text-shadow:0 1px 5px rgba(0,0,0,.8); }
 #futasaku-glass[data-mode='intel'] { pointer-events:auto; display:flex; flex-direction:column; }
 /* Match Intel is a READING surface (Now / Tips / Rules), not a one-line hint over the board: at the

@@ -44,6 +44,6 @@ export const modeOpen = (mode: Mode, f: UnlockFacts): boolean => {
 /** PLAY has only one thing behind it: it starts the level itself, with no menu in between. */
 export const playGoesStraightIn = (f: UnlockFacts): boolean => !modeOpen('practice', f) && !modeOpen('online', f);
 
-/** What winning this level has just opened (never for a veteran: it was open already). */
+/** What winning this level has just opened: never a mode this player already had (a veteran, an account, a friend's link). */
 export const openedBy = (level: number, f: UnlockFacts): Mode[] =>
-  f.veteran || f.account ? [] : (Object.keys(OPENS_AT_LEVEL) as (keyof typeof OPENS_AT_LEVEL)[]).filter((m) => OPENS_AT_LEVEL[m] === level);
+  (Object.keys(OPENS_AT_LEVEL) as (keyof typeof OPENS_AT_LEVEL)[]).filter((m) => OPENS_AT_LEVEL[m] === level && !modeOpen(m, { ...f, level: level - 1 }));

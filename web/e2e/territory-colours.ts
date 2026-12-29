@@ -1,6 +1,5 @@
 // Existing owner colours still render while the Colour picker is hidden.
 // PW_CHROMIUM=/path/to/chromium npx tsx web/e2e/territory-colours.ts
-import { spawn } from 'node:child_process';
 import { mkdirSync } from 'node:fs';
 import type { AddressInfo } from 'node:net';
 import { chromium } from 'playwright-core';
@@ -16,6 +15,7 @@ import { MemoryStorage } from '../../server/src/storage/memory.js';
 import { createTerritoryChatRouter, memoryTerritoryChatStore } from '../../server/src/chat/territory.js';
 import { TILE_COLOURS } from '../../src/tile-colours.js';
 import { seedSettings } from './helpers/settings-seed.js';
+import { buildPage } from './helpers/build-page.js';
 
 const CHROME = process.env.PW_CHROMIUM ?? undefined;
 const OUT = new URL('../../docs/screens/territory-colours/', import.meta.url).pathname;
@@ -51,15 +51,7 @@ const savedColour = TILE_COLOURS[6]!;
 await store.setColourChoice(me.player.id, savedColour.id, Date.now());
 const identity = JSON.stringify({ token: me.token, playerId: me.player.id, displayName: me.player.displayName, kind: me.player.kind });
 
-if (process.env.SKIP_BUILD !== '1') await new Promise<void>((resolve, reject) => {
-  const child = spawn(process.execPath, ['./node_modules/vite/bin/vite.js', 'build', '--config', 'web/vite.config.ts'], {
-    env: { ...process.env, CHANNEL: 'futa04', VITE_DUEL_API_URL: apiBase, VITE_SUPABASE_URL: 'http://127.0.0.1:9', VITE_SUPABASE_ANON_KEY: 'local-e2e-anon-key' },
-    stdio: ['ignore', 'ignore', 'pipe'],
-  });
-  let err = '';
-  child.stderr.on('data', (d) => (err += String(d)));
-  child.on('exit', (code) => (code === 0 ? resolve() : reject(new Error(`build failed: ${err}`))));
-});
+if (process.env.SKIP_BUILD !== '1') await buildPage({ CHANNEL: 'futa04', VITE_DUEL_API_URL: apiBase, VITE_SUPABASE_URL: 'http://127.0.0.1:9', VITE_SUPABASE_ANON_KEY: 'local-e2e-anon-key' });
 const web = await preview({ configFile: 'web/vite.config.ts', preview: { host: '127.0.0.1', port: 0 }, logLevel: 'error' });
 const origin = web.resolvedUrls?.local?.[0]?.replace(/\/$/, '') ?? '';
 

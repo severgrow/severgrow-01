@@ -3,7 +3,6 @@
 // so the joins are real two-context joins, not stubs.
 //   npx tsx web/e2e/online-invite-flow.ts                # PHASE=after (screenshots + asserts)
 //   PHASE=before npx tsx web/e2e/online-invite-flow.ts   # same spec against an older build
-import { spawn } from 'node:child_process';
 import { mkdirSync } from 'node:fs';
 import type { AddressInfo } from 'node:net';
 import { chromium } from 'playwright-core';
@@ -15,6 +14,7 @@ import { MatchService } from '../../server/src/service.js';
 import { MemoryStorage } from '../../server/src/storage/memory.js';
 import { ONLINE } from '../../src/strings.js';
 import { openMenuEntry } from './helpers/menu-nav.js';
+import { buildPage } from './helpers/build-page.js';
 
 const OUT = process.env.SHOTS ?? new URL('../../docs/screens/online/', import.meta.url).pathname;
 const PHASE = process.env.PHASE ?? 'after';
@@ -52,21 +52,7 @@ const settingsInit = () => {
 };
 
 const buildWithApi = async (apiBase: string): Promise<void> =>
-  new Promise((resolve, reject) => {
-    const child = spawn(
-      process.execPath,
-      ['./node_modules/vite/bin/vite.js', 'build', '--config', 'web/vite.config.ts'],
-      {
-        env: { ...process.env, PATH: process.env.PATH, CHANNEL: 'futa04', VITE_DUEL_API_URL: apiBase },
-        stdio: ['ignore', 'pipe', 'pipe'],
-      },
-    );
-    let err = '';
-    child.stderr?.on('data', (b) => {
-      err += String(b);
-    });
-    child.on('exit', (code) => (code === 0 ? resolve() : reject(new Error(`web:build failed: ${err}`))));
-  });
+  buildPage({ CHANNEL: 'futa04', VITE_DUEL_API_URL: apiBase });
 
 const waitVisible = async (page: Page, sel: string, ms = 15_000) => {
   await page.waitForSelector(`${sel}:not([hidden])`, { timeout: ms });

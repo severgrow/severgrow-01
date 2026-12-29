@@ -14,7 +14,6 @@
 //
 // It serves web/dist as built (CI hands it the futa05-sphere build). To build one first:
 //   FUTA_BUILD=1 node --import tsx web/e2e/back-gesture.ts      (back-gesture-ios.ts for the iPhone engine)
-import { spawn } from 'node:child_process';
 import { createServer } from 'node:http';
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import { extname, join } from 'node:path';
@@ -23,20 +22,13 @@ import { chromium, webkit } from 'playwright-core';
 import type { Page } from 'playwright-core';
 import { openMenuEntry } from './helpers/menu-nav.js';
 import { playedBefore } from './helpers/played-before.js';
+import { buildPage } from './helpers/build-page.js';
 
 const DIST = process.env.FUTA_DIST ?? 'web/dist';
 const SUPA = 'http://127.0.0.1:9';
 const ENGINE = process.env.PW_ENGINE === 'webkit' ? 'webkit' : 'chromium';
 
-if (process.env.FUTA_BUILD === '1') await new Promise<void>((resolve, reject) => {
-  const child = spawn(process.execPath, ['./node_modules/vite/bin/vite.js', 'build', '--config', 'web/vite.config.ts'], {
-    env: { ...process.env, CHANNEL: 'futa05', VITE_ACCOUNTS: 'on', VITE_SUPABASE_URL: SUPA, VITE_SUPABASE_ANON_KEY: 'local', VITE_DUEL_API_URL: `${SUPA}/functions/v1/duel` },
-    stdio: ['ignore', 'pipe', 'pipe'],
-  });
-  let err = '';
-  child.stderr?.on('data', (b) => (err += String(b)));
-  child.on('exit', (code) => (code === 0 ? resolve() : reject(new Error(err))));
-});
+if (process.env.FUTA_BUILD === '1') await buildPage({ CHANNEL: 'futa05', VITE_ACCOUNTS: 'on', VITE_SUPABASE_URL: SUPA, VITE_SUPABASE_ANON_KEY: 'local', VITE_DUEL_API_URL: `${SUPA}/functions/v1/duel` });
 
 const types: Record<string, string> = {
   '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.woff2': 'font/woff2', '.svg': 'image/svg+xml',

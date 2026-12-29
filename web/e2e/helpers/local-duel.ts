@@ -8,7 +8,6 @@
 // The CHANNEL=futa05 build guard requires the public online config to be present, so dummy values
 // are supplied unless the caller has real ones. The realtime channel then cannot connect
 // (expected): polling is the sync engine's own safety net, which is the path under test.
-import { spawn } from 'node:child_process';
 import type { AddressInfo } from 'node:net';
 import { chromium } from 'playwright-core';
 import type { Browser, BrowserContext, Page } from 'playwright-core';
@@ -24,6 +23,7 @@ import { createLiveRuntime } from '../../../server/src/live/runtime.js';
 import type { FetchLike } from '../../../server/src/client.js';
 import { openMenuEntry } from './menu-nav.js';
 import { playedBefore } from './played-before.js';
+import { buildPage } from './build-page.js';
 
 /**
  * The Chromium the e2e suites use: PW_CHROMIUM when set, otherwise Playwright's own installed
@@ -75,28 +75,7 @@ export type LocalDuelOptions = {
 };
 
 const buildWithApi = (apiBase: string, rejectRealtimeLocally = false): Promise<void> =>
-  new Promise((resolve, reject) => {
-    const child = spawn(
-      process.execPath,
-      ['./node_modules/vite/bin/vite.js', 'build', '--config', 'web/vite.config.ts'],
-      {
-        env: {
-          ...process.env,
-          PATH: process.env.PATH,
-          CHANNEL: 'futa05',
-          VITE_DUEL_API_URL: apiBase,
-          VITE_SUPABASE_URL: rejectRealtimeLocally ? apiBase : process.env.VITE_SUPABASE_URL || 'http://127.0.0.1:9',
-          VITE_SUPABASE_ANON_KEY: process.env.VITE_SUPABASE_ANON_KEY || 'local-e2e-anon-key',
-        },
-        stdio: ['ignore', 'pipe', 'pipe'],
-      },
-    );
-    let err = '';
-    child.stderr?.on('data', (b) => {
-      err += String(b);
-    });
-    child.on('exit', (code) => (code === 0 ? resolve() : reject(new Error(`web:build failed: ${err}`))));
-  });
+  buildPage({ CHANNEL: 'futa05', VITE_DUEL_API_URL: apiBase, VITE_SUPABASE_URL: rejectRealtimeLocally ? apiBase : process.env.VITE_SUPABASE_URL || 'http://127.0.0.1:9', VITE_SUPABASE_ANON_KEY: process.env.VITE_SUPABASE_ANON_KEY || 'local-e2e-anon-key' });
 
 /** Boot the API + the built page. Call `close()` in a finally block. */
 export const startLocalDuel = async (options: LocalDuelOptions): Promise<LocalDuel> => {

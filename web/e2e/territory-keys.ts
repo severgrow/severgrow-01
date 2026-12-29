@@ -32,7 +32,6 @@
 //
 // It runs its OWN build (a stale dist makes `.world-hex.available` time out):
 //   PW_CHROMIUM="/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" npx tsx web/e2e/territory-keys.ts
-import { spawn } from 'node:child_process';
 import { mkdirSync } from 'node:fs';
 import type { AddressInfo } from 'node:net';
 import { resolve } from 'node:path';
@@ -49,6 +48,7 @@ import { MatchService } from '../../server/src/service.js';
 import { MemoryStorage } from '../../server/src/storage/memory.js';
 import { createTerritoryChatRouter, memoryTerritoryChatStore } from '../../server/src/chat/territory.js';
 import { seedSettings } from './helpers/settings-seed.js';
+import { buildPage } from './helpers/build-page.js';
 
 const CHROME = process.env.PW_CHROMIUM ?? undefined;
 const SHOTS = process.env.SHOTS ?? resolve('docs/screens/online');
@@ -84,15 +84,7 @@ const identity = JSON.stringify({ token: me.token, playerId: me.player.id, displ
 
 // The build is always its own: a dist from another run baked another suite's (dead) API URL, so a
 // SKIP_BUILD option would silently test nothing.
-await new Promise<void>((resolveBuild, reject) => {
-  const child = spawn(process.execPath, ['./node_modules/vite/bin/vite.js', 'build', '--config', 'web/vite.config.ts'], {
-    env: { ...process.env, CHANNEL: 'futa04', VITE_DUEL_API_URL: apiBase, VITE_SUPABASE_URL: 'http://127.0.0.1:9', VITE_SUPABASE_ANON_KEY: 'local-e2e-anon-key' },
-    stdio: ['ignore', 'ignore', 'pipe'],
-  });
-  let err = '';
-  child.stderr.on('data', (d) => (err += String(d)));
-  child.on('exit', (code) => (code === 0 ? resolveBuild() : reject(new Error(`build failed: ${err}`))));
-});
+await buildPage({ CHANNEL: 'futa04', VITE_DUEL_API_URL: apiBase, VITE_SUPABASE_URL: 'http://127.0.0.1:9', VITE_SUPABASE_ANON_KEY: 'local-e2e-anon-key' });
 const web = await preview({ configFile: 'web/vite.config.ts', preview: { host: '127.0.0.1', port: 0 }, logLevel: 'error' });
 const origin = web.resolvedUrls?.local?.[0]?.replace(/\/$/, '') ?? '';
 mkdirSync(SHOTS, { recursive: true });

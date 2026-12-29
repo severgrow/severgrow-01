@@ -24,7 +24,3 @@ export const slerp=(a:Quat,b:Quat,t:number):Quat=>{
   const angle=Math.acos(Math.min(1,d)),sin=Math.sin(angle);
   return a.map((x,i)=>(x*Math.sin((1-t)*angle)+end[i]!*Math.sin(t*angle))/sin) as unknown as Quat;
 };
-export const trackball=(x:number,y:number,radius:number):V3=>{
-  const nx=x/radius,ny=-y/radius,d=nx*nx+ny*ny;
-  return unit([nx,ny,d<=.5?Math.sqrt(1-d):.5/Math.sqrt(d)]);
-};

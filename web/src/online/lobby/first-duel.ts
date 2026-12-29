@@ -17,6 +17,12 @@ export const FIRST_LEVEL_AFTER_LESSONS = 11;
 export const firstDuelSuggested = (level: number, matches: number, met: boolean): boolean =>
   level >= FIRST_LEVEL_AFTER_LESSONS && matches === 0 && !met;
 
+/** This player has a duel now. Said the moment its board opens, not when a list is next read: someone new who came by a
+ *  friend's link and closed the page must find the way back to that match on the menu (../../menu/unlocks.ts). */
+export const markDuelMet = (storage: KeyValue | null): void => {
+  try { if (storage?.get(DUEL_MET_KEY) !== '1') storage?.set(DUEL_MET_KEY, '1'); } catch { /* blocked storage: everything is open there */ }
+};
+
 export type FirstDuelLend = {
   readonly storage: KeyValue | null;
   /** The level the PLAY entry opens. */
@@ -29,8 +35,8 @@ export const mountFirstDuel = ({ storage, level, doc = document }: FirstDuelLend
   let met = false;
   try {
     met = storage?.get(DUEL_MET_KEY) === '1';
-    if (matches > 0 && !met) storage?.set(DUEL_MET_KEY, '1');
   } catch { /* blocked storage: this visit's list alone decides */ }
+  if (matches > 0) markDuelMet(storage);
   const on = firstDuelSuggested(level(), matches, met);
   for (const id of ['menu-online', 'online-find']) doc.getElementById(id)?.classList.toggle('suggest', on);
 };

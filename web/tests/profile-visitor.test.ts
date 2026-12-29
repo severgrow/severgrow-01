@@ -22,7 +22,7 @@ import { styleSource } from './helpers/style-source.js';
 const read = (rel: string) => readFileSync(fileURLToPath(new URL(rel, import.meta.url)), 'utf8');
 const html = read('../index.html');
 const css = styleSource();
-const mountSource = read('../src/accounts/mount.ts');
+const profilesSource = read('../src/accounts/profiles.ts');
 const profileSection = html.slice(
   html.indexOf('<section id="sheet-profile"'),
   html.indexOf('</section>', html.indexOf('<section id="sheet-profile"')),
@@ -402,14 +402,14 @@ describe('the markup and CSS carry the two modes', () => {
   it('the request bridge is one zero-dependency event, and the panel answers it', () => {
     const bridge = read('../src/accounts/profile-request.ts');
     expect(bridge).toContain("export const PLAYER_PROFILE_EVENT = 'futasaku:player-profile'");
-    expect(mountSource).toContain('PLAYER_PROFILE_EVENT');
-    expect(mountSource).toContain('profileClient.playerProfile(token, playerId)');
+    expect(profilesSource).toContain('PLAYER_PROFILE_EVENT');
+    expect(profilesSource).toContain('profileClient.playerProfile(token, playerId)');
     expect(read('../../server/src/client.ts')).toContain("`/v1/players/${encodeURIComponent(playerId)}/profile`");
     // The sheet opens on the FIRST frame with what the tile already knows (owner, 2026-11-20).
-    expect(mountSource).toContain('const facts: VisitorFacts | null = known ?? seedVisitorFacts(seed)');
-    expect(mountSource).toContain('profile.openVisitor(facts, opener)');
+    expect(profilesSource).toContain('const facts: VisitorFacts | null = known ?? seedVisitorFacts(seed)');
+    expect(profilesSource).toContain('profile.openVisitor(facts, opener)');
     // And the ONE combined read (owner, 2026-11-20): no second request for the record.
-    expect(mountSource).toContain('readCard(playerId, identity.token)');
+    expect(profilesSource).toContain('readCard(playerId, identity.token)');
     expect(read('../../server/src/client.ts')).toContain("`/v1/players/${encodeURIComponent(playerId)}/card`");
   });
 });

@@ -54,7 +54,7 @@ describe('a window never grows under the notch', () => {
     // 2026-12-22), which also keeps a tall one below the corner logo.
     expect(files.find((f) => f.path === 'ui/window-head.ts')!.text)
       .toContain('max-height:min(var(--dialog-max-h, calc(100dvh - 32px)), calc(100dvh - 2 * var(--window-top-clear, 0px)));');
-    for (const [path, root] of [['feedback/mount.ts', '.fb-glass'], ['accounts/mount.ts', '.acct-glass']] as const) {
+    for (const [path, root] of [['feedback/mount.ts', '.fb-glass'], ['accounts/dom.ts', '.acct-glass']] as const) {
       const text = files.find((f) => f.path === path)!.text;
       expect(text, path).toContain(`windowCss('${root}')`);
       expect(text, `${path} sets no cap of its own`).not.toMatch(/\.(?:fb|acct)-glass \{[^}]*max-height/);

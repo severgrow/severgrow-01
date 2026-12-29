@@ -22,7 +22,6 @@
 //   - a genuinely cancelled gesture leaves nothing behind (the next drag is not offset).
 //
 //   npx tsx web/e2e/territory-gestures-ios.ts
-import { spawn } from 'node:child_process';
 import type { AddressInfo } from 'node:net';
 import { webkit, devices, type Page } from 'playwright-core';
 import { preview } from 'vite';
@@ -40,6 +39,7 @@ import { captureWebKitTouch } from './helpers/webkit-touch.js';
 // The window this suite dispatches against and asserts on — one number, shared with production.
 import { DOUBLE_TAP_MS } from '../src/logic/double-tap.js';
 import { playedBefore } from './helpers/played-before.js';
+import { buildPage } from './helpers/build-page.js';
 
 // ---- REAL WEBKIT TOUCH ------------------------------------------------------------------------
 const proxy = captureWebKitTouch();
@@ -90,21 +90,7 @@ const identity = JSON.stringify({ token: me.token, playerId: me.player.id, displ
 
 // The suite builds its own bundle: the API port is baked into it, so a stale dist cannot work.
 if (process.env.SKIP_BUILD !== '1')
-  await new Promise<void>((resolve, reject) => {
-    const child = spawn(process.execPath, ['./node_modules/vite/bin/vite.js', 'build', '--config', 'web/vite.config.ts'], {
-      env: {
-        ...process.env,
-        CHANNEL: 'futa04',
-        VITE_DUEL_API_URL: apiBase,
-        VITE_SUPABASE_URL: 'http://127.0.0.1:9',
-        VITE_SUPABASE_ANON_KEY: 'local-e2e-anon-key',
-      },
-      stdio: ['ignore', 'ignore', 'pipe'],
-    });
-    let err = '';
-    child.stderr.on('data', (d) => (err += String(d)));
-    child.on('exit', (code) => (code === 0 ? resolve() : reject(new Error(`build failed: ${err}`))));
-  });
+  await buildPage({ CHANNEL: 'futa04', VITE_DUEL_API_URL: apiBase, VITE_SUPABASE_URL: 'http://127.0.0.1:9', VITE_SUPABASE_ANON_KEY: 'local-e2e-anon-key' });
 const web = await preview({ configFile: 'web/vite.config.ts', preview: { host: '127.0.0.1', port: 0 }, logLevel: 'error' });
 const origin = web.resolvedUrls?.local?.[0]?.replace(/\/$/, '') ?? '';
 

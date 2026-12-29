@@ -7,7 +7,6 @@
 // Prints numbers; fails only on the hard budgets below.
 //
 //   PW_CHROMIUM=/opt/pw-browsers/chromium npx tsx web/e2e/territory-smooth.ts
-import { spawn } from 'node:child_process';
 import type { AddressInfo } from 'node:net';
 import { chromium } from 'playwright-core';
 import { preview } from 'vite';
@@ -21,6 +20,7 @@ import { MatchService } from '../../server/src/service.js';
 import { MemoryStorage } from '../../server/src/storage/memory.js';
 import { createTerritoryChatRouter, memoryTerritoryChatStore } from '../../server/src/chat/territory.js';
 import { seedSettings } from './helpers/settings-seed.js';
+import { buildPage } from './helpers/build-page.js';
 
 const CHROME = process.env.PW_CHROMIUM ?? undefined;
 const SKIP_BUILD = process.env.SKIP_BUILD === '1';
@@ -57,15 +57,7 @@ for (const [j, cell] of ['-2,-4', '-1,-4'].entries()) await store.claim(me.playe
 await store.acknowledgeInvitation(me.player.id);
 const identity = JSON.stringify({ token: me.token, playerId: me.player.id, displayName: me.player.displayName, kind: me.player.kind });
 
-if (!SKIP_BUILD) await new Promise<void>((resolve, reject) => {
-  const child = spawn(process.execPath, ['./node_modules/vite/bin/vite.js', 'build', '--config', 'web/vite.config.ts'], {
-    env: { ...process.env, CHANNEL: 'futa04', VITE_DUEL_API_URL: apiBase, VITE_SUPABASE_URL: 'http://127.0.0.1:9', VITE_SUPABASE_ANON_KEY: 'local-e2e-anon-key' },
-    stdio: ['ignore', 'ignore', 'pipe'],
-  });
-  let err = '';
-  child.stderr.on('data', (d) => (err += String(d)));
-  child.on('exit', (code) => (code === 0 ? resolve() : reject(new Error(`build failed: ${err}`))));
-});
+if (!SKIP_BUILD) await buildPage({ CHANNEL: 'futa04', VITE_DUEL_API_URL: apiBase, VITE_SUPABASE_URL: 'http://127.0.0.1:9', VITE_SUPABASE_ANON_KEY: 'local-e2e-anon-key' });
 const web = await preview({ configFile: 'web/vite.config.ts', preview: { host: '127.0.0.1', port: 0 }, logLevel: 'error' });
 const origin = web.resolvedUrls?.local?.[0]?.replace(/\/$/, '') ?? '';
 
