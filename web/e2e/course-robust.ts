@@ -172,14 +172,17 @@ const refreshed = async (): Promise<void> => {
     const s = await look(p);
     if (s.seen.length >= 2 && s.phase === 'ACT' && s.actor === 0 && !s.busy) break;
     if (s.beat?.explain && s.age > 3100 && !['deck', 'hex', 'card', 'bloom', 'end'].includes(s.beat.lit.t)) await p.touchscreen.tap(180, 200);
-    else if (!s.busy && s.actor === 0 && s.age > 600) await p.evaluate(() => { const h = (window as unknown as W).__severgrow, a = h.lessonMove() ?? h.legal()[0]!; h.playFor(a, 0); });
+    // (A sentence is READ before the move it lights is made: played sooner, it is skipped and never counts as read.)
+    else if (!s.busy && s.actor === 0 && s.age > (s.beat?.explain ? 3300 : 600)) await p.evaluate(() => { const h = (window as unknown as W).__severgrow, a = h.lessonMove() ?? h.legal()[0]!; h.playFor(a, 0); });
     await p.waitForTimeout(120);
   }
+  await p.waitForTimeout(1500); // (a hand that cannot grow steps on to the Throw by itself)
   const before = await look(p);
+  check(before.events > 0 && before.seen.length >= 2, `game 2 is under way before the refresh (${JSON.stringify(before)})`);
   await p.reload();
   await enter(p);
   const after = await look(p);
-  check(before.events > 0 && after.level === 2 && after.events === before.events && after.phase === before.phase, `a refresh in game 2 comes back to the same position (${after.phase}, ${after.events} events)`);
+  check(after.level === 2 && after.events === before.events && after.phase === before.phase, `a refresh in game 2 comes back to the same position (${after.phase}, ${after.events} events)`);
   check(before.seen.length > 0 && before.seen.every((id) => after.seen.includes(id)), `and the ${before.seen.length} sentences already read stay read`);
   assert.deepEqual(errors, []);
   await p.close();

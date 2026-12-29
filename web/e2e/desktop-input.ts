@@ -307,8 +307,9 @@ await p.waitForTimeout(1500);
 check('right-click on the board: no browser menu', await noBrowserMenu('#board'));
 check('right-click on the hand: no browser menu', await noBrowserMenu('#hand'));
 
-/** My turn, nothing moving: the opponent's thrown card cannot land under the pointer mid-check. */
-const idle = () => p.waitForFunction(() => { const h = (window as any).__severgrow; return h && !h.busy() && h.state()?.actor === 0; }, undefined, { timeout: 60_000 });
+/** My turn, nothing moving: the opponent's thrown card cannot land under the pointer mid-check. The lamp says whose turn
+ *  it is only once the opening ritual has gone: on a slow machine it lay over every key when a check began (CI 162736481407). */
+const idle = () => p.waitForFunction(() => { const h = (window as any).__severgrow; return h && !h.busy() && h.state()?.actor === 0 && document.body.dataset.turn === 'you'; }, undefined, { timeout: 60_000 });
 // THE TOOLTIPS ARE READ ON MY TURN, WITH THE BOARD STILL (2026-12-18). When the opponent started,
 // its throw landed while the pointer rested on the draw pile, and the tip that came was the throw
 // pile's (desktop-input-ios, CI cbe8fab6 and 71e0cfca: "Throw pile: 1 card ... T").
@@ -324,7 +325,7 @@ const quiet = await p.evaluate(`(() => {
   const hosts = '[title]:not([title=""]), [aria-keyshortcuts]';
   for (let y = 20; y < innerHeight; y += 40) for (let x = 20; x < innerWidth; x += 40) {
     const el = document.elementFromPoint(x, y);
-    if (el && !el.closest(hosts)) return { x, y };
+    if (el && !el.closest(hosts)) return { x, y, on: el.id || el.tagName };
   }
   return null;
 })()`) as { x: number; y: number } | null;
@@ -338,16 +339,20 @@ if (quiet) {
 }
 await p.evaluate(`(() => {
   const key = ${JSON.stringify(key)};
-  window.__tipOver = null; window.__tipShown = null;
+  window.__tipOver = null; window.__tipShown = null; window.__tipLog = [];
+  // (What the pointer met and what each tip said, so that a failure names its own cause.)
+  const at = (what) => window.__tipLog.length < 24 && window.__tipLog.push(Math.round(performance.now()) + ' ' + what);
   document.addEventListener('pointerover', (e) => {
+    const h = e.target instanceof Element ? e.target.closest('[id]') : null; at('over ' + (h ? h.id : '?') + ' ' + Math.round(e.clientX) + ',' + Math.round(e.clientY));
     if (window.__tipOver === null && e.target instanceof Element && e.target.closest(key)) window.__tipOver = performance.now();
   }, { capture: true });
   new MutationObserver(() => {
+    const tip = document.querySelector('#desk-tip[data-on]'); if (tip) at('tip "' + tip.textContent + '"');
     if (window.__tipShown === null && document.querySelector('#desk-tip[data-on]')) window.__tipShown = performance.now();
   }).observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ['data-on'] });
 })()`);
 await p.hover(key); await p.waitForTimeout(150);
-const arrival = await p.evaluate(`({ over: window.__tipOver, shown: window.__tipShown })`) as { over: number | null; shown: number | null };
+const arrival = await p.evaluate(`({ over: window.__tipOver, shown: window.__tipShown, log: window.__tipLog })`) as { over: number | null; shown: number | null; log: string[] };
 check('no tooltip before the pointer rests', !!quiet && arrival.over !== null && (arrival.shown === null || arrival.shown - arrival.over >= 400), JSON.stringify({ quiet, ...arrival }));
 check('the browser\'s own title is held back while the pointer is on the key', await p.evaluate((s) => !document.querySelector(s)!.hasAttribute('title'), key));
 await p.waitForTimeout(750);

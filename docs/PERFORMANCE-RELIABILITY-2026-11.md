@@ -4094,3 +4094,8 @@ known high one). Menu drift 60-62 frames in 4 s.
 **The moves** (`motion-cost`, this code at `/` against 2c6bde3d at `/test/`, turn about, two runs each; longest task in ms): Blast 129/127 against 119/123,
 Bomb 99/96 against 101/100, Huge Cut 120/123 against 119/114, Bloom 94/92 against 92/104, finish 178/182 against 178/177. (A first single run read 245 for the
 Blast; it did not come back in four.)
+
+**Reds on the way to this release, each with its cause** (all in the suites; the page was right): `course-robust`: its robot made a sentence's move after
+0.6 s, which skips the sentence, so two were never "read"; it reads first now, and lets a hand that cannot grow step on to the Throw before the refresh.
+`desktop-input`: on a slow machine the tooltip check began before the opening ritual had gone, so its "quiet" point lay over the menu key; it waits for the turn
+lamp, and prints what the pointer met. `descent`: the first light's 3 s ran from the landing, not from when it was lit.
