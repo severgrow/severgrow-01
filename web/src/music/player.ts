@@ -1,4 +1,4 @@
-// THE GAME'S MUSIC, played (docs/MUSIC-ENGINE.md, idea 8). The endless score is written one
+// THE GAME'S MUSIC, played (docs/look/MUSIC-ENGINE.md, idea 8). The endless score is written one
 // 32-second section at a time by a worker (music.worker.ts); this hands each section to the audio
 // clock, which starts it exactly one section-length after the one before, so a section's tail (its
 // echoes, the room, the pad's held chord) rings on under the start of the next.
@@ -22,7 +22,7 @@ export const MUSIC = Object.freeze({
   /**
    * The music's own level on its bus (the Music volume is on top of this). BACKGROUND (owner,
    * 2026-12-12: "The music shouldn't be too loud too, background"): measured at the game's output
-   * (docs/MUSIC-ENGINE.md), its peaks sit under the game's quietest sound, a placed tile.
+   * (docs/look/MUSIC-ENGINE.md), its peaks sit under the game's quietest sound, a placed tile.
    */
   trim: 0.85,
   /** Seconds from a section arriving to its first sample. */

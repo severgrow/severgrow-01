@@ -1,4 +1,4 @@
-// Spores (docs/SPORES.md): one challenge, the run, the shop, terrain effects and bosses.
+// Spores (docs/game/SPORES.md): one challenge, the run, the shop, terrain effects and bosses.
 import { describe, expect, it } from 'vitest';
 import { SporesError, applyRun, autoPlay, bestPlay, newRun, scoreHand, SPORES_CONFIG } from '../../src/spores/index.js';
 import type { RunAction, RunState, SporesConfig } from '../../src/spores/index.js';

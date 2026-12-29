@@ -1,4 +1,4 @@
-// Poker duel bots (docs/POKER.md, Bots): legal, deterministic, blind to the player's cards, and
+// Poker duel bots (docs/game/POKER.md, Bots): legal, deterministic, blind to the player's cards, and
 // Hard beats Easy most of the time.
 import { describe, expect, it } from 'vitest';
 import { mulberry32 } from '../../src/engine/prng.js';

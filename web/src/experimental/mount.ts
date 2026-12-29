@@ -1,4 +1,4 @@
-// EXPERIMENTAL MODES (owner, 2026-11-23): the poker duel (docs/POKER.md) and Spores (docs/SPORES.md),
+// EXPERIMENTAL MODES (owner, 2026-11-23): the poker duel (docs/game/POKER.md) and Spores (docs/game/SPORES.md),
 // side by side behind one EXPERIMENTAL key in the PLAY submenu. Hidden from normal players: the key
 // exists only on the /test/ route, so a promote never shows it at the root.
 // The screen is built from the menu's own components (`.levels-inner`, `.levels-head`,

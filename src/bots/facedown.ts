@@ -1,4 +1,4 @@
-// The Face Down opponent (docs/FACE-DOWN.md). It plays from a FaceView only: the numbers it may not know are 0 there, so
+// The Face Down opponent (docs/game/FACE-DOWN.md). It plays from a FaceView only: the numbers it may not know are 0 there, so
 // it cannot look. Deterministic for a view and a seed, like every bot.
 //
 //   It guesses: under a face-down tile it expects the cards nobody has seen, bent by how people lay tiles and by what

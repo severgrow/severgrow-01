@@ -1,4 +1,4 @@
-// JUICE PASS 9: the result score counts with soft ticks (docs/JUICE-PLUS.md).
+// JUICE PASS 9: the result score counts with soft ticks (docs/look/JUICE-PLUS.md).
 // A tick follows the number as it changes, thinned so a big score never rattles: at most one tick
 // every `gapMs` and `maxTicks` in all. The note steps up the key with the count's progress.
 

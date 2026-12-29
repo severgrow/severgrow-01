@@ -1,5 +1,5 @@
 // "Sign in with Google" on the dashboard itself, so the owner never has to open the game or paste a
-// token first. It is the game's own round trip (web/src/accounts/core.ts, docs/ACCOUNTS.md), pointed
+// token first. It is the game's own round trip (web/src/accounts/core.ts, docs/online/ACCOUNTS.md), pointed
 // back at /admin/:
 //   1. a random verifier is kept on this device; the browser goes to Supabase's Google authorize page;
 //   2. Google → Supabase → back to /admin/?code=…;

@@ -1,4 +1,4 @@
-// FACE DOWN in words (docs/FACE-DOWN.md): the key, the short rules, the display's lines and the history sheet's.
+// FACE DOWN in words (docs/game/FACE-DOWN.md): the key, the short rules, the display's lines and the history sheet's.
 // Nothing here ever says a number the player may not know. Pure.
 import { coordKey } from '../../../src/engine/index.js';
 import type { Action, Player, State } from '../../../src/engine/index.js';

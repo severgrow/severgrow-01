@@ -112,7 +112,7 @@ const main = async (): Promise<void> => {
   await run('apply migrations', 'node', ['--env-file-if-exists=.env', '--import', 'tsx', 'server/scripts/migrate.ts']);
   // This is the deliberate real-database command (it already refused to run without DATABASE_URL
   // above), so opt the spawned suite in: the integration tests now connect only with
-  // REQUIRE_DATABASE=1 (see the quota guard + docs/BACKEND.md).
+  // REQUIRE_DATABASE=1 (see the quota guard + docs/online/BACKEND.md).
   await run(
     'real-database integration tests',
     'node',

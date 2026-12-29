@@ -1823,7 +1823,7 @@ const gameKey = (mode: string, scenario: string, index: number): string => `${mo
 const main = async (): Promise<void> => {
   const idsPath = arg('ids', '.tmp-soak-ids.json');
   const resultsPath = arg('results', '.tmp-soak-results.json');
-  const docPath = arg('doc', 'docs/ONLINE-SOAK-200.md');
+  const docPath = arg('doc', 'docs/history/ONLINE-SOAK-200.md');
   const narrativePath = arg('narrative', '.tmp-soak-narrative.json');
   const statePath = arg('state', '.tmp-soak-state.json');
   const url = databaseUrlFromEnv();

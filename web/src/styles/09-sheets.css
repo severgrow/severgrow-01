@@ -18,7 +18,7 @@ html.futasaku-product .install-prompt-scrim {
   -webkit-backdrop-filter: var(--veil);
   backdrop-filter: var(--veil);
 }
-/* NOTHING BEHIND THE GLASS MOVES (measured; docs/PERF-THERMAL.md).
+/* NOTHING BEHIND THE GLASS MOVES (measured; docs/history/PERF-THERMAL.md).
    Every veil above carries a `backdrop-filter`, and a backdrop blur is only composited ONCE while
    what it covers is still. While one is up, the screen behind it holds its animation clocks exactly
    where they were: pausing is free, resuming continues from the same frame, and no decorative

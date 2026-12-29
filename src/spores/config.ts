@@ -1,4 +1,4 @@
-// Spores tuning (docs/SPORES.md: the numbers marked "default").
+// Spores tuning (docs/game/SPORES.md: the numbers marked "default").
 import type { SporesConfig } from './types.js';
 
 export const SPORES_CONFIG: Readonly<SporesConfig> = Object.freeze({

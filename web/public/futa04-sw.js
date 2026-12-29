@@ -250,7 +250,7 @@ const isDuelApi = (url) =>
   url.pathname.includes('/v1/players') ||
   url.pathname.includes('/v1/health') ||
   url.pathname.includes('/v1/sweep');
-// "YOUR MOVE" ALERTS (docs/YOUR-MOVE-PUSH.md; built 2026-12-20). Inert until the owner's keys exist:
+// "YOUR MOVE" ALERTS (docs/online/YOUR-MOVE-PUSH.md; built 2026-12-20). Inert until the owner's keys exist:
 // with no subscription, no push ever arrives. The server sends only { v, kind, match, opponent },
 // encrypted for this browser (server/src/push/web-push.ts). One alert per match (the tag), a newer one
 // quietly replaces the older; nothing while the player is looking at the game.

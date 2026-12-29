@@ -1,7 +1,7 @@
 // The Postgres adapter, driven by a recording fake pool. This verifies the transaction shape and
 // the ordering of the atomic pipeline (lock → participant → idempotency → revision → write →
 // commit, or rollback on any rejection). It does not prove the SQL runs on a real server — see
-// docs/BACKEND.md for the required live database integration test.
+// docs/online/BACKEND.md for the required live database integration test.
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_CONFIG } from '../../src/engine/index.js';
 import type { Action, Player } from '../../src/engine/index.js';

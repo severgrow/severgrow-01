@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// THE GAME FOR THE IPHONE AND ANDROID APPS (official launch, owner 2026-12-14; docs/APPS.md).
+// THE GAME FOR THE IPHONE AND ANDROID APPS (official launch, owner 2026-12-14; docs/publish/APPS.md).
 //
 //   VITE_DUEL_API_URL=… VITE_SUPABASE_URL=… VITE_SUPABASE_ANON_KEY=… npm run app:build
 //

@@ -1,4 +1,4 @@
-// FACE DOWN against the computer (docs/FACE-DOWN.md), /test only: the doorway, the only part of the mode's screen every
+// FACE DOWN against the computer (docs/game/FACE-DOWN.md), /test only: the doorway, the only part of the mode's screen every
 // visit loads. It puts the key in PLAY, starts and resumes a match, and answers the game's few questions. The fight, the
 // tiles turning up at the end and the short rules window (./stage.ts) are fetched when a match of this kind begins.
 import type { Player, State } from '../../../src/engine/index.js';

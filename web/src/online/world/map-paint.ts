@@ -497,7 +497,7 @@ export class MapPaint {
       });
       lines.append(path);
     }
-    // THE CHALLENGE LAYER (docs/TERRITORY-CHALLENGES.md): a frontier mark and a timer ring are the
+    // THE CHALLENGE LAYER (docs/online/TERRITORY-CHALLENGES.md): a frontier mark and a timer ring are the
     // only additions to the map, and both are above every tile edge so no neighbour can bury them.
     // The ring traces the cell's OWN `hexPath` — the same six points as the tile — so it is the
     // shape of the ground, not a circle stuck on top of it.

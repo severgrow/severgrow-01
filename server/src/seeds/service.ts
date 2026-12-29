@@ -748,7 +748,7 @@ export class WorldEconomyService {
     });
   }
 
-  // ---- Territory challenges (docs/TERRITORY-CHALLENGES.md) ------------------
+  // ---- Territory challenges (docs/online/TERRITORY-CHALLENGES.md) ------------------
 
   /** Apply due forfeits (each row's answer deadline) and stale closes (7 d). Also called by the daily sweeper. */
   expireChallenges(now: number = this.now()): Promise<number> {

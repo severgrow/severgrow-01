@@ -1,4 +1,4 @@
-// Poker duel (docs/POKER.md): plain-JSON types. Experimental, test copy only.
+// Poker duel (docs/game/POKER.md): plain-JSON types. Experimental, test copy only.
 
 export type Player = 0 | 1;
 

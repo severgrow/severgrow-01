@@ -5,7 +5,7 @@
 //   after level 3     Practice and Play online
 //   after level 10    The Planet (level 10 is what pays the first Seeds)
 //   after level 20    Face Down
-//   5 online games    Ranked (docs/RANKED.md)
+//   5 online games    Ranked (docs/game/RANKED.md)
 //
 // NOBODY LOSES ANYTHING: a device that had ever played before this existed keeps every mode, for good
 // (`veteran`, decided once and remembered). A signed-in account opens the menu too, and its levels count

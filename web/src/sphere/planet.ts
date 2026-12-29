@@ -62,7 +62,7 @@ const RISE_MS = 1500;
 /** Behind the menu the planet turns slowly on its own (owner, 2026-11-04): one turn in 160 s. */
 const MENU_SPIN_RAD_PER_MS = (2 * Math.PI) / 160_000;
 /**
- * THE MENU'S FRAME BUDGET (measured; docs/PERF-THERMAL.md). The menu sits behind the game's most
+ * THE MENU'S FRAME BUDGET (measured; docs/history/PERF-THERMAL.md). The menu sits behind the game's most
  * common screen and its drift is 2.25°/s — one turn in 160 s, about a tenth of a degree a frame at
  * 20 fps, under a pixel of limb travel. Redrawing the whole planet (a full-screen sky shader plus
  * 104k ground vertices) 30 times a second to move it that little measured 113% of a GPU core while

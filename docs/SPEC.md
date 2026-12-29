@@ -99,7 +99,7 @@ plus one way of playing:
 
 - **The names are internal.** The game never shows them; a rival is shown, and counted in stats,
   as level 9 (`ladderLevel`).
-- **Where they play:** campaign levels 74–100 (chapters VIII–X, `docs/CAMPAIGN-71-100.md`).
+- **Where they play:** campaign levels 74–100 (chapters VIII–X, `docs/game/CAMPAIGN-71-100.md`).
   Approved, not yet built: they also rotate with level 9 in the Hard tier and in Blitz practice.
 - **Bots 1–9 do not change.** Their decisions are pinned by `tests/bots/levels-frozen.test.ts`.
 - **Versions:** `bots-v0.13` is current: the rivals search an authored board with level 9's own
@@ -109,7 +109,7 @@ plus one way of playing:
 - **Strength** (measured with `src/sim/rivals.ts` on campaign boards, seats swapped, against
   full-search level 9): level 9's strength, each with its own way of playing (bots-v0.13: Ironwood
   46%, Strangler Fig 49%, Night Bloom 52% over 100 games each; owner accepted, 2026-11-12;
-  `docs/CAMPAIGN-71-100.md` G). A rival move costs about what a level-9 move costs.
+  `docs/game/CAMPAIGN-71-100.md` G). A rival move costs about what a level-9 move costs.
 
 ---
 

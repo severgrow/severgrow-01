@@ -1,4 +1,4 @@
-// JUICE PASS 4: A WRONG DROP ANSWERS BACK (owner, 2026-12-15; docs/JUICE-PLUS.md).
+// JUICE PASS 4: A WRONG DROP ANSWERS BACK (owner, 2026-12-15; docs/look/JUICE-PLUS.md).
 //
 // A card released on a hex where it cannot go used to fly home in silence, so a player could not
 // tell a refusal from a slip. Now it shakes its head (a few pixels sideways, once), then takes the

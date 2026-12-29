@@ -1,7 +1,7 @@
 # futasaku-audio
 
 The small native part the iPhone and Android app shells need so FUTASAKU's music can step aside
-while the phone is already playing the player's own music or podcast (docs/APPS.md, step 7).
+while the phone is already playing the player's own music or podcast (docs/publish/APPS.md, step 7).
 
 It is a local Capacitor plugin: a future Capacitor app project installs it from this folder. It is
 not published anywhere, and the website does not use it.

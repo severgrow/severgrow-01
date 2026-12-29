@@ -1,4 +1,4 @@
-// FACE DOWN, the rules (docs/FACE-DOWN.md): plain FUTASAKU in which a placed tile's number lies face down.
+// FACE DOWN, the rules (docs/game/FACE-DOWN.md): plain FUTASAKU in which a placed tile's number lies face down.
 // Pure, and beside the engine, never inside it: the engine's own planners, cut and Surround checks do the work, and a
 // match of this kind carries its extra facts on its State (a `faceDown` note, and a mark on each tile lying face
 // down), so saving, undo and replay need nothing more.

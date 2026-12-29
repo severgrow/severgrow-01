@@ -1,4 +1,4 @@
-// The app shells' audio plugin (apps/futasaku-audio, docs/APPS.md step 7) and the page must agree on
+// The app shells' audio plugin (apps/futasaku-audio, docs/publish/APPS.md step 7) and the page must agree on
 // four names, and nothing compiles them together: the plugin is Java and Swift, the page is this
 // repo's TypeScript. So this test reads the native sources as text and holds them to the page's own
 // code. Rename one side without the other and it fails here, not silently on a phone (where a
@@ -93,7 +93,7 @@ describe('the app shells\' audio plugin keeps the page\'s contract', () => {
     expect(i.source).toContain('triggerWindowJSEvent(eventName: OtherAudio.changedEvent)');
   });
 
-  it('each phone asks the question docs/APPS.md names', () => {
+  it('each phone asks the question docs/publish/APPS.md names', () => {
     const a = android();
     const i = ios();
     expect(a.source).toContain('audio.isMusicActive()');

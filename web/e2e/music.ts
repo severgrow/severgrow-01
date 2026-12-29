@@ -1,5 +1,5 @@
 // THE GAME'S MUSIC, in a real browser against the built page (owner, 2026-12-12: "Music engine
-// expansion and implementing it in game as well as clips"; docs/MUSIC-ENGINE.md).
+// expansion and implementing it in game as well as clips"; docs/look/MUSIC-ENGINE.md).
 //   1. ON QUIETLY BY DEFAULT (owner, 2026-12-13: "On quietly by default yeah"; before that this
 //      pinned "down until the player raises it", and before "No music tho on live .com" it pinned
 //      "the live address has no Music switch"). A player who has never chosen: the fader stands at

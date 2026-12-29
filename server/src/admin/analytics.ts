@@ -1,4 +1,4 @@
-// First-party retention analytics for the admin dashboard (docs/ADMIN.md).
+// First-party retention analytics for the admin dashboard (docs/online/ADMIN.md).
 //
 // Everything here is pure: given player activity facts already filtered to non-test humans, shape
 // the numbers the dashboard shows. No I/O, no clocks except the `now` the caller supplies.

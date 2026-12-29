@@ -1,4 +1,4 @@
-// JUICE PASS 5: PREVIEW WHILE DRAGGING (owner, 2026-12-15; docs/JUICE-PLUS.md).
+// JUICE PASS 5: PREVIEW WHILE DRAGGING (owner, 2026-12-15; docs/look/JUICE-PLUS.md).
 //
 // While a card is dragged, only the legal hexes used to light; the ghosts and cut marks showed only
 // for a card that was tapped. Hovering a legal hex now shows them too. The previewed move is asked

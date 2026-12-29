@@ -1,6 +1,6 @@
 # FUTASAKU online duels — start here
 
-> The proposed Seeds wallet and 183-cell shared world are documented in [WORLD-MAP.md](WORLD-MAP.md); the published duel contract remains unchanged until coordinated rollout.
+> The proposed Seeds wallet and 183-cell shared world are documented in [WORLD-MAP.md](online/WORLD-MAP.md); the published duel contract remains unchanged until coordinated rollout.
 
 **Status: built and shipped** on the `/futa0.5/` preview (branch `futa0.5-online`). This page is the
 index, so a future reader lands on the current document first instead of a dated report. Online duels
@@ -11,17 +11,17 @@ untouched.
 
 | Question | Document |
 | --- | --- |
-| Current status · verification | `ONLINE-SHIP-STATUS.md` (retired in 0.9: `git show 515fbc6c:docs/history/ONLINE-SHIP-STATUS.md`) (dated verification snapshot) and [`ONLINE-POLISH.md`](ONLINE-POLISH.md) (latest pass) |
+| Current status · verification | `ONLINE-SHIP-STATUS.md` (retired in 0.9: `git show 515fbc6c:docs/history/ONLINE-SHIP-STATUS.md`) (dated verification snapshot) and [`ONLINE-POLISH.md`](history/ONLINE-POLISH.md) (latest pass) |
 | Deploy, secrets, keep-alive cron, rate limits | [`DEPLOY-ONLINE.md`](DEPLOY-ONLINE.md) |
-| The wire contract | [`NETWORK-CONTRACT.md`](NETWORK-CONTRACT.md) |
-| Backend: endpoints, storage, security, what is left | [`BACKEND.md`](BACKEND.md) |
-| Live duels (challenge → real time) | [`LIVE.md`](LIVE.md) |
-| Find opponent · parked search · timeout grace | [`FIND-OPPONENT.md`](FIND-OPPONENT.md) |
-| Invites (link-first, 4-character codes) | [`INVITE-FLOW.md`](INVITE-FLOW.md) |
+| The wire contract | [`NETWORK-CONTRACT.md`](online/NETWORK-CONTRACT.md) |
+| Backend: endpoints, storage, security, what is left | [`BACKEND.md`](online/BACKEND.md) |
+| Live duels (challenge → real time) | [`LIVE.md`](online/LIVE.md) |
+| Find opponent · parked search · timeout grace | [`FIND-OPPONENT.md`](online/FIND-OPPONENT.md) |
+| Invites (link-first, 4-character codes) | [`INVITE-FLOW.md`](online/INVITE-FLOW.md) |
 | Finish-screen parity with offline | `ONLINE-VS-OFFLINE-FINISH.md` (retired in 0.9: `git show 515fbc6c:docs/history/ONLINE-VS-OFFLINE-FINISH.md`) |
 | Two-phone playtest script | `PLAYTEST-0.5.md` (retired in 0.9: `git show 515fbc6c:docs/history/PLAYTEST-0.5.md`) |
 | Online vs offline differential audit | `ONLINE-VS-OFFLINE.md` (retired in 0.9: `git show 515fbc6c:docs/history/ONLINE-VS-OFFLINE.md`) |
-| Turn-word / gate smoothness evidence | [`ONLINE-SMOOTHNESS.md`](ONLINE-SMOOTHNESS.md) |
+| Turn-word / gate smoothness evidence | [`ONLINE-SMOOTHNESS.md`](history/ONLINE-SMOOTHNESS.md) |
 
 ## What is current (verified)
 
@@ -41,7 +41,7 @@ untouched.
   `PRODUCTION_CORS_ORIGIN = 'https://severgrow.github.io'` and is extended with the comma-separated
   `CORS_ORIGINS` Edge secret (no rebuild), so the site can be reachable at a custom domain as well as
   the GitHub Pages address. `*` is only the local/dev default; a foreign origin is never echoed. See
-  [`CUSTOM-DOMAIN.md`](CUSTOM-DOMAIN.md).
+  [`CUSTOM-DOMAIN.md`](publish/CUSTOM-DOMAIN.md).
 - **Codes:** invite codes are **4 characters** (`INVITE_CODE_LENGTH`); device link codes are
   **8** (`LINK_CODE_LENGTH`) — independent constants with a regression test.
 - **Rate limits are NAT-friendly and tunable** (`RATE_*` env vars / Edge secrets).
@@ -86,10 +86,10 @@ What is still open:
 These carry a short note at the top for anything that has since changed — the history is intact:
 
 `ONLINE-REPORT.md` (retired in 0.9: `git show 515fbc6c:docs/history/ONLINE-REPORT.md`) (2026-10-12) ·
-[`DATABASE-VERIFICATION.md`](DATABASE-VERIFICATION.md) (2026-10-12) ·
-[`ONLINE-SIMULATION.md`](ONLINE-SIMULATION.md) (2026-10-13) ·
-[`ONLINE-SOAK-200.md`](ONLINE-SOAK-200.md) (2026-10-13) ·
-[`ONLINE-DEVICE-MATRIX.md`](ONLINE-DEVICE-MATRIX.md) (2026-10-13) ·
+[`DATABASE-VERIFICATION.md`](online/DATABASE-VERIFICATION.md) (2026-10-12) ·
+[`ONLINE-SIMULATION.md`](history/ONLINE-SIMULATION.md) (2026-10-13) ·
+[`ONLINE-SOAK-200.md`](history/ONLINE-SOAK-200.md) (2026-10-13) ·
+[`ONLINE-DEVICE-MATRIX.md`](history/ONLINE-DEVICE-MATRIX.md) (2026-10-13) ·
 `ONLINE-VS-OFFLINE.md` (retired in 0.9: `git show 515fbc6c:docs/history/ONLINE-VS-OFFLINE.md`) (2026-10-13) ·
 `ONLINE-VS-OFFLINE-FINISH.md` (retired in 0.9: `git show 515fbc6c:docs/history/ONLINE-VS-OFFLINE-FINISH.md`) (2026-10-13, the fix pass) ·
 `CONSOLIDATION.md` (retired in 0.9: `git show 515fbc6c:docs/history/CONSOLIDATION.md`) (2026-10-13).

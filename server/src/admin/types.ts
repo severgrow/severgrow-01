@@ -1,4 +1,4 @@
-// The admin dashboard's data port (docs/ADMIN.md). Every method here is READ-ONLY except
+// The admin dashboard's data port (docs/online/ADMIN.md). Every method here is READ-ONLY except
 // `writeSeen`, `triage` and `audit` — v1 has exactly one content mutation (report triage) plus the
 // admin's own "last looked" cursor.
 //

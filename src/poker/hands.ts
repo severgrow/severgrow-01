@@ -1,4 +1,4 @@
-// Poker duel (docs/POKER.md, Hand ranking): numbers 1-9, 4 suits, best 5 of up to 7 cards.
+// Poker duel (docs/game/POKER.md, Hand ranking): numbers 1-9, 4 suits, best 5 of up to 7 cards.
 import type { PCard } from './types.js';
 
 export const CATEGORIES = ['highCard', 'pair', 'twoPair', 'threeOfAKind', 'straight', 'flush', 'fullHouse', 'fourOfAKind', 'straightFlush'] as const;
@@ -10,7 +10,7 @@ export type Hand = {
   score: number[];
   /** the best 5 cards */
   cards: PCard[];
-  /** the cards that make the hand (what a win claims; docs/POKER.md) */
+  /** the cards that make the hand (what a win claims; docs/game/POKER.md) */
   scoring: PCard[];
 };
 

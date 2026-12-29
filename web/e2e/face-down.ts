@@ -1,6 +1,6 @@
 /**
  * FACE DOWN against the computer (owner, 2026-12-25: "Yeah build it nicely so it's close to what it'd be in game
- * finally"; docs/FACE-DOWN.md), on /test/, the way a player meets it, in both engines (`face-down-ios`):
+ * finally"; docs/game/FACE-DOWN.md), on /test/, the way a player meets it, in both engines (`face-down-ios`):
  *  1. The key stands after the three ways to play. The first press shows the rules: four lines, all on the glass at
  *     every size, keys of 44px; Escape closes them and the focus goes back; the second press starts after "Play".
  *  2. What the page holds never has one of their face-down numbers in it, at any moment of a played match.

@@ -453,7 +453,7 @@ const textOf = (page: Page): Promise<string> => page.evaluate(() => document.bod
   }
   await page.screenshot({ path: `${OUT}seeds-desktop.png`, fullPage: true });
 
-  // The owner's test edits (docs/ADMIN.md §3a): give Seeds, then place and clear a tile, by clicking.
+  // The owner's test edits (docs/online/ADMIN.md §3a): give Seeds, then place and clear a tile, by clicking.
   const before = (await seeded.economyStore.wallet(seeded.playerId)).balance;
   const giveForm = page.getByRole('group', { name: 'Give or take Seeds' });
   check('the Seeds editor is on the screen', (await giveForm.count()) === 1);

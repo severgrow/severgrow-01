@@ -1,4 +1,4 @@
-// GOALS ON THE BOARD, tried with bots before a single screen is drawn (docs/BOARD-GOALS.md; owner, 2026-12-25:
+// GOALS ON THE BOARD, tried with bots before a single screen is drawn (docs/history/BOARD-GOALS.md; owner, 2026-12-25:
 // "modes with like surrounding the middle tile to win, or having more tiles on the outskirts of the board").
 // The match is plain FUTASAKU; the goal is judged beside it when a turn ends. Nothing here is in the game:
 // the engine and the game's bots are only read.

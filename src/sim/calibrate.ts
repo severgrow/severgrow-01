@@ -1,6 +1,6 @@
 // `npm run calibrate -- --name=<label> --config='{"mistakeRate":0.5}' --games=300 --dir=out`
 // Plays a knob setting (a LevelConfig, merged over level 7's) against level 7 with
-// swapped starts and writes its win rate. Used to tune docs/LADDER.md.
+// swapped starts and writes its win rate. Used to tune docs/game/LADDER.md.
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { apply, newGame, viewFor } from '../engine/index.js';
 import { GreedyBot } from '../bots/GreedyBot.js';

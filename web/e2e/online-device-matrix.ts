@@ -8,7 +8,7 @@
 //
 //   npx tsx web/e2e/online-device-matrix.ts [--games=30] [--concurrency=3] [--only=<device-id>] [--variant=<name>]
 //
-// It never edits the deployed app: findings land in docs/ONLINE-DEVICE-MATRIX.md.
+// It never edits the deployed app: findings land in docs/history/ONLINE-DEVICE-MATRIX.md.
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';

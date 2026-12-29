@@ -1,4 +1,4 @@
-// JUICE PASS 1: THE APPS TAP WITH THE PHONE'S OWN HAPTICS (owner, 2026-12-15; docs/JUICE-PLUS.md).
+// JUICE PASS 1: THE APPS TAP WITH THE PHONE'S OWN HAPTICS (owner, 2026-12-15; docs/look/JUICE-PLUS.md).
 // A browser buzz is a blunt motor pulse, and an iPhone gives a web page none at all. Inside the
 // iPhone and Android apps the one buzz door (`vibrate`, ui/sound.ts) now plays the phone's own taps
 // through Capacitor's Haptics plugin: light, medium or heavy by the pulse's length, one tap per pulse.

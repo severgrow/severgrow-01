@@ -1,4 +1,4 @@
-// "YOUR MOVE" ALERTS (docs/YOUR-MOVE-PUSH.md): the page's half and the service worker's handlers.
+// "YOUR MOVE" ALERTS (docs/online/YOUR-MOVE-PUSH.md): the page's half and the service worker's handlers.
 // Built behind switches 2026-12-20; nothing is offered until a build carries the owner's public key.
 import { readFileSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';

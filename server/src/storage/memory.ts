@@ -115,7 +115,7 @@ export class MemoryStorage implements Storage {
     return player ? copy(player) : null;
   }
 
-  /** Accounts (docs/ACCOUNTS.md): sign a player out of every device but one. */
+  /** Accounts (docs/online/ACCOUNTS.md): sign a player out of every device but one. */
   async revokeTokensOfPlayer(playerId: string, keepTokenHash: string, now: number): Promise<number> {
     let n = 0;
     for (const t of this.tokensByHash.values()) {

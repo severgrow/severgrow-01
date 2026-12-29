@@ -142,7 +142,7 @@ body {
 /* After the startup gate lifts, keep charcoal on the live shell. `--c-bg` stays soil for boards
    and panels; without this, the later `html { background: var(--c-bg) }` beats
    `#first-ground`'s zero-specificity `:where(.space-first)` and a soil strip flashes at reveal
-   (docs/history/IOS-FLASH-AUDIT-0.83.md H5; owner, 2026-11-07). No `:where()` — specificity must win. */
+   (IOS-FLASH-AUDIT-0.83.md H5; owner, 2026-11-07). No `:where()` — specificity must win. */
 html.space-first,
 html.space-first body {
   background: #0e0f10;

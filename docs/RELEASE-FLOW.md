@@ -6,7 +6,7 @@ Owner decision, 2026-10-29: "let's do futasaku.com/test and use promote word".
 | --- | --- | --- |
 | **futasaku.com/test/** | the head of `futa0.5-online` | every push to `futa0.5-online`, once CI passed on it |
 | **futasaku.com** (live) | the `live` branch | only when someone **promotes** |
-| **futasaku.com/content/** | the Content Studio from the head of `futa0.5-online` | every push to `futa0.5-online`: it is a tool, not the game, so it never waits for a promote and is never under /test/ ([`CONTENT-STUDIO.md`](CONTENT-STUDIO.md)) |
+| **futasaku.com/content/** | the Content Studio from the head of `futa0.5-online` | every push to `futa0.5-online`: it is a tool, not the game, so it never waits for a promote and is never under /test/ ([`CONTENT-STUDIO.md`](tools/CONTENT-STUDIO.md)) |
 
 Both are rebuilt by one workflow, `.github/workflows/futasaku04-preview.yml` ("Publish futasaku.com
 (live + /test)"), on every push to either branch, so a push to one never moves the other.
@@ -91,7 +91,7 @@ eight-set atlas, overhang and homes); `web/tests/test-only-route.test.ts` pins i
 tho on live .com", then "Yes put music live"). From 2026-12-12 until then it was /test only. One
 constant, `MUSIC_LIVE` in `web/src/music/switch.ts`, takes it back to /test only; the same test file
 pins it. It is a fader under Sound in Settings, on quietly for a player who has never chosen
-(owner, 2026-12-13: "On quietly by default yeah"; `docs/MUSIC-ENGINE.md`).
+(owner, 2026-12-13: "On quietly by default yeah"; `docs/look/MUSIC-ENGINE.md`).
 
 **The new look and the new player's path are live since 2026-12-29** (owner: "Include but hidden, do the
 rest"): the board with depth, the homes' characters, the solid cards, the big moments, the winning scene, the
@@ -194,13 +194,13 @@ and its own service-worker cache (`futa05test-`), so it can never purge the live
 migrates or deletes live `futa05:` or `/3/`'s `futa05-3:` saves. Experimental campaign results do
 not upload account progress or reward proofs. Normal online entries still use the same backend;
 Sphere Test is a separate mock surface without economy/ownership calls. See
-[FIRST-EXPERIENCE-TEST.md](FIRST-EXPERIENCE-TEST.md) and SPHERE-TEST.md (retired in 0.9: `git show 515fbc6c:docs/history/SPHERE-TEST.md`).
+FIRST-EXPERIENCE-TEST.md and SPHERE-TEST.md (retired in 0.9: `git show 515fbc6c:docs/history/SPHERE-TEST.md`).
 Do not promote these experiments.
 
 **It shares the live server.** /test/ is the web page only. Server code (`server/`, the Supabase `duel`
 Edge Function) and database migrations still roll out on their own (docs/DEPLOY-ONLINE.md). A page
 change that needs a new endpoint must cope with the old server until that rollout (see Achievements in
-docs/WORLD-MAP.md: the key stays hidden until the endpoint answers).
+docs/online/WORLD-MAP.md: the key stays hidden until the endpoint answers).
 
 ## How it is wired
 
@@ -245,7 +245,7 @@ docs/WORLD-MAP.md: the key stays hidden until the endpoint answers).
     light-kit (owner, 2026-12-13: every menu and window key is lit on its top edge, shaded below and
     casts downwards; a pressed key is only shade; key words and titles are printed; text fields are
     slots; a window still has its one soft shadow and no edge; none of it is a filter or an animation),
-    desktop-input(-ios) (desktop pass, 2026-12-16, docs/DESKTOP-STEAM.md: at 1920x1080 with a mouse
+    desktop-input(-ios) (desktop pass, 2026-12-16, docs/look/DESKTOP-STEAM.md: at 1920x1080 with a mouse
     every key warms under the pointer with no frame, nothing is text-selected, a right-click never
     opens the browser's menu and cancels a pick in a match without opening the match menu, icon keys
     and the piles show the FUTASAKU tooltip with their key cap, Esc leaves PLAY and the levels, the

@@ -1,4 +1,4 @@
-// RANKED on the page (owner, 2026-12-27: "Yes, on test"; docs/RANKED.md). Two real players against the whole
+// RANKED on the page (owner, 2026-12-27: "Yes, on test"; docs/game/RANKED.md). Two real players against the whole
 // server in memory (server/src/index.ts) and the built page at /test/: the key opens after five online games, two
 // searches become one live game on both screens, the result card names what it did, and nothing runs once closed.
 //   FUTA_DIST=<futa05 build made for http://127.0.0.1:65530> node --import tsx web/e2e/ranked.ts      (PW_ENGINE=webkit)

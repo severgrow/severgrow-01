@@ -52,7 +52,7 @@ export const SEED_ECONOMY = Object.freeze({
 } as const);
 
 /**
- * Territory challenges (docs/TERRITORY-CHALLENGES.md). There is NO Seed price since 2026-10-29: a
+ * Territory challenges (docs/online/TERRITORY-CHALLENGES.md). There is NO Seed price since 2026-10-29: a
  * challenge is free, and the challenger puts one of their OWN tiles at stake instead
  * (`server/src/seeds/stake.ts`). The timers below are not economy values: they are the defender's
  * answer window and the outer bound on a linked duel that never resolves.
@@ -108,7 +108,7 @@ export const utcDay = (epochMs: number): string => new Date(epochMs).toISOString
  * The Campaign level number inside a recorded settlement key (`campaign:c3-22` → 22), or `null`.
  *
  * The level id is treated as an OPAQUE STRING, exactly as the admin shaper does: nothing in the
- * Seeds core imports the campaign definitions (docs/ADMIN.md, and the isolation guard in
+ * Seeds core imports the campaign definitions (docs/online/ADMIN.md, and the isolation guard in
  * tests/campaign/isolation.test.ts), so the ordinal is read straight out of the stored key with a
  * local pattern rather than a table lookup. The `campaign:c<chapter>-<level>` shape is the one the
  * settle path builds (`server/src/seeds/service.ts`); a key without it has no level, which is how a

@@ -39,20 +39,20 @@ export const calmOnRoute = (path?: string): boolean => CALM_LIVE || onTestRoute(
 export const HAND_WINDOW_LIVE = true;
 export const handWindowOnRoute = (path?: string): boolean => HAND_WINDOW_LIVE || onTestRoute(path);
 
-/** Three games teach instead of ten lessons (lessons/course.ts, docs/SHORT-COURSE.md). */
+/** Three games teach instead of ten lessons (lessons/course.ts, docs/game/SHORT-COURSE.md). */
 export const SHORT_COURSE_LIVE = true;
 export const shortCourseOnRoute = (path?: string): boolean => SHORT_COURSE_LIVE || onTestRoute(path);
 
-/** Modes open as you play (logic/unlocks.ts, docs/SHORT-COURSE.md). */
+/** Modes open as you play (logic/unlocks.ts, docs/game/SHORT-COURSE.md). */
 export const GRADUAL_MODES_LIVE = true;
 export const gradualModesOnRoute = (path?: string): boolean => GRADUAL_MODES_LIVE || onTestRoute(path);
 
 // ---- hidden: in the build, on /test only ----
 
-/** Face Down, against the computer (face-down/, docs/FACE-DOWN.md). */
+/** Face Down, against the computer (face-down/, docs/game/FACE-DOWN.md). */
 export const FACE_DOWN_LIVE = false;
 export const faceDownOnRoute = (path?: string): boolean => FACE_DOWN_LIVE || onTestRoute(path);
 
-/** Ranked (ranked/, docs/RANKED.md). Its server half runs for both addresses; only /test asks it anything. */
+/** Ranked (ranked/, docs/game/RANKED.md). Its server half runs for both addresses; only /test asks it anything. */
 export const RANKED_LIVE = false;
 export const rankedOnRoute = (path?: string): boolean => RANKED_LIVE || onTestRoute(path);

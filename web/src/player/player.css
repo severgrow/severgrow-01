@@ -70,7 +70,7 @@ html.futa04-information.reduce-motion #game::before { animation:none; opacity:.0
 html.futa04-information.futa04-move-active #game::before { animation:none; opacity:0; }
 /* ---- desktop (side layout): the coach and first-time tips get the empty space above the
    piles, at full size, instead of a squeezed strip over the deck. Test copy only for now:
-   on docs/LIST-TO-IMPLEMENT.md to bring to the main game. ---- */
+   on LIST-TO-IMPLEMENT.md to bring to the main game. ---- */
 html[data-layout='side'] .dock-overlays {
   top: auto;
   bottom: calc(100% + 18px);

@@ -1,4 +1,4 @@
-// Poker duel (docs/POKER.md): hand ranking with numbers 1-9 and 4 suits.
+// Poker duel (docs/game/POKER.md): hand ranking with numbers 1-9 and 4 suits.
 import { describe, expect, it } from 'vitest';
 import { bestHand, compareHands, fullDeck } from '../../src/poker/index.js';
 import type { PCard } from '../../src/poker/index.js';

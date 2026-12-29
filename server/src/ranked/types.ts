@@ -1,4 +1,4 @@
-// RANKED — data shapes and the storage port (docs/RANKED.md). Two adapters: memory (dev, tests) and
+// RANKED — data shapes and the storage port (docs/game/RANKED.md). Two adapters: memory (dev, tests) and
 // Postgres. The rating rules are src/ranked/rating.ts; nothing here decides what a win is worth.
 import { RANKED, afterMatch, pickOpponent } from '../../../src/ranked/rating.js';
 import type { Rated, Searcher } from '../../../src/ranked/rating.js';

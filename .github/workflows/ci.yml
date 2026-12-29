@@ -46,7 +46,7 @@ jobs:
       - run: npm run web:build && node scripts/check-channel-assets.mjs
       - run: CHANNEL=futa-test npm run web:build && CHANNEL=futa-test node scripts/check-channel-assets.mjs
 
-  # THE CONTENT STUDIO'S OWN JOB (futasaku.com/content; docs/CONTENT-STUDIO.md): the build that is
+  # THE CONTENT STUDIO'S OWN JOB (futasaku.com/content; docs/tools/CONTENT-STUDIO.md): the build that is
   # published, what it ships, and its browser suite. It runs when a push touches a studio file. On a
   # studio-only push it and `check` are all of CI: the game's builds and suites below are skipped,
   # because the game never imports a studio file (tests/ci-scope.test.ts).

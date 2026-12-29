@@ -1,4 +1,4 @@
-// THE APP PROJECTS STAY IN STEP WITH THE GAME (official launch, owner 2026-12-14; docs/APPS.md).
+// THE APP PROJECTS STAY IN STEP WITH THE GAME (official launch, owner 2026-12-14; docs/publish/APPS.md).
 // apps/shell is the Capacitor project for the iPhone and Android apps. Nothing here runs a phone; it
 // keeps the facts the stores and the game rely on from drifting apart.
 import { readFileSync } from 'node:fs';
@@ -67,7 +67,7 @@ describe('the app projects (apps/shell)', () => {
     expect(privacy).toMatch(/<key>NSPrivacyTracking<\/key>\s*<false\/>/);
     expect(read('apps/shell/ios/App/App.xcodeproj/project.pbxproj')).toContain('PrivacyInfo.xcprivacy in Resources');
     // one answer in two places: the table in the listing and the file inside the app
-    const table = read('docs/STORE-LISTING.md').split('## Apple: App Privacy')[1]!.split('## Age rating')[0]!;
+    const table = read('docs/publish/STORE-LISTING.md').split('## Apple: App Privacy')[1]!.split('## Age rating')[0]!;
     expect(privacy.match(/NSPrivacyCollectedDataType[A-Z]\w+<\/string>/g)!.filter((x) => !x.includes('Purpose'))).toHaveLength(table.match(/^\| [A-Z][\w ]+ → /gm)!.length);
   });
 

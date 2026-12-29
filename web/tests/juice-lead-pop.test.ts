@@ -1,4 +1,4 @@
-// JUICE PASS 13: THE LEAD CHANGE LANDS ON THE NUMBER (owner, 2026-12-15; docs/JUICE-PLUS.md). Taking
+// JUICE PASS 13: THE LEAD CHANGE LANDS ON THE NUMBER (owner, 2026-12-15; docs/look/JUICE-PLUS.md). Taking
 // the lead raised the display and chimed, but the score that took it just counted up like any other.
 // On /test, the number that takes the lead pops once as its count lands: yours when you take it,
 // theirs when they do. Like the chime, the first point of a match (1-0) is not a lead "taken from"

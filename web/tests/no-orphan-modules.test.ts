@@ -25,7 +25,7 @@ const ENTRIES = ['web/src/main.ts', 'web/src/art-lab/main.ts', 'web/content/entr
 
 /** Files that may stay unreachable from a page, each with its reason. */
 const ALLOWED: Record<string, string> = {
-  // The sound table the audio audit (docs/audio/SOUND-AUDIT-2026-12.md) is written against; read by
+  // The sound table the audio audit (docs/look/audio/SOUND-AUDIT-2026-12.md) is written against; read by
   // web/tests/sound-table.test.ts to keep the audit and the recorded sounds in step.
   'web/src/ui/sound-moments.ts': 'audit reference',
   // Palette rules the tests enforce across the whole game (no pure black, no pure white, colours

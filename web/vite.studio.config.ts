@@ -1,4 +1,4 @@
-// The CONTENT STUDIO's own build (docs/CONTENT-STUDIO.md).
+// The CONTENT STUDIO's own build (docs/tools/CONTENT-STUDIO.md).
 //
 // A separate Vite root and a separate output folder, exactly like the Art Lab (vite.art.config.ts):
 // the game's build never sees this page, so the game's files stay byte-identical with or without

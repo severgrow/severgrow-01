@@ -1,4 +1,4 @@
-// JUICE PASS 4: A WRONG DROP ANSWERS BACK (owner, 2026-12-15; docs/JUICE-PLUS.md). Releasing a dragged
+// JUICE PASS 4: A WRONG DROP ANSWERS BACK (owner, 2026-12-15; docs/look/JUICE-PLUS.md). Releasing a dragged
 // card on a hex where it cannot go used to fly it home in silence. Now the card shakes its head
 // before going home, with the "no" sound and a light buzz. Releasing OFF the board is a cancel: it
 // stays silent. Releasing where the drop plays, opens choices or is a tap is not a refusal at all.

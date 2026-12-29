@@ -1,4 +1,4 @@
-// JUICE PASS 8: a painted Bloom resolves (docs/JUICE-PLUS.md). The hex that completes the
+// JUICE PASS 8: a painted Bloom resolves (docs/look/JUICE-PLUS.md). The hex that completes the
 // shape is answered by a note a third (two steps) above its own, just after it, and the light
 // Bloom-finish buzz. Every other hex keeps its one note (bloom-paint.ts `drawTick`).
 import { HAPTICS } from '../logic/feedback.js';

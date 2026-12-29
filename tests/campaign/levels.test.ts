@@ -445,7 +445,7 @@ describe('campaign levels: the definition is well formed', () => {
 
 describe('campaign levels: the final arc breaks the old spine', () => {
   // Every board 4-70 has the same shortest route between the homes: four steps through the centre
-  // (docs/CAMPAIGN-71-100.md, A1). The arc exists to change that, so it is pinned here.
+  // (docs/game/CAMPAIGN-71-100.md, A1). The arc exists to change that, so it is pinned here.
   const route = (level: (typeof CAMPAIGN_LEVELS)[number]): number => {
     const b = level.config.board!;
     const rock = new Set(b.rock);

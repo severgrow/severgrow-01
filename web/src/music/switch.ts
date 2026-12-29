@@ -1,5 +1,5 @@
 // THE GAME'S MUSIC: the one switch (owner, 2026-12-12: "Music engine expansion and implementing it
-// in game as well as clips"). docs/MUSIC-ENGINE.md.
+// in game as well as clips"). docs/look/MUSIC-ENGINE.md.
 //
 // The endless score plays in the game behind a "Music" fader in Settings, down (off) until the player
 // raises it. Everything about the game's music lives in this folder and asks THIS function.

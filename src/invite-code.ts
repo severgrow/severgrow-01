@@ -9,7 +9,7 @@
 //     friend's private duel. Guessing one only lets a stranger join somebody's duel: low harm. A
 //     short code is still safe because invite codes are PERMANENT (the unique index on
 //     `matches.invite_code` spans every match ever created — a finished duel never releases its
-//     code), so it depends on the bounded collision retry in `MatchService` (see docs/BACKEND.md).
+//     code), so it depends on the bounded collision retry in `MatchService` (see docs/online/BACKEND.md).
 //
 //   * LINK_CODE_LENGTH (8) — a DEVICE LINK code (the Settings "Use my matches on another browser"
 //     path). Redeeming one mints a NEW TOKEN FOR ANOTHER PLAYER: full account takeover of that

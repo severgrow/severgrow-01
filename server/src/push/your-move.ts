@@ -1,4 +1,4 @@
-// WHEN THE SERVER SAYS "YOUR MOVE" (docs/YOUR-MOVE-PUSH.md; built behind a switch 2026-12-20, NOT
+// WHEN THE SERVER SAYS "YOUR MOVE" (docs/online/YOUR-MOVE-PUSH.md; built behind a switch 2026-12-20, NOT
 // wired into any route until the owner's keys and "go" exist). Pure rules, no I/O: the route and the
 // move handler that will call these are the next step, and each rule is pinned by
 // `server/tests/push-your-move.test.ts`.

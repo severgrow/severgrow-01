@@ -1,4 +1,4 @@
-// Spores scoring (docs/SPORES.md, Playing a hand). Pure.
+// Spores scoring (docs/game/SPORES.md, Playing a hand). Pure.
 import { DIRECTIONS } from '../engine/constants.js';
 import { addCoord, coordKey, parseKey } from '../engine/board.js';
 import type { Breakdown, HandType, Mutation, SCard, Terrain } from './types.js';

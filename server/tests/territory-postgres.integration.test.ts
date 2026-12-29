@@ -1,4 +1,4 @@
-// Territory challenges on REAL Postgres, through the real service (docs/TERRITORY-CHALLENGES.md).
+// Territory challenges on REAL Postgres, through the real service (docs/online/TERRITORY-CHALLENGES.md).
 //
 // territory-challenges.test.ts proves the rules on the in-memory store. This file runs the same
 // loop against the SQL store and SQL match storage, so the paths that move a tile - accept -> linked
@@ -210,7 +210,7 @@ describe.skipIf(!enabled)('Territory challenges on real Postgres', () => {
     expect(String(open.rows[0]!.stake_cell_id)).toBe(opened.challenge.challengerId === x.id ? near[0] : near[1]);
   });
 
-  // ---- the owner's dashboard edits (docs/ADMIN.md §3a), on the same SQL ------
+  // ---- the owner's dashboard edits (docs/online/ADMIN.md §3a), on the same SQL ------
 
   it('admin Seeds: one admin_adjust ledger row each way, never below zero, a repeated request applies once', async () => {
     const p = await newPlayer('Grant');

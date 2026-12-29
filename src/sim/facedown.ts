@@ -1,4 +1,4 @@
-// FACE DOWN, bot against bot (docs/FACE-DOWN.md): does bluffing pay, does reading a player pay, how good is the opponent.
+// FACE DOWN, bot against bot (docs/game/FACE-DOWN.md): does bluffing pay, does reading a player pay, how good is the opponent.
 // The first study (8,200 matches, 2026-12-26) used the simpler bot in commit d0c32e9f.
 //   npx tsx src/sim/facedown.ts --a='{"honest":0}' --b='{"honest":1}' --from=0 --games=20     one JSON line per match;
 //   each deal is played twice with the seats swapped, and `a` says which seat had style a. --report=<folder> reads them.

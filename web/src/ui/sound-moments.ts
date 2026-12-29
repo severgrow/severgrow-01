@@ -1,5 +1,5 @@
 // EVERY MOMENT IN THE GAME THAT COULD MAKE A SOUND (sound rework, Phase 2; the reasoning and the
-// counts per match are in docs/audio/SOUND-AUDIT-2026-12.md). Each moment names ONE voice of the
+// counts per match are in docs/look/audio/SOUND-AUDIT-2026-12.md). Each moment names ONE voice of the
 // palette (ui/recorded.ts) or is a decided silence with its reason. `web/tests/sound-table.test.ts`
 // holds this list to the palette, to the files on disk and to the download budget.
 //

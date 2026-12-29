@@ -1,5 +1,5 @@
 // THE GAME'S MUSIC (owner, 2026-12-12: "Music engine expansion and implementing it in game as well
-// as clips ... musical but lowkey, intruiguing but relaxing"). docs/MUSIC-ENGINE.md, idea 8: the
+// as clips ... musical but lowkey, intruiguing but relaxing"). docs/look/MUSIC-ENGINE.md, idea 8: the
 // score is written one 32-second section ahead, off the page's thread, and the audio clock itself
 // places each section exactly after the one before. This file pins how that is driven:
 //   - nothing exists while Music is off (no worker, no audio nodes), and it is offered wherever the game is
@@ -353,7 +353,7 @@ describe('the music listens to the match', () => {
   });
 
   it('BACKGROUND: its level sits under the quietest game sound', () => {
-    // measured at the game's output (docs/MUSIC-ENGINE.md): at 1.25 its peaks were -17 dB, above a
+    // measured at the game's output (docs/look/MUSIC-ENGINE.md): at 1.25 its peaks were -17 dB, above a
     // placed tile's -19; the owner asked for quieter
     expect(MUSIC.trim).toBeLessThanOrEqual(0.9);
     expect(MUSIC.trim).toBeGreaterThanOrEqual(0.5);

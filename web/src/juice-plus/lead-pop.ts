@@ -1,4 +1,4 @@
-// JUICE PASS 13: the lead change lands on the number (docs/JUICE-PLUS.md). The score that
+// JUICE PASS 13: the lead change lands on the number (docs/look/JUICE-PLUS.md). The score that
 // takes the lead pops once as its count lands. The first point of a match takes it from nobody.
 export const LEAD_POP = Object.freeze({ scale: 1.22, ms: 280 });
 

@@ -1,4 +1,4 @@
-// Poker duel (docs/POKER.md, Setup): the numbered board and the start tiles.
+// Poker duel (docs/game/POKER.md, Setup): the numbered board and the start tiles.
 import { describe, expect, it } from 'vitest';
 import { allCoords, coordKey, hexDistance, isAdjacent, mirror, parseKey } from '../../src/engine/board.js';
 import { newDuel } from '../../src/poker/index.js';

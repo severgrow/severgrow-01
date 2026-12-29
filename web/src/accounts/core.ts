@@ -1,5 +1,5 @@
 // Accounts — the pure half (no DOM): the Google sign-in round trip through Supabase Auth, done with
-// plain HTTP and PKCE (no SDK), and the small records this device keeps. See docs/ACCOUNTS.md.
+// plain HTTP and PKCE (no SDK), and the small records this device keeps. See docs/online/ACCOUNTS.md.
 //
 // The round trip:
 //   1. start: make a random `verifier`, keep it on this device, send the browser to Supabase's

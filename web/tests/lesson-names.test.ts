@@ -18,7 +18,7 @@ const names = LESSON.names;
 const read = (rel: string): string => readFileSync(fileURLToPath(new URL(rel, import.meta.url)), 'utf8');
 const main = mainSource();
 const html = read('../index.html');
-const scripts = read('../../docs/LESSON-SCRIPTS.md');
+const scripts = read('../../docs/game/LESSON-SCRIPTS.md');
 
 /** The nine lessons, pinned: changing one is a deliberate copy edit, not a refactor. */
 const PINNED: Readonly<Record<number, string>> = Object.freeze({
@@ -34,7 +34,7 @@ const PINNED: Readonly<Record<number, string>> = Object.freeze({
 });
 
 /**
- * The action words each lesson's own script heading drills (docs/LESSON-SCRIPTS.md). A name has to
+ * The action words each lesson's own script heading drills (docs/game/LESSON-SCRIPTS.md). A name has to
  * contain at least one of them, so "The Ninth Falls" could never come back as the Bomb lesson.
  */
 const ACTIONS: Readonly<Record<number, readonly string[]>> = Object.freeze({
@@ -99,7 +99,7 @@ describe('tutorial lesson names', () => {
     }
     // Every lesson's script heading still exists, so the action map above is grounded in the doc.
     for (let level = 1; level <= 9; level++) {
-      expect(scripts, `docs/LESSON-SCRIPTS.md must still have LEVEL ${level}`).toContain(`LEVEL ${level}`);
+      expect(scripts, `docs/game/LESSON-SCRIPTS.md must still have LEVEL ${level}`).toContain(`LEVEL ${level}`);
     }
     // And the retired "seed" vocabulary never reaches the player (web/tests/seed-words.test.ts):
     // "First Seed" was the document's heading for level 1, not a name this game may show.

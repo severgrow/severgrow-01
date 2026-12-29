@@ -176,7 +176,7 @@ describe('transactional email templates', () => {
   });
 
   it('promises only the expiry the project actually has', () => {
-    // `mailer_otp_exp` is 3600s (docs/EMAIL-ACCOUNTS.md). The apply script warns if that changes;
+    // `mailer_otp_exp` is 3600s (docs/online/EMAIL-ACCOUNTS.md). The apply script warns if that changes;
     // this pin keeps the words in the mail from drifting away from the one hour they promise.
     for (const type of Object.keys(CONTRACT)) {
       const text = markupOnly(read(type)).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');

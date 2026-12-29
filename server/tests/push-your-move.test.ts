@@ -1,5 +1,5 @@
 // WHEN THE SERVER SAYS "YOUR MOVE" (server/src/push/your-move.ts): the rules from
-// docs/YOUR-MOVE-PUSH.md, with the owner's open questions on their recommended answers.
+// docs/online/YOUR-MOVE-PUSH.md, with the owner's open questions on their recommended answers.
 import { describe, expect, it } from 'vitest';
 import {
   YOUR_MOVE_PUSH, parseSubscription, pushVerdict, shouldSendYourMove, yourMovePayload, yourMoveTopic,

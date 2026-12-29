@@ -532,7 +532,7 @@ export class DuelClient {
   }
 
   /**
-   * The sets this account owns and whether the server enforces it (docs/SKINS.md "Ownership
+   * The sets this account owns and whether the server enforces it (docs/game/SKINS.md "Ownership
    * (server)"). `null` from a server that does not have the route yet (404): treat that as "not
    * enforced", i.e. today's behaviour.
    */
@@ -615,7 +615,7 @@ export class DuelClient {
     await this.request('POST', '/v1/world/invitation', { token, body: {} });
   }
 
-  // ---- Territory challenges (docs/TERRITORY-CHALLENGES.md) ----
+  // ---- Territory challenges (docs/online/TERRITORY-CHALLENGES.md) ----
 
   // ---- streaks (owner, 2026-11-18: practice streaks + the best online Blitz streak) ----
 

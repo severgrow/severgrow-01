@@ -1,7 +1,7 @@
 // MOTION COST (Beta 0.8): plays a big Blast, a Bomb, a Huge cut, a Bloom and a Surround finish (through
 // its result card) in Chromium with the CPU
 // slowed 4x (a mid-range phone) and reports the frame gaps and long tasks the feel harness saw while
-// each played. A MEASURING TOOL, not a gate: compare before/after a change (see docs/HANDOFF-0.8.md,
+// each played. A MEASURING TOOL, not a gate: compare before/after a change (see HANDOFF-0.8.md,
 // "Frame cost" — Beta 0.8 measured the same stalls on the build before the pass).
 //   CHANNEL=futa04 npm run web:build && node --import tsx web/e2e/motion-cost.ts
 import assert from 'node:assert/strict';
@@ -17,7 +17,7 @@ import { resumeSavedGame } from './helpers/menu-nav.js';
 
 const port = 4239;
 // MOTION_ROUTE=/test/ measures the same build at its /test/ address, where the work kept off live is
-// on (the rebuilt Bomb and Blast, docs/MOMENTS.md). /test/... is served from the build's root, as
+// on (the rebuilt Bomb and Blast, docs/look/MOMENTS.md). /test/... is served from the build's root, as
 // futasaku.com serves it.
 const route = process.env.MOTION_ROUTE === '/test/' ? '/test/' : '/';
 // FUTA_DIST=<dir> measures another build folder instead of web/dist (two builds, turn about, is the

@@ -1,4 +1,4 @@
-// JUICE PASS 11: your turn arrives in the hand (docs/JUICE-PLUS.md). The turn-start light
+// JUICE PASS 11: your turn arrives in the hand (docs/look/JUICE-PLUS.md). The turn-start light
 // already travels across the fan (logic/turn-glow.ts); the cards you can PLAY also rise a hair on
 // their own light's beat, and the rest stay down, so the wave says which cards are live.
 //

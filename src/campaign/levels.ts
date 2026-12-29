@@ -5,7 +5,7 @@
 // (a fixed seed, the existing bot level, and engine `RulesConfig` overrides — a hand-authored board
 // included). No new rule, card type, currency, ability, XP, star or life is invented here; the
 // campaign is about mastering the game that already exists. Adding a level is ONE object in the
-// list below (see docs/CAMPAIGN.md); the schema and the UI expand to 200+ levels with no change.
+// list below (see docs/game/CAMPAIGN.md); the schema and the UI expand to 200+ levels with no change.
 import { allCoords, coordKey, rootCoord } from '../engine/index.js';
 import type { BoardSpec, RulesConfig } from '../engine/index.js';
 import type { BotLevel, Level } from '../bots/levels.js';
@@ -45,7 +45,7 @@ export type CampaignLevel = {
   breather?: boolean;
   /**
    * A deliberately unfair board (levels 71+): the seat it favours. The balance report must show that
-   * seat ahead by a bounded margin instead of the usual even split (docs/CAMPAIGN-71-100.md).
+   * seat ahead by a bounded margin instead of the usual even split (docs/game/CAMPAIGN-71-100.md).
    */
   uneven?: 'bot' | 'player';
   /** An uneven board allowed past the usual bound (up to 80% bot-vs-bot). A handful, by design. */

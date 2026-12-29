@@ -1,4 +1,4 @@
-// JUICE PASS 8: A PAINTED BLOOM RESOLVES (owner, 2026-12-15; docs/JUICE-PLUS.md). Painting a Bloom
+// JUICE PASS 8: A PAINTED BLOOM RESOLVES (owner, 2026-12-15; docs/look/JUICE-PLUS.md). Painting a Bloom
 // already hums its tune, one glass note up per hex (`bloom.paint`). What it lacked was the moment the
 // shape is COMPLETE: the last hex sounded like any other, so the finger could not feel "done". On
 // /test the hex that completes the shape is followed by a note a third above it and the light

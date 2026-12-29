@@ -1,4 +1,4 @@
-// JUICE PASS 15: SEEDS LAND WHERE YOU CAN SEE THEM (owner, 2026-12-15; docs/JUICE-PLUS.md). Juice pass 2
+// JUICE PASS 15: SEEDS LAND WHERE YOU CAN SEE THEM (owner, 2026-12-15; docs/look/JUICE-PLUS.md). Juice pass 2
 // flies one seed to the finish card's wallet as the count lands, but only when the card shows a
 // wallet; otherwise the seed had nowhere to go and nothing happened. On /test the Seeds line itself
 // catches it: one seed drops into the emblem and the line pops once. Live keeps today's behaviour.

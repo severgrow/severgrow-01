@@ -1,4 +1,4 @@
-// The desktop keyboard (Steam pass D3, docs/DESKTOP-STEAM.md): Esc is Back on every screen, arrows
+// The desktop keyboard (Steam pass D3, docs/look/DESKTOP-STEAM.md): Esc is Back on every screen, arrows
 // move between keys by where they sit, F toggles full screen. The rules are pure; the browser suite
 // desk-keys proves them on the page.
 import { readFileSync } from 'node:fs';

@@ -41,7 +41,7 @@ import { stakedCellFor } from './stake.js';
 type Receipt = { input: RewardInput; awarded: number; reason: string | null };
 /**
  * One in-memory ledger entry. `id`/`category`/`createdAt` were added for the admin dashboard
- * (docs/ADMIN.md) so the dev store can answer the same questions the Postgres table can; the
+ * (docs/online/ADMIN.md) so the dev store can answer the same questions the Postgres table can; the
  * existing fields keep their meaning.
  */
 type LedgerEntry = { id: string; playerId: string; delta: number; category: string; sourceKey: string; balanceAfter: number; createdAt: number };

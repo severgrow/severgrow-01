@@ -20,7 +20,7 @@ describe('the Google hand-over waits for the server', () => {
     expect(GOOGLE_HANDOVER_MS - QUERY_STALL_DEFAULT_MS).toBeLessThanOrEqual(3_000);
   });
   it('gives each retry over ten times the measured cost of one hand-over', () => {
-    // Warm 0.13-0.34 s measured on the live server (2026-11-20); cold ~0.45 s (docs/ONLINE-SMOOTHNESS.md).
+    // Warm 0.13-0.34 s measured on the live server (2026-11-20); cold ~0.45 s (docs/history/ONLINE-SMOOTHNESS.md).
     expect(GOOGLE_HANDOVER_RETRY_MS).toBeGreaterThanOrEqual(10 * 340);
   });
   it('retries more than once, with short waits between attempts', () => {

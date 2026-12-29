@@ -1,4 +1,4 @@
-// JUICE PASS 7: good moves in a row build up (docs/JUICE-PLUS.md). A turn of mine with a
+// JUICE PASS 7: good moves in a row build up (docs/look/JUICE-PLUS.md). A turn of mine with a
 // cut, a take or a Bloom is a good turn. From the second good turn in a row a small glass note follows
 // it, one step up the key each time, capped. My turns are every other turn number, so a gap of more
 // than two is a quiet turn between: the count starts again. The landing's own note is never moved.

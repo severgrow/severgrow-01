@@ -91,7 +91,7 @@ const run = () => {
   return root;
 };
 
-/** The admin build the composer may be handed as a fourth argument (opt-in, docs/ADMIN.md §7). */
+/** The admin build the composer may be handed as a fourth argument (opt-in, docs/online/ADMIN.md §7). */
 const ADMIN_HTML = '<!doctype html><title>FUTASAKU · Admin</title><script type="module" src="./admin.js"></script><link rel="stylesheet" href="./admin.css">';
 
 const withAdmin = (
@@ -219,7 +219,7 @@ describe('compose-futa05-preview: the site root map', () => {
 
   it('does NOT publish /admin/ unless a build is passed to the composer', () => {
     // The default path is the whole safety story: a plain push composes exactly the site it composed
-    // before, so the dashboard cannot go live by accident (docs/ADMIN.md §7).
+    // before, so the dashboard cannot go live by accident (docs/online/ADMIN.md §7).
     expect(existsSync(join(root, 'site', 'admin'))).toBe(false);
   });
 

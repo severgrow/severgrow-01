@@ -1,4 +1,4 @@
-// Spores (docs/SPORES.md, Playing a hand): hand types, card values, the board bonuses,
+// Spores (docs/game/SPORES.md, Playing a hand): hand types, card values, the board bonuses,
 // terrain, mutations and the "evens score nothing" boss.
 import { describe, expect, it } from 'vitest';
 import { allCoords, coordKey } from '../../src/engine/board.js';

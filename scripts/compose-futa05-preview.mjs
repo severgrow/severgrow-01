@@ -22,7 +22,7 @@
 // trigger refs, and the workflow file itself needs no edit on either branch. That is the only
 // arrangement here that cannot produce two different roots.
 //
-// THE ADMIN DASHBOARD (docs/ADMIN.md) IS OPT-IN, AND THAT IS DELIBERATE.
+// THE ADMIN DASHBOARD (docs/online/ADMIN.md) IS OPT-IN, AND THAT IS DELIBERATE.
 // `adminDist` is an OPTIONAL fourth argument. The workflow does not pass it unless the repository
 // variable ADMIN_ROUTE is '1', so a plain push composes a byte-identical site and cannot publish
 // /admin/ by accident. When it IS passed, the dashboard's own build is copied to /admin/ and the
@@ -94,7 +94,7 @@ const patchRootWorker = (path) => {
   // offline page, and the game would later open the lab (or the lab the game).
   // `/2/` and `/3/` are the retired preview lines: each now holds only a forwarding page and a worker
   // that removes itself (compose-retired-routes.mjs), and the root's worker must never cache those.
-  // `/content/` is the Content Studio (docs/CONTENT-STUDIO.md): a tool published at the root from the
+  // `/content/` is the Content Studio (docs/tools/CONTENT-STUDIO.md): a tool published at the root from the
   // staging head by compose-test-route.mjs, so it can be newer than the game that is live. The live
   // game's own worker may not know the route yet; this published guard is what keeps a visit to
   // /content/ from being answered with the game.
@@ -248,7 +248,7 @@ if (onboardingDist) {
   console.log('/2/      = not included (no onboarding build was passed)');
 }
 
-// 6b. The ADMIN DASHBOARD at /admin/ — OPT-IN (docs/ADMIN.md §7).
+// 6b. The ADMIN DASHBOARD at /admin/ — OPT-IN (docs/online/ADMIN.md §7).
 //
 // Nothing here runs unless the workflow passes a fourth argument, which it does only when the
 // repository variable ADMIN_ROUTE is '1'. A plain push therefore composes exactly the site it

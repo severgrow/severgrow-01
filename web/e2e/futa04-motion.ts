@@ -343,7 +343,7 @@ try {
       assert(ms < 1000, `a Mega Bomb disappears in under 1000ms (${ms}ms)`);
       assert(m.darks >= 1, 'the Mega Bomb has one dark pulse');
       assert(m.sparks === 0, 'the Mega Bomb adds no sparks');
-      // Since 2026-12-29 a destroyed tile breaks as its own set's material (docs/MOMENTS.md), not as grey ash.
+      // Since 2026-12-29 a destroyed tile breaks as its own set's material (docs/look/MOMENTS.md), not as grey ash.
       assert(m.pieces >= 1, 'each destroyed tile leaves pieces of its own material');
     } finally { await p.close(); }
   }

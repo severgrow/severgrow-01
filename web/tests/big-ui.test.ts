@@ -131,7 +131,7 @@ describe('big-screen zoom only where boxes are measured as drawn', () => {
   });
 });
 
-// THE MATCH HEADER GROWS WITH THE SCREEN TOO (Steam pass D5, 2026-12-16; docs/DESKTOP-STEAM.md). At
+// THE MATCH HEADER GROWS WITH THE SCREEN TOO (Steam pass D5, 2026-12-16; docs/look/DESKTOP-STEAM.md). At
 // 2560x1440 the menu key, the corner mark and the full-screen key were laptop-sized in the corners.
 // They take the same factor, as SIZES (not zoom): the logo, the rail, the chat and the plate measure
 // the header, so its boxes must be what they look like, in every engine (Safari included).

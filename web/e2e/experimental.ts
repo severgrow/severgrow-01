@@ -1,4 +1,4 @@
-// EXPERIMENTAL MODES browser suite (docs/POKER.md, docs/SPORES.md).
+// EXPERIMENTAL MODES browser suite (docs/game/POKER.md, docs/game/SPORES.md).
 //   CHANNEL=futa04 npm run web:build && node --import tsx web/e2e/experimental.ts [--shots=dir]
 // 1. Hidden on live: the PLAY submenu has no Experimental key on the root address, with or without
 //    ?experimental (owner, 2026-11-23: /test only, so a promote never shows them).

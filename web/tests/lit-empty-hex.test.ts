@@ -1,6 +1,6 @@
 // AN EMPTY HEX IS LIFTED 15% BY ITS COLOUR, NOT BY A FILTER (2026-12-24). Each of up to 19 empty cells carried its own
 // `filter: brightness(1.15)` over one flat fill: an effect layer per hex on every board repaint, and together with the
-// stones' hex clips the Android emulator's graphics lost a whole strip of the board (docs/APPS.md). Same light, no layer.
+// stones' hex clips the Android emulator's graphics lost a whole strip of the board (docs/publish/APPS.md). Same light, no layer.
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { THEMES, cssVars } from '../src/logic/themes.js';

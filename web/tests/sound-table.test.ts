@@ -268,7 +268,7 @@ describe('the foundry\'s files', () => {
 });
 
 // OWNER (2026-12-12, after the audit of the game's sounds): "Fix all 10. Find the best solutions."
-// Each finding of docs/MUSIC-ENGINE.md ("The game's sound effects: ten improvements") is held here by
+// Each finding of docs/look/MUSIC-ENGINE.md ("The game's sound effects: ten improvements") is held here by
 // what the foundry measured (web/src/ui/fx-manifest.json) and by the palette.
 describe('the ten sound fixes (owner, 2026-12-12)', () => {
   type Row = { layer: string; seconds: number; loud_db: number; peak_db: number; phone_loss_db: number; phone_loss_played_db: number; phone_loss_played_notes?: number[]; twin_diff_db?: number; ring_hz?: number[]; low_hz?: number; centroid_hz: number };

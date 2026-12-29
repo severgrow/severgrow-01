@@ -10,7 +10,7 @@ import com.getcapacitor.PluginMethod;
 import com.getcapacitor.annotation.CapacitorPlugin;
 
 /**
- * FUTASAKU's music steps aside while the phone plays the player's own (docs/APPS.md, step 7).
+ * FUTASAKU's music steps aside while the phone plays the player's own (docs/publish/APPS.md, step 7).
  *
  * The page calls Capacitor.Plugins.FutasakuAudio.otherAudioPlaying() and expects { playing: true }
  * or { playing: false }; it listens on window for "futasaku:audio" and then asks again. A refusal

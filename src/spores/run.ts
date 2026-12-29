@@ -1,4 +1,4 @@
-// Spores run (docs/SPORES.md): challenges, the shop, terrain effects and bosses. Pure and
+// Spores run (docs/game/SPORES.md): challenges, the shop, terrain effects and bosses. Pure and
 // deterministic: the state carries its generator position.
 import { CENTRE } from '../engine/constants.js';
 import { allCoords, coordKey, hexDistance, parseKey, rootCoord } from '../engine/board.js';

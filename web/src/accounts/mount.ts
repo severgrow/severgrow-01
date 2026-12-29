@@ -8,7 +8,7 @@ import { authJson } from './email-auth.js';
 import { mountEmailPanel } from './email-panel.js';
 import { enterSurface, exitSurface } from '../ui/interface-motion.js';
 import { growFromKey, leaveToKey, pressedKey } from '../ui/key-grow.js';
-// Accounts — mounted once from main.ts (docs/ACCOUNTS.md and docs/EMAIL-ACCOUNTS.md). Email codes and Google
+// Accounts — mounted once from main.ts (docs/online/ACCOUNTS.md and docs/online/EMAIL-ACCOUNTS.md). Email codes and Google
 // where it helps: a one-time welcome before the first online visit, a line in the online hub for
 // guests, and an Account block in Settings (sign out, delete my account). Offline play never sees
 // any of it. Nothing shows until the Google provider is switched on in Supabase, so this is safe to

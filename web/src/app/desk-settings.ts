@@ -1,4 +1,4 @@
-// SETTINGS FOR A COMPUTER (Steam pass D4, 2026-12-16; docs/DESKTOP-STEAM.md). With a mouse and a
+// SETTINGS FOR A COMPUTER (Steam pass D4, 2026-12-16; docs/look/DESKTOP-STEAM.md). With a mouse and a
 // keyboard the Settings sheet hides what only a phone can use (Vibration, the PHONE group) and shows a
 // DISPLAY group instead (app/desk-settings.css decides which, by the pointer, with no script):
 //

@@ -461,7 +461,7 @@
 }
 .row input[type='checkbox']::after {
   /* The cap seats with one small overshoot: a mechanical snap, approved in the demo. Surfaces
-     still never bounce (docs/INTERFACE-MOTION.md); this is a part of a control, not a surface. */
+     still never bounce (docs/look/INTERFACE-MOTION.md); this is a part of a control, not a surface. */
   content: '';
   position: absolute;
   top: 3px;

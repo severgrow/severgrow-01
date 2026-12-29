@@ -42,7 +42,7 @@ export function preloadCardArt(): Promise<void> {
 }
 
 /**
- * WHEN THE FIRST HAND'S ART LOADS (measured; docs/PERF-COLDSTART.md).
+ * WHEN THE FIRST HAND'S ART LOADS (measured; docs/history/PERF-COLDSTART.md).
  *
  * This used to start at module evaluation — i.e. while the menu was still assembling — and the six
  * faces are 424 kB together, more than half of the menu's whole image budget, for art the menu never

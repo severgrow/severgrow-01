@@ -2,7 +2,7 @@
 //
 // IT COMPRESSES, because the product does. GitHub Pages serves brotli/gzip; a probe that serves raw
 // bytes makes the CSS look 4.7x and the JS 2.9x heavier than they are, which flips every
-// byte-on-the-critical-path conclusion (measured: docs/PERF-COLDSTART.md). Set PERF_NO_GZIP=1 to see
+// byte-on-the-critical-path conclusion (measured: docs/history/PERF-COLDSTART.md). Set PERF_NO_GZIP=1 to see
 // the uncompressed case deliberately.
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';

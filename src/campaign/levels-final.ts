@@ -1,4 +1,4 @@
-// CAMPAIGN, CHAPTERS VIII-X — levels 71-100: the final arc (docs/CAMPAIGN-71-100.md).
+// CAMPAIGN, CHAPTERS VIII-X — levels 71-100: the final arc (docs/game/CAMPAIGN-71-100.md).
 //
 // Own file for the same reason as levels-late.ts: `levels.ts` needs one import and one spread.
 //

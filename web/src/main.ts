@@ -221,7 +221,7 @@ import { mountUnlocks } from './menu/unlocks.js';
 // ONE SPACE (0.75): the stars are on screen before anything else mounts (no plain background).
 if (FEATURES.space) mountSpaceBackdrop();
 // THE GATE BEHIND THE GLASS: while a veil is up, nothing behind it animates (measured win; see
-// docs/PERF-THERMAL.md). Mounted before any surface can open.
+// docs/history/PERF-THERMAL.md). Mounted before any surface can open.
 mountBackdropGate();
 // The board's ambient life is part of what the veil silences. When a veil COVERS the match only that
 // life is redrawn (quiet behind the glass): a whole match render here cost the pause plate a second
@@ -2094,7 +2094,7 @@ if (!$('menu').hidden) {
   mountLaunchShortcuts(params);
   mountWinter(params);
 }
-// "Your move" alerts (docs/YOUR-MOVE-PUSH.md): inert until a build carries the owner's push key.
+// "Your move" alerts (docs/online/YOUR-MOVE-PUSH.md): inert until a build carries the owner's push key.
 mountYourMovePush({
   key: (import.meta as { env?: Record<string, string | undefined> }).env?.VITE_PUSH_VAPID_PUBLIC ?? '',
   testRoute: onTestRoute(), nativeApp: isAppShell(),
@@ -2179,7 +2179,7 @@ window.addEventListener('pagehide', () => {
 // `?debug=timing`: the trace's small on-screen readout (app/timing-readout.ts).
 mountTimingReadout();
 
-// Beta feedback (docs/BETA.md): Report a problem, crash reports, the #beta tester guide. Read-only.
+// Beta feedback (docs/history/BETA.md): Report a problem, crash reports, the #beta tester guide. Read-only.
 void import('./feedback/mount.js').then((f) => f.mountFeedback()).catch(() => undefined);
 // SETTINGS, LESSON PROGRESS AND TIPS FOLLOW THE ACCOUNT (owner, 2026-11-18): signed-in devices sync
 // them (accounts/prefs-sync.ts); a sync that changed something here is re-read at once.
@@ -2211,7 +2211,7 @@ if (onlineBuildEnabled()) {
     startSpeedReports({ url: duelApiUrl(), channel: typeof __CHANNEL__ !== 'undefined' ? __CHANNEL__ : '', allowed: counting.enabled });
   }).catch(() => undefined);
 }
-// Accounts: "Continue with Google" (docs/ACCOUNTS.md); shows nothing until Google is on in Supabase.
+// Accounts: "Continue with Google" (docs/online/ACCOUNTS.md); shows nothing until Google is on in Supabase.
 void import('./accounts/mount.js').then((a) => a.mountAccounts()).catch(() => undefined).finally(() => signInGate.settle());
 // Seeds earned while the settle could not run are QUEUED on this device, not lost. Drain them as
 // soon as the app is up (owner ask, 2026-10-25: "every level of campaign and any other game should

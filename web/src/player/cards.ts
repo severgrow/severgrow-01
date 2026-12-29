@@ -115,7 +115,7 @@ html.futa04-cards[data-step='throw'] #hand:not(.waiting) .card:not(.fruit):not(.
 }
 ${THROW_INK_RULES}
 /* THE PILE IS A STACK OF CARDS, SO EVERY LAYER WEARS THE CARD'S OWN CORNER (owner, 2026-11-14:
-   "on draw pile the corners look wrong"; open request 3 in docs/HANDOFF-0.86.md: "draw pile,
+   "on draw pile the corners look wrong"; open request 3 in HANDOFF-0.86.md: "draw pile,
    discard and opponent piles must draw the exact new card shape (radius, no extra frames),
    including stacked layers"). One token, used by the card, both slab pseudo-elements and the top
    card, on BOTH piles: before this the discard's slabs kept the old --radius * 0.6 (9.6px on a

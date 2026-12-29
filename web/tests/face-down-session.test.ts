@@ -1,4 +1,4 @@
-// FACE DOWN on the page (docs/FACE-DOWN.md): the page never holds a number the player may not know, a fight cannot be
+// FACE DOWN on the page (docs/game/FACE-DOWN.md): the page never holds a number the player may not know, a fight cannot be
 // taken back, a move's steps end on the board that is really there, and a saved match comes back as it was.
 import { describe, expect, it } from 'vitest';
 import { chooseFace } from '../../src/bots/facedown.js';

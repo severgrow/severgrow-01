@@ -1,6 +1,6 @@
 # FUTASAKU for iPhone and Android
 
-The store apps: the live web game inside a Capacitor 9.2.0 shell (docs/APPS.md says why and what
+The store apps: the live web game inside a Capacitor 9.2.0 shell (docs/publish/APPS.md says why and what
 differs). App id `com.futasaku.app`, name **FUTASAKU**, version = the game's (`package.json`).
 
 | Folder | What it is |

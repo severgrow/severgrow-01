@@ -9,7 +9,7 @@
 // a guess.
 //
 // Sign-in is not a hot path: a player waits several seconds happily, and nothing runs behind this
-// (docs/ACCOUNTS.md: the sign-in gate holds the online start-up until the result is known). So the
+// (docs/online/ACCOUNTS.md: the sign-in gate holds the online start-up until the result is known). So the
 // numbers come from the SERVER's own behaviour, not from a latency target:
 //
 //  * The FIRST attempt gets 12 s, just past the server's database stall guard — `EDGE_QUERY_STALL_MS`,
@@ -18,7 +18,7 @@
 //    hanging up a moment before the server can say what went wrong and then retrying onto the same
 //    stuck isolate. This is the relationship `web/tests/sign-in-handover.test.ts` pins.
 //  * Each RETRY gets 4 s: a warm isolate answers the hand-over in 0.13-0.34 s (measured on the live
-//    server on 2026-11-20) and a cold one costs a one-off ~0.45 s (docs/ONLINE-SMOOTHNESS.md: "a
+//    server on 2026-11-20) and a cold one costs a one-off ~0.45 s (docs/history/ONLINE-SMOOTHNESS.md: "a
 //    cold isolate in the newly-pinned region costs one-off ~450 ms"), so 4 s is over ten times the
 //    measured cost while keeping the whole sign-in short.
 //  * TWO retries after the first attempt, with a short backoff (400 ms, then 900 ms) so a burst of

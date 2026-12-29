@@ -1,4 +1,4 @@
-// JUICE PASS 3: cards and piles answer the touch (docs/JUICE-PLUS.md). The touch-down
+// JUICE PASS 3: cards and piles answer the touch (docs/look/JUICE-PLUS.md). The touch-down
 // plays the card's own sound at once; the click that follows within `dedupeMs` does not repeat it.
 // A pile you can use answers with a soft card tap. A touch that cannot do anything stays silent.
 

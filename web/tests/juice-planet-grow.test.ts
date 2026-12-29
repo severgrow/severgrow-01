@@ -1,4 +1,4 @@
-// JUICE PASS 12: GROWING A TILE ON THE PLANET IS FELT (owner, 2026-12-15; docs/JUICE-PLUS.md). Your
+// JUICE PASS 12: GROWING A TILE ON THE PLANET IS FELT (owner, 2026-12-15; docs/look/JUICE-PLUS.md). Your
 // own grow on the Planet showed rings and a spark, in silence, with no buzz (the sound table's
 // `planet.grow` row was written and never wired). On /test it plays the landing wood, a bright note,
 // with a light buzz, both on the Planet screen and on a finish card's planet (after its flight lands).

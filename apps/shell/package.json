@@ -2,7 +2,7 @@
   "name": "futasaku-app",
   "version": "1.0.0",
   "private": true,
-  "description": "FUTASAKU for iPhone and Android: the live web game inside a Capacitor shell (docs/APPS.md).",
+  "description": "FUTASAKU for iPhone and Android: the live web game inside a Capacitor shell (docs/publish/APPS.md).",
   "license": "UNLICENSED",
   "scripts": {
     "sync": "cap sync",

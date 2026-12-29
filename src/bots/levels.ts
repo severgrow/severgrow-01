@@ -110,7 +110,7 @@ export type Style = 'fortress' | 'siege' | 'patient';
 
 const base = { mistakeRate: 0, topN: 1, skipGrowth: 0, dangerWeight: WEIGHTS.exposure, pressureWeight: WEIGHTS.pressure, cardDenial: false, discardStyle: 'greedy', replyWeight: 0.5, lookahead: 0, searchIterations: 0, strengthenTier: 3, fruitTier: 3, whimRate: 0, fruitRandomRate: 0, fruitThrowRate: 0, bloomBand: 'full', bloomSkip: 0, bloomHold: false } as const;
 
-/** Tuned with the ladder simulation (docs/LADDER.md). */
+/** Tuned with the ladder simulation (docs/game/LADDER.md). */
 export const LEVEL_CONFIGS: Record<Level, LevelConfig> = {
   // 1-6: one "sloppiness" dial k (0 = level 7, 1 = careless) sets mistakes, laziness and
   // how little it cares about danger. k = 0.95, 0.85, 0.72, 0.55, 0.40, 0.15.
@@ -130,7 +130,7 @@ export const LEVEL_CONFIGS: Record<Level, LevelConfig> = {
   7: { ...base }, // GreedyBot (v0.5: with the full Strengthen and Fruit evaluation)
   // 8: keeps its strong cards and combos when throwing (level 7's weak spot), but still
   //    slips now and then (v0.5 ladder: 0.45 slipped too often, 57.4% vs 7; 0.15 gives
-  //    68.4% vs 7 and still loses to 9, 35.7%; docs/LADDER.md).
+  //    68.4% vs 7 and still loses to 9, 35.7%; docs/game/LADDER.md).
   8: { ...base, bloomHold: true, discardStyle: 'keepHigh', mistakeRate: 0.15, topN: 3 },
   // 9: plans its whole turn, keeps strong cards, throws what helps the opponent least,
   //    and imagines 6 possible opponent hands to judge their best reply.
@@ -141,12 +141,12 @@ export const LEVEL_CONFIGS: Record<Level, LevelConfig> = {
 const PLANNER: LevelConfig = { ...LEVEL_CONFIGS[9], fullSearch: true };
 
 /**
- * The rivals' knobs. Tuned with `src/sim/rivals.ts` (docs/CAMPAIGN-71-100.md, section G): each at least matches the
+ * The rivals' knobs. Tuned with `src/sim/rivals.ts` (docs/game/CAMPAIGN-71-100.md, section G): each at least matches the
  * full-strength level 9 on campaign boards, two clearly beat it, and each style shows in the numbers.
  */
 export const RIVAL_CONFIGS: Record<Rival, LevelConfig> = {
   // Measured 2026-11-12 against full-search level 9 on campaign boards 25-70, seats swapped, deals the
-  // tuning never saw (src/sim/rivals.ts; docs/CAMPAIGN-71-100.md, "Rivals: what was measured"):
+  // tuning never saw (src/sim/rivals.ts; docs/game/CAMPAIGN-71-100.md, "Rivals: what was measured"):
   //   10 Ironwood       55% over 350 games (54/56/54) — the one rival clearly above level 9;
   //   11 Strangler Fig  51% over 150 (more of its wins are Strangles: 14 against 11);
   //   12 Night Bloom    51% over 150 (keeps its Bomb cards for the last turns: 66 late against 35).

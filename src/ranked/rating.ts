@@ -1,5 +1,5 @@
 /**
- * RANKED — the rating rules (plan: docs/RANKED.md). Pure: the server will be the only one to run them on a
+ * RANKED — the rating rules (plan: docs/game/RANKED.md). Pure: the server will be the only one to run them on a
  * real result, and a page may use them to show what a rank means.
  *
  * NOT LIVE. Nothing on the site or the server imports this yet: ranked play needs new tables and new server

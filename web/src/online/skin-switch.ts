@@ -184,7 +184,7 @@ const group = (key: 'planet' | 'game' | 'board', labelText: string): { box: HTML
 /**
  * Save a planet skin to the account. A server that has not taken migration 0036 refuses Cap, Dune,
  * Sakura and Void: the pick then stays on this device (it is still the board's and this planet's
- * look) instead of being undone, and syncs once the server knows the id (docs/SKINS.md).
+ * look) instead of being undone, and syncs once the server knows the id (docs/game/SKINS.md).
  */
 const savePlanetSkin = (previous: SkinChoice, selected: SkinId): void => {
   if (!account || !(TERRITORY_IDS as readonly string[]).includes(selected)) return;

@@ -101,7 +101,7 @@ describe('Blitz ladder (the only bot rule that is not the tier carry-over)', () 
 
 // OWNER CHANGED THE RULES (0.82 Blitz remodel, 2026-11-06): "we set time to 21:00 (21 seconds but we're
 // showing milliseconds too)"; at 00:00 "Turn ends, worst card thrown" (was: the match is lost). See
-// docs/HANDOFF-0.82-BLITZ.md. The old timeout-loss state helpers stay for the online live duel's reason.
+// HANDOFF-0.82-BLITZ.md. The old timeout-loss state helpers stay for the online live duel's reason.
 describe('Blitz clock', () => {
   // OWNER CHANGED THE RULE (2026-11-08): 30 seconds a turn, was 21.
   it('is 30 seconds a turn, fresh each turn', () => {

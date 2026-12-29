@@ -1,5 +1,5 @@
 // THE DESKTOP MOUSE AND KEYBOARD in the built game (Steam pass D2 + D3, 2026-12-16;
-// docs/DESKTOP-STEAM.md). web/tests/desk-mouse.test.ts and desk-keys.test.ts pin the rules; this
+// docs/look/DESKTOP-STEAM.md). web/tests/desk-mouse.test.ts and desk-keys.test.ts pin the rules; this
 // suite proves them where the player meets them, at 1920x1080 with a mouse:
 //   - every key answers the mouse with the same warm step and no frame;
 //   - dragging or double-clicking paints no text selection; a right-click never opens the browser's

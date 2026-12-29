@@ -1,5 +1,5 @@
 /**
- * Territory challenge copy (docs/TERRITORY-CHALLENGES.md).
+ * Territory challenge copy (docs/online/TERRITORY-CHALLENGES.md).
  *
  * It lives in the online layer, beside `seed-icon.ts`, because that is where Territory's own words
  * live. One sentence per state, one primary key, and the same words on the map, the sheet and the

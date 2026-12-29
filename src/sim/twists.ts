@@ -1,4 +1,4 @@
-// TEN IDEAS, the seven a bot can try (docs/MODE-IDEAS.md; owner, 2026-12-25: "explore another 10 ideas ... so we pick
+// TEN IDEAS, the seven a bot can try (docs/history/MODE-IDEAS.md; owner, 2026-12-25: "explore another 10 ideas ... so we pick
 // best 1-3"). Each is plain FUTASAKU with one twist laid over it from outside: the engine and the game's bots are only read.
 //   npx tsx src/sim/twists.ts --twist=fall --from=0 --games=10 [--w=1 --w1=0] [--slip=0.85]   one JSON line per match
 //   npx tsx src/sim/twists.ts --twist=puzzles --from=0 --games=10

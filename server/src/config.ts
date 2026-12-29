@@ -78,7 +78,7 @@ export type ServerConfig = {
    */
   alertEmail?: { key: string | null; to: string | null; from: string } | null;
   /**
-   * Player ids allowed to call the `/v1/admin/*` endpoints (docs/ADMIN.md).
+   * Player ids allowed to call the `/v1/admin/*` endpoints (docs/online/ADMIN.md).
    *
    * The check is SERVER-SIDE on every admin request, against the authenticated player's id — never
    * a client flag, a URL path, or an email. The allow-list is read from the `ADMIN_PLAYER_IDS`
@@ -137,7 +137,7 @@ export const CUSTOM_DOMAIN_CORS_ORIGINS: readonly string[] = Object.freeze([
  * `CORS_ORIGINS` (comma-separated ORIGINS) still overrides this whole list when it is set — use it
  * to add or remove a domain later without a rebuild:
  *   CORS_ORIGINS=https://severgrow.github.io,https://www.futasaku.com,https://futasaku.com
- * Format: scheme + host + optional port, NO path, NO trailing slash. See docs/CUSTOM-DOMAIN.md.
+ * Format: scheme + host + optional port, NO path, NO trailing slash. See docs/publish/CUSTOM-DOMAIN.md.
  */
 export const DEFAULT_PRODUCTION_CORS_ORIGINS: readonly string[] = Object.freeze([
   PRODUCTION_CORS_ORIGIN,
@@ -187,7 +187,7 @@ export const adminPlayerIdsFromEnv = (): string[] => {
 /**
  * SKIN OWNERSHIP SWITCH (owner, 2026-12-03: "Build now, switch on with payments"). OFF unless
  * `SKIN_OWNERSHIP_ENFORCED` is 1 / true / on / yes. Off: a save of a set the player does not own is
- * accepted exactly as before and logged. On: it is refused with SKIN_NOT_OWNED (docs/SKINS.md).
+ * accepted exactly as before and logged. On: it is refused with SKIN_NOT_OWNED (docs/game/SKINS.md).
  */
 export const skinOwnershipEnforcedFromEnv = (): boolean =>
   /^(1|true|on|yes)$/i.test(readEnv('SKIN_OWNERSHIP_ENFORCED')?.trim() ?? '');
@@ -242,7 +242,7 @@ const normalizeCorsOrigin = (entry: string): string | null => {
   } catch {
     return null;
   }
-  // THE APPS (0.9, docs/APPS.md): the iPhone app's WebView sends `Origin: capacitor://localhost`.
+  // THE APPS (0.9, docs/publish/APPS.md): the iPhone app's WebView sends `Origin: capacitor://localhost`.
   // Only that exact app origin is accepted from a non-web scheme, and only when it is LISTED: nothing
   // changes until `CORS_ORIGINS` names it. (`new URL` gives such schemes an opaque "null" origin, so
   // the origin is written out here.) The Android app's WebView sends an ordinary https origin.

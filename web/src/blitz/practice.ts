@@ -2,7 +2,7 @@
 // uses lives in `logic/blitz.ts` so the ladder, the clock value and the board pick are unit-tested
 // without a browser.
 //
-// 0.82 REMODEL (owner, 2026-11-06, docs/HANDOFF-0.82-BLITZ.md): the clock is an LED stopwatch in the
+// 0.82 REMODEL (owner, 2026-11-06, HANDOFF-0.82-BLITZ.md): the clock is an LED stopwatch in the
 // cockpit (`blitz/timer.ts`), 30 s a turn, fresh each turn. It shows MY time on my turn and THEIR
 // time while their turn is being played, so both players' pressure is visible. At 00:00 my turn ends
 // on its own (draw, stop, throw the lowest card): the match goes on. The time left at the end of each

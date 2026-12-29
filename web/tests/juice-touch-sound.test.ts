@@ -1,4 +1,4 @@
-// JUICE PASS 3: CARDS AND PILES ANSWER THE TOUCH (owner, 2026-12-15; docs/JUICE-PLUS.md). With the
+// JUICE PASS 3: CARDS AND PILES ANSWER THE TOUCH (owner, 2026-12-15; docs/look/JUICE-PLUS.md). With the
 // recorded sounds a touch on a card or a pile was silent: the card's pick only played on the lift
 // (the click), a beat after the finger landed, and a drag never played it at all. On /test the
 // finger's touch-down plays the card's own sound at once (the click then does not repeat it), and a

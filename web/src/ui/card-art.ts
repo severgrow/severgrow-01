@@ -7,7 +7,7 @@
 // why the table had to move out of it (the replay is loaded on channels that never mount the card
 // UI, and importing `player/cards.ts` there would have started a card-art preload for them).
 //
-// There is no card-skin system yet (docs/CARD-SKIN-PERSPECTIVE.md: your hand reads your skin, the
+// There is no card-skin system yet (docs/look/CARD-SKIN-PERSPECTIVE.md: your hand reads your skin, the
 // opponent's hands and the piles read theirs — future work). `cardArtUrl` is the single seam such a
 // skin plugs into, and `setCardFaceArt` is how it would do that: today nothing calls it, so every
 // URL below is the shipped asset and the behaviour is byte-identical.
@@ -46,7 +46,7 @@ export const cardArtUrl = (face: CardFace): string => faceArt[face];
 export const cardArtUrls = (): string[] => CARD_FACES.map(cardArtUrl);
 
 /**
- * The seam a future card skin plugs into (docs/CARD-SKIN-PERSPECTIVE.md). `null` restores the
+ * The seam a future card skin plugs into (docs/look/CARD-SKIN-PERSPECTIVE.md). `null` restores the
  * shipped art. Not called anywhere yet — the perspective (your skin vs theirs vs the piles') has to
  * be decided per viewer first, so no caller exists until that lands.
  */

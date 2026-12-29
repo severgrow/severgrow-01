@@ -424,7 +424,7 @@ export function mountMatchRender(app: MatchRenderHooks) {
    */
   /**
    * Overhaul item 16: ambient life, quiet while moves animate (so cuts read clearly) and while a
-   * veil covers the board. MEASURED (docs/PERF-THERMAL.md): the ambient layer was invalidating SVG
+   * veil covers the board. MEASURED (docs/history/PERF-THERMAL.md): the ambient layer was invalidating SVG
    * geometry ~120 times a second on the FINISH CARD, where the match behind the card is only a
    * blurred light — pure heat for pixels no one can see. Part of every board render; also called
    * ALONE when a veil covers the board (main.ts): quieting it needs no other redraw.

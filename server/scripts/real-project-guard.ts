@@ -16,7 +16,7 @@ export const requireRealProjectOptIn = (script: string): void => {
   if (realProjectAllowed()) return;
   console.error(
     `SKIPPED ${script}: it sends traffic to the real Supabase project and uses its quota.\n` +
-      `Run it on purpose with ${REAL_PROJECT_ENV}=1 (see docs/BACKEND.md "Tests and the Supabase quota").`,
+      `Run it on purpose with ${REAL_PROJECT_ENV}=1 (see docs/online/BACKEND.md "Tests and the Supabase quota").`,
   );
   process.exit(3);
 };

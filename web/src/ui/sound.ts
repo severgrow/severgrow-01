@@ -104,7 +104,7 @@ export const soundRemoved = (): boolean => SOUND_REMOVED && soundTestMode() === 
 const STEP_BACK: Partial<Record<PaletteName, number>> = { win: 1300, winGrand: 1500, lose: 1200, drawGame: 1000, bloomGrand: 1200, blast: 1200 };
 
 /**
- * The game's music, as this engine sees it (music/player.ts; docs/MUSIC-ENGINE.md). The engine only
+ * The game's music, as this engine sees it (music/player.ts; docs/look/MUSIC-ENGINE.md). The engine only
  * tells it where to play, whether to, and what the match is doing; without one, Music does nothing.
  */
 export type MusicLayer = {

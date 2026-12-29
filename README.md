@@ -15,11 +15,11 @@ Read **[AGENTS.md](AGENTS.md)** before changing anything. It is the authoritativ
 | Materials, controls, motion and accessibility | [Visual conventions](docs/VISUAL-CONVENTIONS.md) |
 | CI, staging, promotion and rollback | [Release flow](docs/RELEASE-FLOW.md) |
 | Every doc, grouped | [Docs index](docs/README.md) |
-| The 0.9 foundation: what changed, measurements, the way back | [Foundation 0.9](docs/FOUNDATION-0.9.md) |
-| iPhone and Android apps | [Apps](docs/APPS.md) |
-| Online client and server | [Online](docs/ONLINE.md), [backend](docs/BACKEND.md) |
-| Planet rendering and interaction | [Planet](docs/PLANET.md) |
-| Levels 1-10 and onboarding | [Lesson scripts](docs/LESSON-SCRIPTS.md), [campaign](docs/CAMPAIGN.md) |
+| The 0.9 foundation: what changed, measurements, the way back | [Foundation 0.9](docs/history/FOUNDATION-0.9.md) |
+| iPhone and Android apps | [Apps](docs/publish/APPS.md) |
+| Online client and server | [Online](docs/ONLINE.md), [backend](docs/online/BACKEND.md) |
+| Planet rendering and interaction | [Planet](docs/online/PLANET.md) |
+| Levels 1-10 and onboarding | [Lesson scripts](docs/game/LESSON-SCRIPTS.md), [campaign](docs/game/CAMPAIGN.md) |
 
 ## Local development
 
@@ -52,7 +52,7 @@ For UI changes, run the relevant suites in `web/e2e/`, listed in the release gui
 
 ## Protected foundations
 
-`v0.81` identifies the verified foundation at `65d78bf1`. The original 0.8 source is preserved as `v0.8-preserved-20261106` at `15f80b7c`. The last commit before the 0.9 foundation pass is `515fbc6c`; [FOUNDATION-0.9.md](docs/FOUNDATION-0.9.md) says how to go back to it. Keep these fixed.
+`v0.81` identifies the verified foundation at `65d78bf1`. The original 0.8 source is preserved as `v0.8-preserved-20261106` at `15f80b7c`. The last commit before the 0.9 foundation pass is `515fbc6c`; [FOUNDATION-0.9.md](docs/history/FOUNDATION-0.9.md) says how to go back to it. Keep these fixed.
 
 Engine state and replay logic live in `src/engine/`; browser presentation in `web/src/`; online authority in `server/`. Keep rules deterministic, presentation separate and saves compatible. Player-facing names are Grow, Bloom, Bomb and Blast. Legacy ids (`Sprout`, `PlayFruit`, `MegaBomb`, `severgrow.*`) remain compatibility contracts.
 

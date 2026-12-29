@@ -13,11 +13,11 @@ The game site stays on GitHub Pages. The API runs as a **Supabase Edge Function*
 | --- | --- |
 | Edge Function | `https://wbfrbeedlvjercrukngn.supabase.co/functions/v1/duel` |
 | Health | `…/duel/v1/health` (add `?db=1` for a real database ping **and** the pooler diagnostic) |
-| CORS | Allow-list, defaulting to `https://severgrow.github.io` (no path on the origin). Add a custom domain without a rebuild via the comma-separated `CORS_ORIGINS` Edge secret — see [`CUSTOM-DOMAIN.md`](CUSTOM-DOMAIN.md) |
+| CORS | Allow-list, defaulting to `https://severgrow.github.io` (no path on the origin). Add a custom domain without a rebuild via the comma-separated `CORS_ORIGINS` Edge secret — see [`CUSTOM-DOMAIN.md`](publish/CUSTOM-DOMAIN.md) |
 | JWT gate | **Off** — guests use our own bearer tokens, not Supabase Auth |
 
 **Current status (2026-10-12):** full `duel` Edge Function is live via CLI deploy (`verify_jwt` off, CORS locked to the GitHub Pages origin). Health is not a stub; `?db=1` returns `db.ok`; `npm run server:smoke` against the deployed URL passed. Redeploy after server changes with the CLI steps below (needs `SUPABASE_ACCESS_TOKEN` or `npx supabase login`).
-> Moving the site to a **custom domain** (still GitHub Pages, Cloudflare as DNS) needs one Edge secret and no rebuild: see [`CUSTOM-DOMAIN.md`](CUSTOM-DOMAIN.md).
+> Moving the site to a **custom domain** (still GitHub Pages, Cloudflare as DNS) needs one Edge secret and no rebuild: see [`CUSTOM-DOMAIN.md`](publish/CUSTOM-DOMAIN.md).
 
 ## One-time: put the database secret on the Edge Function
 
@@ -139,7 +139,7 @@ secret so a fresh isolate picks it up.
 
 ## Ranked: migration 0039 + bundle (2026-12-27)
 
-Additive and safe in either order (docs/RANKED.md; owner: "Yes, on test"). `deploy-server.yml` does both.
+Additive and safe in either order (docs/game/RANKED.md; owner: "Yes, on test"). `deploy-server.yml` does both.
 
 1. `server/migrations/0039_ranked.sql`: three new tables (RLS on) and `matches.ranked`, false for every other match.
 2. The rebuilt bundle adds `/v1/ranked/*`, `ranked` in `/v1/health` features and the error `ACCOUNT_NEEDED`. It also
@@ -165,7 +165,7 @@ played and put the game in the background.
 
 ## Skin ownership: migration 0037 + bundle (2026-12-03)
 
-Additive and safe in either order (docs/SKINS.md "Ownership (server)"):
+Additive and safe in either order (docs/game/SKINS.md "Ownership (server)"):
 
 1. Apply `server/migrations/0037_skin_ownership.sql` (one new table, RLS on). `deploy-server.yml`
    does it (see "Database migrations are applied on every server run"); by hand: `npm run server:migrate`.
@@ -201,7 +201,7 @@ Per-IP limits are **NAT-friendly** because a household / cafe / office / mobile 
 public IP. The **per-player** limits (keyed by each player's token) are the real anti-abuse control
 and stay tight. The client IP is read from `cf-connecting-ip` (Cloudflare-protected), then
 `x-real-ip`, then the leftmost *public* `x-forwarded-for` entry — real players are never dumped into
-a shared `unknown` bucket. See [`BACKEND.md`](BACKEND.md#rate-limits-nat-friendly) for the full model.
+a shared `unknown` bucket. See [`BACKEND.md`](online/BACKEND.md#rate-limits-nat-friendly) for the full model.
 
 Every limit is overridable with an Edge Function secret/env var; the code default is the value in
 brackets. Set only the ones you want to change:
@@ -436,4 +436,4 @@ row it creates.
 
 ## Security reminder (P-21)
 
-Every new table must enable RLS and `revoke all from anon, authenticated` in the same migration. Supabase grants those roles full access by default. See `docs/BACKEND.md` and `docs/ONLINE-PLAN.md`.
+Every new table must enable RLS and `revoke all from anon, authenticated` in the same migration. Supabase grants those roles full access by default. See `docs/online/BACKEND.md` and `docs/history/ONLINE-PLAN.md`.

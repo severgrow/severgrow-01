@@ -36,7 +36,7 @@ export const STUDIO_PATHS = Object.freeze([
   'scripts/studio-export.ts',
   'scripts/studio-find.ts',
   'scripts/build-studio.mjs',
-  'docs/CONTENT-STUDIO.md',
+  'docs/tools/CONTENT-STUDIO.md',
 ]);
 
 export const isStudioPath = (file) => STUDIO_PATHS.some((p) => (p.endsWith('/') ? file.startsWith(p) : file === p));

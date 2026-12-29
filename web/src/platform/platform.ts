@@ -1,4 +1,4 @@
-// WHERE THE GAME RUNS (0.9, docs/APPS.md). FUTASAKU is one web game shipped three ways: the website
+// WHERE THE GAME RUNS (0.9, docs/publish/APPS.md). FUTASAKU is one web game shipped three ways: the website
 // (a browser tab or the Home Screen app) and, later, the iPhone and Android app shells (Capacitor:
 // the same game bundled inside a native WebView). Everything that must differ between those lives
 // HERE, so the rest of the game asks one question instead of reading `location` or sniffing devices.
@@ -41,7 +41,7 @@ type ShellAudio = { otherAudioPlaying?: () => Promise<{ playing?: unknown } | un
  * Is the phone already playing something of the player's own (their music, a podcast)? (owner,
  * 2026-12-13: "If possible detect if device is playing music from different apps".) A browser never
  * tells a page what other apps are doing, so the website's answer is null: cannot know. An app
- * shell answers through its own small plugin, `FutasakuAudio.otherAudioPlaying()` (docs/APPS.md
+ * shell answers through its own small plugin, `FutasakuAudio.otherAudioPlaying()` (docs/publish/APPS.md
  * says what each phone asks). No plugin, a failure or a strange answer is also "cannot know".
  */
 export const otherAudioPlaying = async (scope: object = globalThis): Promise<boolean | null> => {

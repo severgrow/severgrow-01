@@ -1,4 +1,4 @@
-// RANKED on the server (owner, 2026-12-27: "Yes, on test"; docs/RANKED.md): the search, the live match it
+// RANKED on the server (owner, 2026-12-27: "Yes, on test"; docs/game/RANKED.md): the search, the live match it
 // makes, and the rating written once when that match ends. Memory stores and a fake clock; the same
 // behaviour on real Postgres is ranked-postgres.integration.test.ts.
 import { describe, expect, it } from 'vitest';

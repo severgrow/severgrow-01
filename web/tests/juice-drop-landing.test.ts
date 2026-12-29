@@ -1,4 +1,4 @@
-// JUICE PASS 6: THE DROP LANDS FROM THE FINGER (owner, 2026-12-15; docs/JUICE-PLUS.md). A dragged Grow
+// JUICE PASS 6: THE DROP LANDS FROM THE FINGER (owner, 2026-12-15; docs/look/JUICE-PLUS.md). A dragged Grow
 // used to vanish where it was released (the ghost was removed) and the stone appeared in its hex. On
 // /test the card flies the last bit from the finger into the hex, shrinking to the hex and fading as
 // the tile's own landing plays under it. A move that still asks to confirm keeps today's behaviour,

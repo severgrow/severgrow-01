@@ -162,7 +162,7 @@ const buildRuntime = async (): Promise<EdgeRuntime> => {
   // else the project's service-role key (it never leaves the server; a MAC does not reveal its key).
   const economy = new WorldEconomyService(economyStore, live.storage, () => Date.now(), {
     resumeSecret: Deno.env.get('SEED_PROOF_SECRET') ?? Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? null,
-    // Skin ownership (docs/SKINS.md): off unless SKIN_OWNERSHIP_ENFORCED is set; switch on with payments.
+    // Skin ownership (docs/game/SKINS.md): off unless SKIN_OWNERSHIP_ENFORCED is set; switch on with payments.
     skinOwnershipEnforced: skinOwnershipEnforcedFromEnv(),
   });
   // Practice streaks (0028) and the stored country (0031): both read/written by the profile sheet.
@@ -179,7 +179,7 @@ const buildRuntime = async (): Promise<EdgeRuntime> => {
     // Missing values just mean the browser falls back to polling (P-11); no failure either way.
     ...(broadcaster ? { broadcaster } : {}),
   });
-  // Accounts (docs/ACCOUNTS.md): Supabase injects SUPABASE_URL / SUPABASE_ANON_KEY / SUPABASE_SERVICE_ROLE_KEY.
+  // Accounts (docs/online/ACCOUNTS.md): Supabase injects SUPABASE_URL / SUPABASE_ANON_KEY / SUPABASE_SERVICE_ROLE_KEY.
   const supaUrl = Deno.env.get('SUPABASE_URL') ?? '';
   const supaKey = Deno.env.get('SUPABASE_ANON_KEY') ?? '';
   const accounts = createAccountsRouter({
@@ -196,7 +196,7 @@ const buildRuntime = async (): Promise<EdgeRuntime> => {
   });
   // Anonymous speed reports (speed/speed.ts): one store for the route and the admin summary.
   const speedStore = postgresSpeedStore(pool);
-  // Ranked (docs/RANKED.md): its own search and tables; the match it makes is an ordinary live duel.
+  // Ranked (docs/game/RANKED.md): its own search and tables; the match it makes is an ordinary live duel.
   const ranked = new RankedService({ store: postgresRankedStore(pool), storage: live.storage, live: live.service, server: edgeConfig, liveConfig: DEFAULT_LIVE_CONFIG,
     now: () => service.serverNow(), ...(live.notifier ? { notifier: live.notifier } : {}) });
   const app = createFetchApp({ service, config: edgeConfig, logger: log, country: countryStore, card: {

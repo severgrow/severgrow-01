@@ -1,4 +1,4 @@
-// JUICE PASS 5: PREVIEW WHILE DRAGGING (owner, 2026-12-15; docs/JUICE-PLUS.md). Hovering a legal hex
+// JUICE PASS 5: PREVIEW WHILE DRAGGING (owner, 2026-12-15; docs/look/JUICE-PLUS.md). Hovering a legal hex
 // with a dragged card shows the same ghosts and cut marks a tap would. The preview must be the move
 // the DROP would play: one function picks it for both.
 import { describe, expect, it } from 'vitest';

@@ -52,7 +52,7 @@ export const ALTERNATE_OPENINGS: Readonly<Record<string, AlternateOpening>> = Ob
 
 /**
  * RETIRED OPENINGS (2026-11-12): an opening a level SHIPPED with before a later fix — a duplicate board
- * re-authored, or a seed re-picked so the shipped deal fits the level's role (docs/CAMPAIGN-71-100.md).
+ * re-authored, or a seed re-picked so the shipped deal fits the level's role (docs/game/CAMPAIGN-71-100.md).
  * The verifier tries these after the current opening and the /2/ alternate, so a win earned on the old
  * opening still pays. A level may collect several over time. Never used to open a new match.
  */

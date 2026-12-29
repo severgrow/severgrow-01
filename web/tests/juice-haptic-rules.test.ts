@@ -1,4 +1,4 @@
-// JUICE PASS 2: EVERY BUZZ OBEYS THE HOUSE RULE (owner, 2026-12-15; docs/JUICE-PLUS.md). The rule is
+// JUICE PASS 2: EVERY BUZZ OBEYS THE HOUSE RULE (owner, 2026-12-15; docs/look/JUICE-PLUS.md). The rule is
 // the owner's LIGHT AND RARE (2026-11-05): every pulse at most 24 ms, every pattern under a quarter
 // second, and only while sound is on (2026-12-01). Two places broke it: a Big cut buzzed [30, 40, 60]
 // and the live-duel layer called the phone directly, past the sound gate. On /test every buzz now

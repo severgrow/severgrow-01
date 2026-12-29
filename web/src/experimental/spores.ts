@@ -1,4 +1,4 @@
-// EXPERIMENTAL: the Spores screen (docs/SPORES.md). The match's own board (board-host.ts: rich soil is
+// EXPERIMENTAL: the Spores screen (docs/game/SPORES.md). The match's own board (board-host.ts: rich soil is
 // the game's gold frame) and card faces; the rules are src/spores/. The page picks the hidden run
 // seed; the run is saved after every move (this browser only), so a reload continues it.
 import { HAND_TABLE, SporesError, applyRun, network, newRun, scoreHand } from '../../../src/spores/index.js';

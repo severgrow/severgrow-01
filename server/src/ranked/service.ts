@@ -1,4 +1,4 @@
-// RANKED — the search, the match it makes, and what it did to your rank (docs/RANKED.md).
+// RANKED — the search, the match it makes, and what it did to your rank (docs/game/RANKED.md).
 //
 // A ranked match is an ordinary live duel (live/service.ts owns its clock, its autoplay and its ending);
 // only how it starts and what its result is for are new. The rating is written once per match, the first

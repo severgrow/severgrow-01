@@ -1,4 +1,4 @@
-// Poker duel (docs/POKER.md): rounds, Grow, folding, showdown, claiming, the duel result.
+// Poker duel (docs/game/POKER.md): rounds, Grow, folding, showdown, claiming, the duel result.
 import { describe, expect, it } from 'vitest';
 import { allCoords, coordKey } from '../../src/engine/board.js';
 import { PokerError, apply, duelResult, legalActions, newDuel, viewFor } from '../../src/poker/index.js';

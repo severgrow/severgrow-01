@@ -1,5 +1,5 @@
 // Seeds and world — the economy, the shared map, the world-growth replay, and the owner's two test
-// edits (give/take Seeds, set a tile's owner; docs/ADMIN.md §3a, in ./edit.ts).
+// edits (give/take Seeds, set a tile's owner; docs/online/ADMIN.md §3a, in ./edit.ts).
 //
 // The map is this dashboard's OWN lightweight drawing (the game's world-map view is not reused or
 // restyled — another worker owns that file). It draws the frozen v1 landmass from the cell ids the

@@ -297,7 +297,7 @@ export const postgresWorldEconomyStore = (pool: PgPool): WorldEconomyStore => {
     // statement one snapshot), and a claim writer bumps the revision and inserts the claim in one
     // transaction, so the pair still always matches: both or neither. The revision rides on every row;
     // the left join keeps one row (with no claim) for an empty map. The owner's highest settled
-    // Campaign level is the same lateral as before: the level id stays OPAQUE here (docs/ADMIN.md and
+    // Campaign level is the same lateral as before: the level id stays OPAQUE here (docs/online/ADMIN.md and
     // tests/campaign/isolation.test.ts), parsed from the recorded `campaign:c<chapter>-<level>` key.
     const result = await pool.query(`select (select revision from world_meta where version = 1) as revision,
                     c.cell_id, c.owner_id, c.claimed_at, c.owner_name, c.owner_level${colourTable ? ', c.colour_id' : ''}${skinTable ? ', c.skin_id' : ''}

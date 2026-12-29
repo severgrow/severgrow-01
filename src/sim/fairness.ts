@@ -3,7 +3,7 @@
 // Layout fairness per level: the same bot in both seats on the level's own board, the deal varied
 // (seed + 7919·i). Seat 1 is always the bot's seat in the campaign, so `botSeat` is the share of
 // decided games the bot's side wins. An even board reads near 50%; an `uneven: 'bot'` board must read
-// 55-70% (up to 80% when `harsh`), an `uneven: 'player'` board 30-45% (docs/CAMPAIGN-71-100.md).
+// 55-70% (up to 80% when `harsh`), an `uneven: 'player'` board 30-45% (docs/game/CAMPAIGN-71-100.md).
 // One JSON line per level.
 import { CAMPAIGN_LEVELS } from '../campaign/index.js';
 import type { BotLevel } from '../bots/levels.js';

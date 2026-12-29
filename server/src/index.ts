@@ -51,11 +51,11 @@ export const startServer = async (options: { port?: number } = {}): Promise<{ po
     ...DEFAULT_SERVER_CONFIG,
     ...corsOriginsFromEnv(),
     // The dev/prod Node server reads the same allow-list the Edge entry does, so a second admin
-    // needs only the env var set (docs/ADMIN.md) — never a code change.
+    // needs only the env var set (docs/online/ADMIN.md) — never a code change.
     adminPlayerIds: Object.freeze(adminPlayerIdsFromEnv()),
   };
   const { storage, description } = buildStorage();
-  const live = await wireLiveNode(storage, config, databaseUrlFromEnv()); // live duels: docs/LIVE.md
+  const live = await wireLiveNode(storage, config, databaseUrlFromEnv()); // live duels: docs/online/LIVE.md
   const isMemory = storage instanceof MemoryStorage;
   const memoryFeedback = isMemory ? new MemoryFeedbackStore() : null;
   // Anonymous speed reports (speed/speed.ts): one store shared by the route and the admin summary.
@@ -78,7 +78,7 @@ export const startServer = async (options: { port?: number } = {}): Promise<{ po
   const countryStore = isMemory ? memoryCountryStore() : postgresCountryStore(poolFromUrl(databaseUrlFromEnv()!));
   const achievementsOf = achievementsCount(live.storage, economy);
   const service = new MatchService({ storage: live.storage, config, economy, streaks: streakStore, country: countryStore });
-  // The admin router (docs/ADMIN.md) shares the dev server's OWN in-memory stores, so the dashboard
+  // The admin router (docs/online/ADMIN.md) shares the dev server's OWN in-memory stores, so the dashboard
   // shows the same reports/matches the running server serves. Postgres deployments get the SQL store.
   const admin = await adminRouterNode({
     storage,

@@ -1,4 +1,4 @@
-// WEB PUSH, WITH NOTHING BUT WEBCRYPTO ("Your move" notifications, docs/YOUR-MOVE-PUSH.md; built
+// WEB PUSH, WITH NOTHING BUT WEBCRYPTO ("Your move" notifications, docs/online/YOUR-MOVE-PUSH.md; built
 // behind a switch 2026-12-20, NOT wired into any route until the owner's keys and "go" exist).
 //
 // Two standards, both done here with the runtime's own `crypto.subtle` (Node 22+ and the Deno Edge

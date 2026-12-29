@@ -1,4 +1,4 @@
-// JUICE PASS 1: the apps tap with the phone's own haptics (/test and test app builds; docs/JUICE-PLUS.md).
+// JUICE PASS 1: the apps tap with the phone's own haptics (/test and test app builds; docs/look/JUICE-PLUS.md).
 // The one buzz door (`vibrate`, ui/sound.ts) hands a pattern here first. Inside an iPhone or Android
 // app with Capacitor's Haptics plugin, each pulse becomes one native tap at its own moment, its
 // weight picked by the pulse's length; the pauses are only gaps. Anywhere else nothing happens here

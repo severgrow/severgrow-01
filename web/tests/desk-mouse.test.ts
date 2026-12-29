@@ -1,4 +1,4 @@
-// The desktop mouse (Steam pass D2, 2026-12-16; docs/DESKTOP-STEAM.md): one hover language for every
+// The desktop mouse (Steam pass D2, 2026-12-16; docs/look/DESKTOP-STEAM.md): one hover language for every
 // key, right-click as cancel with no browser menu inside the game, no stray text selection, and a
 // FUTASAKU tooltip (the key's words and its key cap) in place of the browser's grey box.
 import { readFileSync } from 'node:fs';

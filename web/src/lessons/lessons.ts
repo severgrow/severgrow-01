@@ -6,7 +6,7 @@
 //   * `suggestMove`  — the one move the light points at right now (always a legal move);
 //   * `lessonBeat`   — what the glass window says and what is lit.
 // So any other legal move keeps working: the next beat is simply read from wherever the game now is.
-// docs/LESSON-SCRIPTS.md is the same script in prose; the tests keep them in step.
+// docs/game/LESSON-SCRIPTS.md is the same script in prose; the tests keep them in step.
 import {
   apply, coordKey, hexDistance, homeCoord, isStrangled, legalActions, neighbors, parseKey, viewFor,
 } from '../../../src/engine/index.js';
@@ -55,7 +55,7 @@ export type Lesson = {
    * `free`: a real game from scratch — the engine's own deal on the campaign level's board (level
    * 9 pins its deal so its Throw-pile sentence is true), the real bot, every legal move, played to
    * a real result. The live display still coaches each action as it happens. Only level 9
-   * (`docs/LESSON-SCRIPTS.md`).
+   * (`docs/game/LESSON-SCRIPTS.md`).
    */
   kind?: 'guided' | 'free';
   /** A guided lesson's authored opening; a free lesson has none (its deal is fixed separately). */

@@ -1,4 +1,4 @@
-// JUICE PASS 14: the last cards of the deck build tension (docs/JUICE-PLUS.md). A draw that
+// JUICE PASS 14: the last cards of the deck build tension (docs/look/JUICE-PLUS.md). A draw that
 // leaves 3, 2 or 0 cards taps on the closing-in voice (`closing`: wood, up the key), a note higher and louder each time; 1 left
 // is the existing last-card chime's moment (app/hand.ts) and is not ticked over. Emptying the deck
 // adds a light buzz.

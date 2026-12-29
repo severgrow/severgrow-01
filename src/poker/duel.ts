@@ -1,4 +1,4 @@
-// Poker duel (docs/POKER.md): setup, the round flow, staking, showdown and claiming.
+// Poker duel (docs/game/POKER.md): setup, the round flow, staking, showdown and claiming.
 // Pure and deterministic: all randomness comes from the duel seed.
 import { CENTRE, DIRECTIONS } from '../engine/constants.js';
 import { allCoords, coordKey, hexDistance, isAdjacent, mirror, neighbors, parseKey, scaleCoord } from '../engine/board.js';
@@ -27,7 +27,7 @@ export const HEX_KEYS: readonly string[] = Object.freeze(allCoords(RADIUS).map(c
 
 const other = (p: Player): Player => (p === 0 ? 1 : 0);
 
-/** The numbered board with both start pairs (docs/POKER.md, Setup). */
+/** The numbered board with both start pairs (docs/game/POKER.md, Setup). */
 export const makeBoard = (seed: number): Record<string, PHex> => {
   const rng = mulberry32(deriveSeed(seed, BOARD_STREAM));
   const board: Record<string, PHex> = {};
@@ -273,7 +273,7 @@ export const viewFor = (s: DuelState, me: Player): PView => ({
 
 export type DuelResult = { winner: Player | null; totals: [number, number]; tiles: [number, number] };
 
-/** Totals, then tiles, then a draw (docs/POKER.md, Winning the duel). */
+/** Totals, then tiles, then a draw (docs/game/POKER.md, Winning the duel). */
 export const duelResult = (board: Record<string, PHex>): DuelResult => {
   const totals: [number, number] = [0, 0];
   const tiles: [number, number] = [0, 0];

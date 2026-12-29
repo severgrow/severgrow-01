@@ -1,8 +1,8 @@
-// JUICE PASS 7: GOOD MOVES IN A ROW BUILD UP (owner, 2026-12-15; docs/JUICE-PLUS.md). Nothing carried
+// JUICE PASS 7: GOOD MOVES IN A ROW BUILD UP (owner, 2026-12-15; docs/look/JUICE-PLUS.md). Nothing carried
 // from one good turn to the next. On /test, a turn of yours with a cut, a take or a Bloom is a good
 // turn; from the second good turn IN A ROW a small glass note follows it, one step higher each time,
 // capped. A quiet turn of yours (no cut, take or Bloom) starts the count again. The landing's own
-// note is never moved: its pitch is the card's value (docs/audio/SOUND-AUDIT-2026-12.md); this note's
+// note is never moved: its pitch is the card's value (docs/look/audio/SOUND-AUDIT-2026-12.md); this note's
 // pitch is a count, which the sound rules allow.
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';

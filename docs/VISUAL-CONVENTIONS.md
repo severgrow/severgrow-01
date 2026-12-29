@@ -3,7 +3,7 @@
 Current shared finish, 28 October 2026. Applies to future UI work and to the five changes in this pass.
 
 - **Logo:** use the owner-approved primary vector through the shared branding helpers. Preserve
-  its proportions and the existing surface alignment. See [BRAND.md](BRAND.md) for the master,
+  its proportions and the existing surface alignment. See [BRAND.md](look/BRAND.md) for the master,
   generated app icons, card stamp, email and replay/export usage.
 
 - **Controls:** use the existing native button/hardware classes. A press uses the delegated native depth
@@ -59,9 +59,9 @@ push alone does not prove the Pages deployment has finished.
 - Physical phones and hosted production were not tested. GitHub Actions completion requires access
   unavailable in this environment; the normal release workflow runs after the release-branch push.
 
-Images: [selected card / phone](screens/instrument-polish/selected-card-phone.png),
-[selected card / desktop](screens/instrument-polish/selected-card-desktop.png),
-[Territory lighting](screens/instrument-polish/territory-phone.png).
+Images: selected card / phone,
+selected card / desktop,
+Territory lighting.
 
 
 ## Territory navigation update in this release
@@ -84,9 +84,9 @@ not just synthetic DOM events. Narrow 320px and landscape keyboard viewport chec
 phone testing remains unverified. All requested implementation is complete; publication is through
 normal CI/Pages and its completion is not inferred solely from the git push.
 
-Latest screenshots: [one menu and your land](screens/instrument-polish/territory-phone.png),
-[phone drawer](screens/instrument-polish/territory-menu-phone.png),
-[desktop drawer](screens/instrument-polish/territory-menu-desktop.png).
+Latest screenshots: one menu and your land,
+phone drawer,
+desktop drawer.
 
 Final TypeScript, futa04/futa05 production builds and asset-isolation checks passed (102/103 files). No server source, migration or Daily code changed in this pass.
 
@@ -169,7 +169,7 @@ anywhere else) - id remove and not add in new windoows iin future"*.
   gameplay error), mark it with a `/* divider-ok: <reason> */` comment at that rule and keep it to
   that one place — that exact marker is what `tests/window-dividers.test.ts` looks for, so prose
   explaining the reason is not enough on its own. The same rule, the marker and the guard are
-  stated in `docs/UX.md` and `docs/DECISIONS.md`.
+  stated in `docs/look/UX.md` and `docs/DECISIONS.md`.
 - **Buttons wear the game's button, not a frame.** A window's actions reuse the existing ghost /
   primary classes. No border ring of their own, no new button shape per dialog. A window action and
   a menu key of the same rank must look like siblings.
@@ -492,10 +492,10 @@ Source of truth is `web/src/ui/interface-motion.ts`:
   `:focus-visible` ring. Before this pass those two keys had no app focus style at all — the
   browser's own 3px ring — and a 1px border each.
 
-Images: [challenge](screens/glass/territory-challenge-390x844.png),
+Images: challenge,
 [profile](screens/glass/profile-390x844.png), and their before-shots
-[challenge](screens/glass/before-territory-challenge-390x844.png),
-[profile](screens/glass/before-profile-390x844.png).
+challenge,
+profile.
 
 ## Smoothness + efficiency pass — 2 November 2026
 

@@ -4,7 +4,7 @@
 //
 //   bots-v0.10  the ladder, levels 1-9
 //   bots-v0.11  (2026-11-04) a turn never ends without its grow (keeps-growing.ts), levels 1-9
-//   bots-v0.12  (2026-11-12) bots-v0.11 plus the rivals, levels 10-12 (docs/CAMPAIGN-71-100.md);
+//   bots-v0.12  (2026-11-12) bots-v0.11 plus the rivals, levels 10-12 (docs/game/CAMPAIGN-71-100.md);
 //               levels 1-9 play exactly as in bots-v0.11 (tests/bots/levels-frozen.test.ts)
 //   bots-v0.13  (2026-11-12) the rivals search like level 9 (same strength, a fraction of the cost);
 //               bots-v0.12's rivals are kept frozen (RIVAL_CONFIGS_V012) for its proofs

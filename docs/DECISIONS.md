@@ -212,7 +212,7 @@ circumcentre corners (median side ratio 1.124, worst 1.634); an evenly relaxed f
 centroid corners gives 1.054 / 1.175. The flat Territory map is laid on the planet tile for tile, so
 Territory's own selection and actions drive it unchanged. The twelve pentagons are black,
 uninhabitable ground. Only `/test/` (`FEATURES.planet`); live keeps the flat map. Details:
-[PLANET.md](PLANET.md).
+[PLANET.md](online/PLANET.md).
 
 ## 2026-11-03 — The projection stays one shared map; the release does nothing
 
@@ -419,7 +419,7 @@ is why the column no longer moves: measured at 390x844, PLAY's y is 568.06px bot
 layout (0.00px), and the beta line/logo are on the first frame instead of arriving last. The legacy
 channels keep the old gate; no skeleton state and no invented words are shown.
 
-**A filter never rides an animating element.** Owner rule, already in `docs/UX.md` and this file; this
+**A filter never rides an animating element.** Owner rule, already in `docs/look/UX.md` and this file; this
 pass found four violations and removed them: the idle hint's `brightness` on the hand, the Throw
 step's `grayscale` on every breathing card, the Bloom recipe's animated `drop-shadow`, and a primary
 key's `brightness` on press/hover. They now use opacity/colour/background. Measured on the Throw
@@ -497,11 +497,11 @@ The cost is honest: the PNG lives at the site root, so it resolves only when thi
 Between the push and the promote, real mail shows the alt-text wordmark — by design, not by accident.
 `/test/email/futasaku-wordmark.png` proves the file is published before the promote.
 
-Images: [confirmation](screens/email/confirmation.png),
-[images off](screens/email/confirmation-images-off.png), [320px](screens/email/confirmation-320.png),
-[recovery](screens/email/recovery.png), [magic link](screens/email/magic_link.png),
-[email change](screens/email/email_change.png), [invite](screens/email/invite.png),
-[reauthentication](screens/email/reauthentication.png).
+Images: confirmation,
+images off, 320px,
+recovery, magic link,
+email change, invite,
+reauthentication.
 
 ## 2026-11-02 — Windows keep no interior hairline divider
 
@@ -510,7 +510,7 @@ remove and not add in new widnows iin future".
 
 **The rule.** A window separates its rows and blocks with space, a size/weight step or a muted
 label, never with a 1px rule between them. The plate's own outer edge is the glass material and is
-not covered by this rule. The standing version lives in [UX.md](UX.md#design-rules), and
+not covered by this rule. The standing version lives in [UX.md](look/UX.md#design-rules), and
 `tests/window-dividers.test.ts` fails on a new directional hairline inside any window (or on a
 pseudo-element line, which is the same thing in another coat). A genuinely necessary divider is
 allowed only with a `divider-ok: <reason>` comment at the rule.
@@ -569,7 +569,7 @@ stripped. Bump `?v=` in `web/index.html` in the same commit whenever the picture
 
 ## 2026-10-15 — Seeds/world v1 implementation boundary
 
-The isolated `futa0.5-world-seeds` branch adds a server-owned Seeds ledger and a 183-cell shared world while preserving the current engine. No merge or deployment is included. The historical automatic map-award path is removed in source and historical owners are copied in the new migration. The online owner must coordinate schema, Edge and web activation so no old awards are missed between copy and cutover. Details: [WORLD-MAP.md](WORLD-MAP.md).
+The isolated `futa0.5-world-seeds` branch adds a server-owned Seeds ledger and a 183-cell shared world while preserving the current engine. No merge or deployment is included. The historical automatic map-award path is removed in source and historical owners are copied in the new migration. The online owner must coordinate schema, Edge and web activation so no old awards are missed between copy and cutover. Details: [WORLD-MAP.md](online/WORLD-MAP.md).
 
 One line each: where the brief left room, what was chosen and why.
 
@@ -706,7 +706,7 @@ One line each: where the brief left room, what was chosen and why.
 - Lab: one finger on empty space pans a zoomed board; one finger on a hex still taps or paints, as before.
 - Lab: "Homes: near centre" picks the pair about 4 steps apart (the shortest distance that gives no warning).
 - Lab: the "bots play each other" feature is called "Watch a game": green (my seat) and red each have a level; "Take over" hands green back to me; watched games are not counted in stats.
-- Thumb layout (TEST): the waitlist already existed as docs/LIST-TO-IMPLEMENT.md; it is renamed docs/WAITLIST.md ("Waiting for the locked beta") and every earlier test change is listed there with its date and commit.
+- Thumb layout (TEST): the waitlist already existed as LIST-TO-IMPLEMENT.md; it is renamed docs/history/WAITLIST.md ("Waiting for the locked beta") and every earlier test change is listed there with its date and commit.
 - Thumb layout: "phone" = touch screen (coarse pointer), portrait, at most 600px wide; the settings live in the test copy's own storage and appear in Settings under "Phone layout (test copy)".
 - Thumb layout: the cards are turned with the arc (a real fan: each card's top points away from the arc's centre); turning them less would shrink the visible slice under 40pt.
 - Thumb layout: when space runs out, the order of give is: slightly smaller cards, then the board's 44pt tiles (the dock may take up to 60% of the height), and only then the slice (never under 30pt). A normal hand (8 cards) keeps 40pt+ slices on a 360x640 phone; its tiles drop to about 38pt. A 10-card hand (Lab only) on 360x640 gets 32pt slices.
@@ -756,7 +756,7 @@ One line each: where the brief left room, what was chosen and why.
 - Step guidance v2: the "Tap to draw" / "Tap to take" chips are gone; the piles' glow, lift and ring say it. The big floating word became a small crafted plate: smoked glass with a fine rim in the step's colour (cream for Draw and Throw, moss green for Grow, ember for the opponent), a lit icon medallion (a card lifting off, a sprout, a card going down, an ember), a small line "Step 1 of 3" above the words, and three step pips (done, now, next). It lives at the top of the map's window, centred; if a tile, home, gold "2", highlight or the camera's controls are there, it moves down to the nearest free spot (empty hexes first). It enters with a fade, a 6px rise and the words' tracking settling, then one pass of light across the plate; the icon and the current pip breathe slowly. Crisp (100%) at first, 72% after 2.5 s; a tap hides it, 5 s of rest brings it back once. The chevron is gone (the piles' highlight points the way).
 - Font v2: the user didn't love Bricolage Grotesque + Figtree. New bake-off (E Fraunces Soft + Plus Jakarta Sans, F Manrope, G Outfit + Manrope, A, D). Winner E: a soft, slightly old-style serif for the headline words gives the crafted, organic indie feel (moss, trees, lava) without being cartoonish; Plus Jakarta Sans is modern, clean and very legible for text and every number (tabular figures; Fraunces has none, so it never shows numbers). Fraunces is instanced soft (SOFT 100, WONK off) at a display optical size. Body text 0.97rem.
 - Fonts are subset with hinting kept: without it, headless phone rendering spaced small text unevenly ("Thro w pile").
-- Typography v2 (test copy, the user's choice): Besley (display) + Commissioner (UI), scoped under html.test-typography-v2, set by the test-only font module; the live game keeps Alegreya Sans. Roles, weights, sizes and tokens: docs/ART.md.
+- Typography v2 (test copy, the user's choice): Besley (display) + Commissioner (UI), scoped under html.test-typography-v2, set by the test-only font module; the live game keeps Alegreya Sans. Roles, weights, sizes and tokens: docs/look/ART.md.
 - Commissioner has no tabular figures, so "Severor Numerals" was made from Commissioner Bold (OFL allows modified versions under another name): every digit gets the "0"'s width with its outline centred. It covers only digits and a few signs (unicode-range), so numbers are steady and letters stay Commissioner. All numbers use it at 700 (card numbers too; the brief allowed 650-700).
 - Typography v2 small corrections: tile numbers lowered 0.087em to the plate's optical centre (measured); the result title balances its lines and scales with clamp() (it left a lone "7!" at 390px); the welcome card's title is Besley (a heading); the sheets' section labels became small uppercase Commissioner labels (they read as labels, not headings); body text 1rem. No component dimensions changed.
 - Also fixed while auditing: the step plate now finds its spot again after a resize or rotation (it could sit off screen); on wide screens the slim header's menu button no longer sits on the score bar.
@@ -791,13 +791,13 @@ The owner now requests a larger board and instructions directly over its centre.
 Remove tile ownership symbols in Test2; existing Forest/Volcano artwork, networks, numbers and accessible descriptions communicate the position. Valid card-and-target Sprouts and completed legal Bloom shapes commit immediately, even with Confirm moves set to Always. Partial shapes and invalid targets spend nothing. Coach/accessibility placement previews still require choosing their highlighted position. Undo remains the safety mechanism. Main/Dev presentation and input policy, engine, bots, cards and save schema are unchanged. Preserve concurrent Main2.0 art/cache work when publishing; use existing exact-head CI and gated Pages, with no workflow or Main/Dev ref changes.
 
 ### 2026-10-12 — Tutorial v3: core run and extra lessons
-The owner approved splitting the tutorial: a short core run (goal, turn, one Bloom, take over, win, free turn) plus separate extra lessons (Strengthen, Bomb & Blast, Throw pile, Skip & last round, Buttons); one word list (Draw pile, Throw pile, Grow, Bloom, Bomb, Blast, points). Details in docs/TUTORIAL-PLAN.md.
+The owner approved splitting the tutorial: a short core run (goal, turn, one Bloom, take over, win, free turn) plus separate extra lessons (Strengthen, Bomb & Blast, Throw pile, Skip & last round, Buttons); one word list (Draw pile, Throw pile, Grow, Bloom, Bomb, Blast, points). Details in docs/history/TUTORIAL-PLAN.md.
 
 ### 2026-10-12 — Tutorial v3: one tutorial, How to menu
 The owner asked for the whole game in one tutorial of about 15–16 steps: Strengthen, take over and Bomb taught with Grow, Blast with Bloom, the Throw pile on a Draw, Skip with Grow (the » step), the buttons after the free turn; the last round only as a separate lesson. No tile colours in the copy. The main menu is New game, How to, Settings; How to holds Full tutorial and the separate lessons. This supersedes the core run / More lessons split above.
 
 ### 2026-10-13 — Display glow optics (owner-approved, not merged)
-Owner reviewed the display→keys optics and approved them: "lock it in for now; may revisit later." Approved but not merged into `futa0.4` and not deployed to `/futa0.4/`; it stays on `futa04-display-glow`. Details and before/after evidence: `docs/DISPLAY-GLOW.md`. Merged into `futa0.5-online` (the combined FUTASAKU 0.5 build) on 2026-10-13.
+Owner reviewed the display→keys optics and approved them: "lock it in for now; may revisit later." Approved but not merged into `futa0.4` and not deployed to `/futa0.4/`; it stays on `futa04-display-glow`. Details and before/after evidence: `docs/look/DISPLAY-GLOW.md`. Merged into `futa0.5-online` (the combined FUTASAKU 0.5 build) on 2026-10-13.
 
 ### 2026-10-13 — Live duels (test channel, branch futa0.5-live)
 Where the brief left room: migration numbered 0006 (0003–0005 taken). The replay allowance is a fixed 6 s (`LIVE_REPLAY_ALLOWANCE_MS`): the client has no replay-length acknowledgement today. The pop-up waits without limit for a drag/Bloom paint but at most 10 s for an animation/replay. "3 of their turns or 10 minutes" = whichever comes first. Strikes count consecutive timeouts of the SAME player. Leaving on the opponent's turn turns that turn into a normal 24-hour turn (the opponent did not choose to leave). The tutorial blocks challenges with its own code `BUSY` (shown as "Busy"). Expiry = 45 s, the same as the ring; the waiting pill counts the real remaining seconds. On phones the waiting pill reads "Waiting 40s · Cancel" (the full "Waiting for <name>..." does not fit at 360–430 px; screen readers get the full sentence). A rematch match opens without the starter-lottery animation (the server lottery still decides). The LIVE chip lives in the header's status strip (`#duel-hud`). The 24-hour "less than 15 minutes" warning is hidden while a match is live. Feature flag: `CHANNEL=futa-test` or `VITE_LIVE_DUELS=1`.
@@ -814,7 +814,7 @@ the same branch (no `main`/`dev`/`futa0.4` touch):
 - **Migration 0006** applied to the FUTASAKU project (additive/idempotent; RLS + anon/authenticated
   revoked proved live; advisors reviewed; keep-alive cron untouched).
 - **Edge function** rebuilt and redeployed, so the live-duel routes answer instead of 404.
-Details and the exact channel gate: `docs/LIVE.md`.
+Details and the exact channel gate: `docs/online/LIVE.md`.
 
 ### 2026-10-14 — the main-menu tagline is removed from the menu (reversible)
 The owner asked for the menu tagline `GROW · CONNECT · CONQUER` to come off the main menu. It lived in
@@ -851,7 +851,7 @@ the owner can restore it with one line and no visual fallout.
 
 > **This is a proposal, not a decision the owner made.** Nothing was built or deployed; no
 > application code, `server/`, `web/` or `src/` file changed, no database write, no Edge deploy.
-> Full reasoning: [`ACCOUNTS.md`](ACCOUNTS.md); sharing verdict: [`SHARE-READINESS.md`](SHARE-READINESS.md).
+> Full reasoning: [`ACCOUNTS.md`](online/ACCOUNTS.md); sharing verdict: [`SHARE-READINESS.md`](history/SHARE-READINESS.md).
 
 What a code-reading pass found: there is **no account system** (no email/password/OAuth; the Edge
 function verifies its own bearer tokens with the JWT gate off), and the **only** move-device path is
@@ -884,7 +884,7 @@ its own token. A guest upgrades **in place** (same player, same matches); anothe
 same player; nothing is ever merged or overwritten (DB unique keys both ways). "Delete my account"
 removes the link and the Supabase user and signs out other devices. Privacy policy at
 `futasaku.com/#privacy`. Nothing appears until the owner switches Google on in Supabase — release order
-and clicks in [`ACCOUNTS.md`](ACCOUNTS.md).
+and clicks in [`ACCOUNTS.md`](online/ACCOUNTS.md).
 
 ### 2026-10-19 — The root .com build gets the lessons tutorial, and the campaign reset is ACCEPTED
 
@@ -896,7 +896,7 @@ resolution); the root build is now the lessons line's tree, unchanged.
 `/3/` uses `futa05-3:`. The lessons line moved the campaign's progress and match save to
 `severgrow.campaign.progress.v3` / `severgrow.campaign.save.v3`, so **an existing root player starts
 the campaign at level 1 again**. We accept that reset, for the reason already written in
-[`CAMPAIGN.md`](CAMPAIGN.md): the onboarding polish changed several authored boards and the lesson
+[`CAMPAIGN.md`](game/CAMPAIGN.md): the onboarding polish changed several authored boards and the lesson
 scripts, and a `.v2` "completed" list would unlock levels whose teaching has moved on — the player
 would skip the new lessons rather than replay them. This is the owner's earlier written direction,
 not a new choice made here.

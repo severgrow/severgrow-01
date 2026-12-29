@@ -5,7 +5,7 @@ name: Database
 # The unit tests in CI prove the server against an in-memory store. These prove what only a real
 # database can: transactions and row locks under racing requests, rollbacks, on-disk round trips,
 # the migrations applying in order, and RLS denying the public roles. Before 2026-12-04 they ran only
-# by hand, and had quietly fallen behind two owner rule changes (docs/FOUNDATION-0.9.md, pass 2).
+# by hand, and had quietly fallen behind two owner rule changes (docs/history/FOUNDATION-0.9.md, pass 2).
 #
 # Deliberately its OWN workflow, not a job in ci.yml: the publish gate waits for ci.yml, so this
 # reports on every push without being able to hold a release. A red run here is still a real bug.

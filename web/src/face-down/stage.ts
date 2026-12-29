@@ -1,4 +1,4 @@
-// FACE DOWN, what it looks like (docs/FACE-DOWN.md), fetched only when a match of this kind begins.
+// FACE DOWN, what it looks like (docs/game/FACE-DOWN.md), fetched only when a match of this kind begins.
 //
 // A FIGHT: the attacker's stone comes in from its own side of the board and waits beside the tile; the tile's stone
 // turns over; both numbers are there to read; then the attacker strikes. It takes the tile (the ordinary overgrow

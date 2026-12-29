@@ -81,7 +81,7 @@ describe('CORS allow-list parsing', () => {
     expect(parseCorsOriginList('')).toEqual([]);
   });
 
-  it('accepts the iPhone app origin only when listed, and only exactly (0.9, docs/APPS.md)', () => {
+  it('accepts the iPhone app origin only when listed, and only exactly (0.9, docs/publish/APPS.md)', () => {
     expect(parseCorsOriginList('capacitor://localhost')).toEqual(['capacitor://localhost']);
     expect(parseCorsOriginList('capacitor://localhost/')).toEqual(['capacitor://localhost']);
     expect(parseCorsOriginList(`${CUSTOM_ORIGIN},capacitor://localhost`)).toEqual([CUSTOM_ORIGIN, 'capacitor://localhost']);

@@ -1,4 +1,4 @@
-// EXPERIMENTAL: the poker duel screen (docs/POKER.md). The match's own board (board-host.ts) and card
+// EXPERIMENTAL: the poker duel screen (docs/game/POKER.md). The match's own board (board-host.ts) and card
 // faces; the rules are src/poker/. The page picks the hidden duel seed and the bot's short pause.
 import { BOT_LEVELS, HEX_KEYS, apply, bestHand, botAction, duelResult, legalActions, newDuel, viewFor } from '../../../src/poker/index.js';
 import type { BotLevel, DuelState, PAction, PCard, Player, RoundResult } from '../../../src/poker/index.js';

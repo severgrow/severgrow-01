@@ -20,14 +20,14 @@ describe('which files are the Content Studio', () => {
     for (const path of [
       'src/studio/script.ts', 'src/studio/world.ts', 'web/src/studio/render.ts', 'web/src/studio/studio.css', 'web/content/index.html',
       'web/studio-data/moments.json', 'tests/studio/script.test.ts', 'web/tests/studio-route.test.ts', 'web/e2e/content-studio.ts',
-      'web/vite.studio.config.ts', 'scripts/studio-export.ts', 'scripts/studio-find.ts', 'scripts/build-studio.mjs', 'docs/CONTENT-STUDIO.md',
+      'web/vite.studio.config.ts', 'scripts/studio-export.ts', 'scripts/studio-find.ts', 'scripts/build-studio.mjs', 'docs/tools/CONTENT-STUDIO.md',
     ]) expect(isStudioPath(path), path).toBe(true);
     for (const path of [
       'src/engine/index.ts', 'src/clip/finder.ts', 'web/src/main.ts', 'web/src/sphere/renderer.ts', 'web/src/replay/poster.ts', 'server/src/index.ts',
-      'web/e2e/clip-studio.ts', 'docs/CLIP-STUDIO.md', 'docs/RELEASE-FLOW.md', 'package.json', 'package-lock.json', 'AGENTS.md',
+      'web/e2e/clip-studio.ts', 'docs/tools/CLIP-STUDIO.md', 'docs/RELEASE-FLOW.md', 'package.json', 'package-lock.json', 'AGENTS.md',
       '.github/workflows/ci.yml', 'scripts/ci-scope.mjs', 'scripts/compose-test-route.mjs', 'scripts/check-channel-assets.mjs',
       // look-alikes: a name that only starts like a studio file or folder
-      'src/studio.ts', 'src/studios/x.ts', 'web/src/studio-old/x.ts', 'docs/CONTENT-STUDIO.md.bak', 'web/e2e/content-studio.ts/x', 'x/src/studio/script.ts',
+      'src/studio.ts', 'src/studios/x.ts', 'web/src/studio-old/x.ts', 'docs/tools/CONTENT-STUDIO.md.bak', 'web/e2e/content-studio.ts/x', 'x/src/studio/script.ts',
     ]) expect(isStudioPath(path), path).toBe(false);
   });
 
@@ -67,7 +67,7 @@ describe('which files are the Content Studio', () => {
 
 describe('a push that changes only studio files', () => {
   it('runs the studio checks only', () => {
-    const s = push([file('src/studio/world.ts'), file('web/src/studio/planet.ts'), file('tests/studio/world.test.ts'), file('docs/CONTENT-STUDIO.md')]);
+    const s = push([file('src/studio/world.ts'), file('web/src/studio/planet.ts'), file('tests/studio/world.test.ts'), file('docs/tools/CONTENT-STUDIO.md')]);
     expect(s.studioOnly).toBe(true);
     expect(s.studioTouched).toBe(true);
     expect(s.reason).toMatch(/only Content Studio files changed \(4\)/);

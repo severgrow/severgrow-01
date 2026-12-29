@@ -1,6 +1,6 @@
 // MAY ANYTHING BEHIND THE GLASS KEEP MOVING? No. One answer, one place.
 //
-// WHY THIS EXISTS (measured, docs/PERF-THERMAL.md): every full-screen surface over the game wears a
+// WHY THIS EXISTS (measured, docs/history/PERF-THERMAL.md): every full-screen surface over the game wears a
 // live `backdrop-filter` (`--veil`, `--dark-glass-blur`). A backdrop blur is only composited once
 // while the layer *under* it is still; the moment that layer animates, the blur is recomputed every
 // frame. MEASURED on the 4x-CPU phone probe: the finish card, with the board still breathing behind

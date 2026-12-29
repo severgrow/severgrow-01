@@ -1,4 +1,4 @@
-// Poker duel bots (docs/POKER.md, Bots): Easy, Medium, Hard. They see only their own view;
+// Poker duel bots (docs/game/POKER.md, Bots): Easy, Medium, Hard. They see only their own view;
 // their randomness comes from the seeded generator they are given.
 import { isAdjacent, parseKey } from '../engine/board.js';
 import { randomInt } from '../engine/prng.js';

@@ -382,7 +382,7 @@ if (SKIN_SWITCH && typeof window !== 'undefined') {
  *    slow read can never undo the player's tap;
  *  - one for a player whose local choice the server cannot represent (Slab), or may not yet: a
  *    local Cap, Dune, Sakura or Void stands against an older answer from the first four sets,
- *    because until migration 0036 is deployed the server refuses to store them (docs/SKINS.md), and
+ *    because until migration 0036 is deployed the server refuses to store them (docs/game/SKINS.md), and
  *    adopting its answer would silently undo the player's pick.
  */
 export const adoptServerSkin = (saved: TerritoryId | null, issued: number): boolean => {

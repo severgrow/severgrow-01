@@ -1,4 +1,4 @@
-// RANKED (docs/RANKED.md), /test only: the doorway, the only part every visit loads. It puts the key in
+// RANKED (docs/game/RANKED.md), /test only: the doorway, the only part every visit loads. It puts the key in
 // PLAY, knows when Ranked opens (five finished online games), and names your rank on the result card.
 // The window that finds a game (./window.ts) is fetched when the key is pressed.
 import type { KeyValue } from '../../../server/src/client.js';

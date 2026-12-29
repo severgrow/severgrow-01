@@ -1,6 +1,6 @@
 // WHAT HAPPENS TO THE SEEDS IF PLAYERS CAN PLAY FOR THEM (owner, 2026-12-23: "players put a stake meaning
 // they can play for any 1-10000 seeds and online games are built on that economy"). A simulation only:
-// it reads the live rewards from the server's config and touches nothing. Result: docs/RAISE.md.
+// it reads the live rewards from the server's config and touches nothing. Result: docs/history/RAISE.md.
 //   npx tsx src/sim/stakes.ts [--players=3000] [--days=120]
 import { LAUNCH_BONUS_MULTIPLIER, SEED_ECONOMY } from '../../server/src/seeds/config.js';
 

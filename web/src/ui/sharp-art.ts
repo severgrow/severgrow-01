@@ -1,4 +1,4 @@
-// THE SHARP SET (Steam pass D5, 2026-12-16; docs/DESKTOP-STEAM.md). The board's pictures ship cut
+// THE SHARP SET (Steam pass D5, 2026-12-16; docs/look/DESKTOP-STEAM.md). The board's pictures ship cut
 // for a phone: a hex 192 px wide, which a phone shows at ~150 device px. A Retina laptop draws that
 // hex at ~215 device px and a 4K monitor at ~300, so there the art was drawn bigger than it was made
 // and looked a little soft. `scripts/build-forest-ash.py --sharp` cuts every tile, home, rock and

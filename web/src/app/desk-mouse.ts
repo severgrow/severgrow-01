@@ -1,4 +1,4 @@
-// THE DESKTOP MOUSE (Steam pass D2, 2026-12-16; docs/DESKTOP-STEAM.md). On a computer the game
+// THE DESKTOP MOUSE (Steam pass D2, 2026-12-16; docs/look/DESKTOP-STEAM.md). On a computer the game
 // should feel made for a mouse, not carried over from a phone:
 //   - Every key answers the pointer the same way: its glass warms a step (desk-mouse.css).
 //   - A right-click never opens the browser's menu inside the game. In a match it cancels a pick or

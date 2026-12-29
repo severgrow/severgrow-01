@@ -1,4 +1,4 @@
-// JUICE PASS 10: THE OPPONENT'S TURN BREATHES (owner, 2026-12-15; docs/JUICE-PLUS.md). While the bot
+// JUICE PASS 10: THE OPPONENT'S TURN BREATHES (owner, 2026-12-15; docs/look/JUICE-PLUS.md). While the bot
 // or a remote player takes longer than a beat, the board said nothing but WAIT. On /test the
 // opponent's home settles ONCE (a hair down and back) when their turn has run past a beat, never a
 // loop, and not at all with motion off, while the page is hidden, or if the turn already moved on.

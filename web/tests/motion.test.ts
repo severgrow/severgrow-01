@@ -106,7 +106,7 @@ describe('motion tokens', () => {
       lessonDwell: 2000,
       // OWNER CHANGED THE VALUES (Beta 0.8, 2026-11-06: "slow down big blasts or big cuts", "Recommended
       // 2s is good"; Bloom "Slower, ~0.3 s apart"; opponent "Same weight, a touch slower"). See
-      // docs/HANDOFF-0.8.md.
+      // HANDOFF-0.8.md.
       cutCap: 2000,
       flash: 60,
       hitStopShort: 48,

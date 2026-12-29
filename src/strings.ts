@@ -1477,7 +1477,7 @@ const DELETED_WITH_THE_PLAYER =
 const FINISHED_MATCH_HISTORY_AFTER_DELETION =
   'Finished matches stay in your opponents’ history, under the name “Deleted”.';
 
-/** Accounts: "Continue with Google" (web/src/accounts/, docs/ACCOUNTS.md). */
+/** Accounts: "Continue with Google" (web/src/accounts/, docs/online/ACCOUNTS.md). */
 export const ACCOUNT = Object.freeze({
   continueGoogle: 'Continue with Google',
   continueEmail: 'Continue with email',
@@ -1632,7 +1632,7 @@ export const PROFILE = Object.freeze({
 
 /**
  * The privacy policy, opened at futasaku.com/#privacy (web/src/accounts/mount.ts). Keep it TRUE: every
- * line here is checked against the code in docs/ACCOUNTS.md ("Privacy policy — where each line comes
+ * line here is checked against the code in docs/online/ACCOUNTS.md ("Privacy policy — where each line comes
  * from"). Change the code, change this, change `updated`.
  */
 export const PRIVACY = Object.freeze({
@@ -1925,7 +1925,7 @@ export const CAMPAIGN = Object.freeze({
 // sentence, shown once, dismissed by a tap anywhere. A wrong tap is answered on the display.
 // One word list: Draw pile, Throw pile, Grow, Bloom, Bomb, Blast, points, home. Bloom is never
 // "set" or "run"; no tile colours. Scoring words follow SPEC ("Ending the game").
-// docs/LESSON-SCRIPTS.md holds the same text beat by beat; web/tests/lesson-words.test.ts pins both.
+// docs/game/LESSON-SCRIPTS.md holds the same text beat by beat; web/tests/lesson-words.test.ts pins both.
 // ======================================================================================
 /** THE PLANET: the Territory's name and words on the staging copy (owner, 2026-11-04). */
 export const PLANET = Object.freeze({
@@ -2038,7 +2038,7 @@ export const LESSON = Object.freeze({
    * The tutorial's lesson names, one per teaching beat (owner, 2026-11-01: "in tutorial in settings
    * in level 1-9 give each lesson a short name", then "make the names of lessons match the action
    * they re teaching in each"). Shown beside the lesson's number in Settings → Tutorial, and
-   * nowhere else: the info box never carries a level name (docs/LESSON-SCRIPTS.md).
+   * nowhere else: the info box never carries a level name (docs/game/LESSON-SCRIPTS.md).
    *
    * Owner, 2026-11-01 (second direction): a name NAMES THE ACTION the lesson drills, in the player's
    * own words — Draw / Grow / Throw, Strengthen / Take, Cut, Bloom, Surround, Bomb, Blast, the Throw
@@ -2085,7 +2085,7 @@ export const UNLOCKS = Object.freeze({
     modes.length ? `${modes.map((m) => MODE_NAMES[m]).join(' and ')} ${modes.length > 1 ? 'are' : 'is'} open.` : '',
 });
 
-/** RANKED (docs/RANKED.md): your rank is a number, 1 to 9, like the tiles. */
+/** RANKED (docs/game/RANKED.md): your rank is a number, 1 to 9, like the tiles. */
 export const RANKED_COPY = Object.freeze({
   title: 'Ranked', close: 'Close', find: 'Find a game', stop: 'Stop', playOnline: 'Play online', signIn: 'Sign in', again: 'Try again',
   about: 'Live, 30 seconds a turn',

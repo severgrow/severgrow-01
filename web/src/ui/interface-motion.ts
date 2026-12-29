@@ -17,7 +17,7 @@
 //   <button class="btn" data-ix-press>…</button>        // CSS press on pointerdown/up
 //
 // and by calling `enterSurface` / `exitSurface` from the one place that hides or shows the
-// surface. See `docs/INTERFACE-MOTION.md` for the principles and the adoption recipe.
+// surface. See `docs/look/INTERFACE-MOTION.md` for the principles and the adoption recipe.
 
 /** The whole vocabulary. The CSS custom properties of the same names are kept in sync by a test. */
 export const INTERFACE_MOTION = Object.freeze({

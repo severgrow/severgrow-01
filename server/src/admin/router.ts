@@ -1,4 +1,4 @@
-// The admin dashboard API (docs/ADMIN.md). ONE router, one rule: every `/v1/admin/*` request is
+// The admin dashboard API (docs/online/ADMIN.md). ONE router, one rule: every `/v1/admin/*` request is
 // authorized SERVER-SIDE against the authenticated player's id before anything is read or written.
 //
 // What this file is careful about:
@@ -10,7 +10,7 @@
 //     uses the SAME field list as the JSON path (never "because CSV makes it easy");
 //   * the only writes are report triage, the admin's own "last looked" cursor, adding Seeds to a
 //     player (owner, 2026-10-24: amount 1-1000, a reason, idempotent by request id), the owner's two
-//     test edits (Seeds and tiles, docs/ADMIN.md §3a), and the audit row that records each of them.
+//     test edits (Seeds and tiles, docs/online/ADMIN.md §3a), and the audit row that records each of them.
 import { ALERT_GAP_MS, decideAlerts, type AlertFacts, type AlertKind, type SendEmail } from './alerts.js';
 import { shapeToday } from './today.js';
 import type { ServerFlags } from '../flags.js';
@@ -433,7 +433,7 @@ export const createAdminRouter = (deps: AdminRouterDeps): AdminRouter => {
         ...(times.until !== undefined ? { until: times.until } : {}),
       };
       if (path === '/v1/admin/reports.csv') {
-        // The CSV is capped; the cap is in the session payload and in docs/ADMIN.md.
+        // The CSV is capped; the cap is in the session payload and in docs/online/ADMIN.md.
         const page = await deps.store.reports({ ...filter, limit: CSV_MAX_ROWS });
         const rows = page.rows.slice(0, CSV_MAX_ROWS);
         log(`ADMIN_CSV player:${player.id} rows:${rows.length} of:${page.total}`);
@@ -489,7 +489,7 @@ export const createAdminRouter = (deps: AdminRouterDeps): AdminRouter => {
       return { status: 200, body: { ok: true, playerId: playerId.toLowerCase(), amount, balance: result.balance, replayed: result.replayed, serverNow: now } };
     }
 
-    // ------------------------------------------- grant a skin set (owner, 2026-12-03; docs/SKINS.md)
+    // ------------------------------------------- grant a skin set (owner, 2026-12-03; docs/game/SKINS.md)
     // Until payments exist this is the only way a paid set becomes owned. Admin-only (above), audited,
     // idempotent: a second grant of the same set changes nothing and writes no second audit row.
     const skinGrantRoute = /^\/v1\/admin\/players\/([^/]+)\/skins$/.exec(path);

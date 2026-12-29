@@ -46,7 +46,7 @@ export type LiveMatch = {
   /** Seat that last pressed Leave live (a record only; leaving now forfeits the match). */
   leftBy: Player | null;
   /**
-   * RECONNECT ladder per seat, for a real-time absence (see `docs/LIVE.md` and migration 0008):
+   * RECONNECT ladder per seat, for a real-time absence (see `docs/online/LIVE.md` and migration 0008):
    * 0 = nothing spent (the turn clock gets `reconnectGraceMs`), 1 = the long grace was spent (the
    * turn is auto-played once), 2 = the turn was auto-played (the clock gets `reconnectShortMs`),
    * 3 = the short grace was spent (the match is LOST). Reset to 0 on a successful reconnect: the

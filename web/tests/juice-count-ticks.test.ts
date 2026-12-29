@@ -1,4 +1,4 @@
-// JUICE PASS 9: THE RESULT SCORE COUNTS WITH SOFT TICKS (owner, 2026-12-15; docs/JUICE-PLUS.md).
+// JUICE PASS 9: THE RESULT SCORE COUNTS WITH SOFT TICKS (owner, 2026-12-15; docs/look/JUICE-PLUS.md).
 // The two numbers on the result card race up in silence on the live game (the sound audit's
 // decided silence: "the motif owns that second"). On /test a soft wood tick follows the count,
 // thinned so it never rattles, stepping up the key as the count goes, under the motif.

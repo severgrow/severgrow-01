@@ -1,4 +1,4 @@
--- DRAFT, NOT APPLIED. "Your move" notifications (docs/YOUR-MOVE-PUSH.md), written 2026-12-20.
+-- DRAFT, NOT APPLIED. "Your move" notifications (docs/online/YOUR-MOVE-PUSH.md), written 2026-12-20.
 --
 -- This file lives in server/drafts/ ON PURPOSE: anything in server/migrations/ is applied to the LIVE
 -- database by the "Deploy server" workflow on the next push to futa0.5-online. It moves there (with

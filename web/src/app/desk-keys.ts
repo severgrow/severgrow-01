@@ -1,4 +1,4 @@
-// THE DESKTOP KEYBOARD (Steam pass D3, 2026-12-16; docs/DESKTOP-STEAM.md). A match already plays
+// THE DESKTOP KEYBOARD (Steam pass D3, 2026-12-16; docs/look/DESKTOP-STEAM.md). A match already plays
 // from the keys (match-keys.ts, play-keys.ts). Everywhere else, until now, only Tab moved:
 //   - Esc is Back on every screen. It closes the open window first (each window's own Esc), and
 //     with none open it presses the screen's own back key: the same key the Android app's Back

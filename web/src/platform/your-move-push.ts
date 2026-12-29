@@ -1,4 +1,4 @@
-// "YOUR MOVE" ALERTS, THE PAGE'S HALF (docs/YOUR-MOVE-PUSH.md; built 2026-12-20 behind switches).
+// "YOUR MOVE" ALERTS, THE PAGE'S HALF (docs/online/YOUR-MOVE-PUSH.md; built 2026-12-20 behind switches).
 //
 // Nothing here runs until three things are true at once, so today it costs nothing:
 //   1. the build carries the game's public push key (VITE_PUSH_VAPID_PUBLIC, a GitHub variable the

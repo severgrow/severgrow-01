@@ -1,4 +1,4 @@
-// FACE DOWN in words and hints (docs/FACE-DOWN.md): nothing on the page may say a number the player cannot see, or
+// FACE DOWN in words and hints (docs/game/FACE-DOWN.md): nothing on the page may say a number the player cannot see, or
 // promise what a fight has not decided. Played through whole matches, so every kind of move is met.
 import { describe, expect, it } from 'vitest';
 import { chooseFace } from '../../src/bots/facedown.js';

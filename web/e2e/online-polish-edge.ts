@@ -355,7 +355,7 @@ for (const [engineName, executablePath] of [['chromium', CHROME], ['webkit', und
     const preloadNotices = noise.filter((n) => n.includes('preloaded using link preload but not used'));
     const real = noise.filter((n) => !n.includes('127.0.0.1:9') && !n.includes('port 9 blocked') && !n.includes('preloaded using link preload but not used'));
     if (harnessNoise.length || blockedPorts.length) console.log(`    (${harnessNoise.length + blockedPorts.length} harness-caused Realtime connection log(s) ignored on ${engineName})`);
-    if (preloadNotices.length) console.log(`    (${preloadNotices.length} pre-existing font-preload notice(s) ignored on ${engineName} — see docs/ONLINE-POLISH.md)`);
+    if (preloadNotices.length) console.log(`    (${preloadNotices.length} pre-existing font-preload notice(s) ignored on ${engineName} — see docs/history/ONLINE-POLISH.md)`);
     check(`a whole turn on ${engineName} logs no console error or warning (beyond the harness's own Realtime host)`, real.length === 0, real.slice(0, 4).join(' | '));
   } finally {
     await local.close();

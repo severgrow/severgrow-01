@@ -1,6 +1,6 @@
 // Regression test for the online soak harness (server/scripts/online-soak.ts).
 //
-// The full 200-duel soak runs against Postgres and the live Edge API (see docs/ONLINE-SOAK-200.md).
+// The full 200-duel soak runs against Postgres and the live Edge API (see docs/history/ONLINE-SOAK-200.md).
 // This is the fast, hermetic version: a handful of games over MemoryStorage with a fake clock, so
 // the turn protocol, the hidden-information audit, the deadline rules and the foul injections stay
 // green in `npm run check` without a database.

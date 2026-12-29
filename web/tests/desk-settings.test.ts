@@ -1,4 +1,4 @@
-// SETTINGS FOR A COMPUTER (Steam pass D4, 2026-12-16; docs/DESKTOP-STEAM.md). With a mouse and a
+// SETTINGS FOR A COMPUTER (Steam pass D4, 2026-12-16; docs/look/DESKTOP-STEAM.md). With a mouse and a
 // keyboard the sheet showed two things a computer cannot use (Vibration, and the PHONE group's Hand
 // side) and nothing a computer wants. Now: the phone-only rows hide there, and a DISPLAY group offers
 // Full screen (the header key's own logic) and KEYS, a small sheet listing every key the game answers,

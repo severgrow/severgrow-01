@@ -1,4 +1,4 @@
-// Poker duel, the Hard bot's planner (docs/POKER.md, Bots): for each move it could make, it
+// Poker duel, the Hard bot's planner (docs/game/POKER.md, Bots): for each move it could make, it
 // deals the unseen cards many times, plays the rest of the round out with simple models of both
 // players, and keeps the move whose average change in points (mine minus theirs) is best.
 // Pure: its randomness comes from the generator it is given.

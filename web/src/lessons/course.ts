@@ -13,7 +13,7 @@
 // gold Throw pile, making your own tile stronger, Undo) is said in ONE sentence, once ever, the first
 // time it can be used (`firstsBeat` in lessons.ts). The ten lessons stay in Settings → Tutorial.
 //
-// The data only; every rule of how a lesson speaks and points is in lessons.ts. docs/SHORT-COURSE.md.
+// The data only; every rule of how a lesson speaks and points is in lessons.ts. docs/game/SHORT-COURSE.md.
 import { newMatch } from '../../../src/engine/index.js';
 import type { State } from '../../../src/engine/index.js';
 import { campaignLevelByNumber } from '../../../src/campaign/levels.js';

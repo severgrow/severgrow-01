@@ -1,4 +1,4 @@
-// JUICE PASS 11: YOUR TURN ARRIVES IN THE HAND (owner, 2026-12-15; docs/JUICE-PLUS.md). The turn-start
+// JUICE PASS 11: YOUR TURN ARRIVES IN THE HAND (owner, 2026-12-15; docs/look/JUICE-PLUS.md). The turn-start
 // light travels across the fan; on /test the cards you can play also rise a hair in the same wave
 // (each on its own light's beat), the first time the turn shows them playable (after the draw), and
 // the ones you can't stay down. It spends the glow's own time,

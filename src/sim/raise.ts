@@ -1,4 +1,4 @@
-// THE RAISE, tried with bots before a single screen is drawn (docs/RAISE.md). A match counts 1. On your turn,
+// THE RAISE, tried with bots before a single screen is drawn (docs/history/RAISE.md). A match counts 1. On your turn,
 // after you draw, you may raise it to double: the other player accepts, or folds and loses it at the old value.
 // Whoever accepted holds the next raise. The match itself is plain FUTASAKU; the engine is not touched.
 //   npx tsx src/sim/raise.ts --job=play --bot=9 --from=0 --games=100   one JSON line per match

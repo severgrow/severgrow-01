@@ -859,7 +859,7 @@ card-background check on this build; whether it also fails without these changes
 
 ## 2026-12-02: sound on for players (re-measured)
 
-Sound is on by default from this release (`docs/audio/SOUND-AUDIT-2026-12.md`). Two things touch this
+Sound is on by default from this release (`docs/look/audio/SOUND-AUDIT-2026-12.md`). Two things touch this
 document's ground: every visit now warms six small key recordings, and a match plays through a short
 convolver room. What was done so neither undoes anything above:
 
@@ -884,7 +884,7 @@ phone; the online soak.
 
 ## 2026-12-02: Content Studio added beside the game (re-measured, game unchanged)
 
-The Content Studio (`docs/CONTENT-STUDIO.md`) is its own build in `web/dist/content/`. Nothing in the
+The Content Studio (`docs/tools/CONTENT-STUDIO.md`) is its own build in `web/dist/content/`. Nothing in the
 rendering, timer, socket or planet code was touched. Two game files changed: the first-visit source
 tag also reads a clip id (`web/src/logic/activity-queue.ts`), and the offline worker steps aside for
 `/content/` and `/clip/` (`web/public/futa04-sw.js`, one path test above the navigation branch).
@@ -1629,7 +1629,7 @@ every exit 0 intervals, 0 animation frames and 0 sockets left; listener drift �
 grow 7.8 per match at the tail; a hidden tab makes 0 requests; the retained heap's tail drift is about
 157 kB per match (guard 1,024 kB; earlier records 134–271 kB). Heap 9.07 MB at start, 14.49 in the
 middle, 15.97 / 16.04 at the end; a reload gives back 9.17 MB. 10 storage keys. (The rising
-"detached" listener count is the probe's own bookkeeping: docs/ONLINE-POLISH.md.)
+"detached" listener count is the probe's own bookkeeping: docs/history/ONLINE-POLISH.md.)
 
 **Effect cost** (`motion-cost`, 4x CPU, eight runs per build, the two builds alternating): summed
 main-thread median **5,791 ms on 0.9 against 6,031 ms on 0.87** (ranges 5,045–6,845 and
@@ -1651,7 +1651,7 @@ move brings the endless loops back. No browser error. The record of 2026-12-06 (
 **Asked** (owner, 2026-12-12: "Music engine expansion and implementing it in game as well as
 clips"; later "have slightly different mode for music in game, leaving space for fx sounds ... The
 music shouldn't be too loud too, background"). The plan and the design are in
-[`docs/MUSIC-ENGINE.md`](MUSIC-ENGINE.md). What matters here: the music is offered on the /test
+[`docs/look/MUSIC-ENGINE.md`](look/MUSIC-ENGINE.md). What matters here: the music is offered on the /test
 route only and is off until the player turns it on; with it off there is no worker, no audio node
 and no download. With it on:
 
@@ -1707,7 +1707,7 @@ timers named above.
 
 ## 2026-12-12: the game's sounds varied by a hand (re-measured)
 
-The ten sound fixes (`docs/MUSIC-ENGINE.md`, "The ten, fixed") changed sound files and one thing in
+The ten sound fixes (`docs/look/MUSIC-ENGINE.md`, "The ten, fixed") changed sound files and one thing in
 the sound engine: the nine most frequent voices are played a little under their level and a touch
 brighter or softer from play to play (`VARY` in `web/src/ui/recorded.ts`). Brighter and softer are
 TWO SHARED filters for the whole engine, built once on first use; no sound gets a filter of its
@@ -2008,7 +2008,7 @@ and behaviour). A skinned board on a large screen.
 
 Owner: "it's still repetitive ... maybe every 2 mins it changes key? ... Still cheap to run tho,
 generative, random, changing moods a bit more than now". The design is in
-[`docs/MUSIC-ENGINE.md`](MUSIC-ENGINE.md) ("CHAPTERS", "MOODS"). For this record: **nothing on the
+[`docs/look/MUSIC-ENGINE.md`](look/MUSIC-ENGINE.md) ("CHAPTERS", "MOODS"). For this record: **nothing on the
 page changed.** The player, its timing, the worker's messages, what is held and what sleeps are the
 same code as measured on 2026-12-12 above; the change is inside what the worker writes
 (`src/music/keys.ts`, `score.ts`, `render.ts`).
@@ -2187,7 +2187,7 @@ a row on the final build (after the deal: 20, 16, 18).
 
 **Asked** (owner, 2026-12-13: "On quietly by default yeah"). Until now the music cost nothing for
 most players because hardly anyone had it on. A player who has never chosen now hears it at level
-45 from their first touch, as long as the game's own sounds are on (docs/MUSIC-ENGINE.md). So the
+45 from their first touch, as long as the game's own sounds are on (docs/look/MUSIC-ENGINE.md). So the
 music's cost, measured on 2026-12-12 for a player who switched it on, is now every new player's.
 
 **The same probe, music taken down against music on by default** (`performance-lifecycle`'s
@@ -2577,7 +2577,7 @@ menu asleep 2.3, idle board 10.9, Planet in its opening seconds 1,129.
 
 ## 2026-12-15: the juice pass, test path only (measured)
 
-**What changed.** Fifteen small feel additions (docs/JUICE-PLUS.md), all behind `juicePlusOn()`: on for
+**What changed.** Fifteen small feel additions (docs/look/JUICE-PLUS.md), all behind `juicePlusOn()`: on for
 /test, off on the live path. Each is finite (one Web Animation, one timeout or one sound) and starts
 only from a player action or a turn change. Nothing ticks at rest, and nothing runs while hidden
 (the opponent's breath is a one-shot timer that checks `document.hidden` before it plays). The
@@ -3428,7 +3428,7 @@ still fails when the thing never comes.
 
 ## 2026-12-21: the big moments break as what they are (test path only, measured)
 
-**What changed.** Behind `momentsOn()` (on for /test, off on the live path; docs/MOMENTS.md): a Bomb
+**What changed.** Behind `momentsOn()` (on for /test, off on the live path; docs/look/MOMENTS.md): a Bomb
 throws 12 pieces of the struck tile's own material where it used to throw 12 of its 18 sparks, a
 Blast throws each destroyed tile's material (18 pieces at most) in place of one grey mote a tile, and
 the winning finish lifts one piece from each of the winner's tiles (24 at most) in place of 36 sparks.
@@ -3476,7 +3476,7 @@ flash the Bloom already had and adds no node.
 
 ## 2026-12-21: the build-up, the winning card and the Cut (test path only, measured)
 
-**What changed.** Three more moments behind `momentsOn()` (docs/MOMENTS.md): the two seconds before
+**What changed.** Three more moments behind `momentsOn()` (docs/look/MOMENTS.md): the two seconds before
 a Surround finish (one veil over the board's hexes, 12 pieces poured into the surrounded home, one
 glow), the result card on a win (the card's glow in the winner's ink, the winner's land lit ring by
 ring on the final board, 10 pieces from the title), and the Cut (each cut-off tile lets go of its own
@@ -3959,7 +3959,7 @@ over half a pixel: positions were rounded before they were compared (248 and 249
 **The Google lead above does not hold**: opening Google again cancels the first trip, so it cannot arrive twice that way. What could use the
 note up twice is the start-up rescue in `index.html` reloading a page that is just coming back from Google. Not seen, not changed.
 
-**Face Down against the computer (2026-12-27, `/test/` only; `docs/FACE-DOWN.md`).** Against the build before (ac8876df), turn about,
+**Face Down against the computer (2026-12-27, `/test/` only; `docs/game/FACE-DOWN.md`).** Against the build before (ac8876df), turn about,
 two runs each of `performance-lifecycle` (/test/, 390, CPU x4): the menu's turning globe 60 frames in 4 s in both; the settled Planet,
 3,000 tiles, the sleeping menu, the hidden page and the resting board ask for no frame in either. The first download grows by 5.5 kB
 packed (592.5 to 598.0 kB: the rules and the key); the fights, the rules window and the back of the stone (11 kB) come with the first
@@ -4029,7 +4029,7 @@ then writes all (`decor-beat.test.ts`).
   overloaded; the "end" part alone 7 of 7 on the build before and 7 of 7 on this one. The machines that failed were not slower.
   Nothing was loosened and nothing is retried: both checks now write down what the page was doing when they fail.
 
-### Ranked, 2026-12-27 (docs/RANKED.md)
+### Ranked, 2026-12-27 (docs/game/RANKED.md)
 
 **What ticks.** Only an open Ranked window that is looking: one request every 3 seconds, no socket. Closing the window, Stop,
 hiding the page or finding a game ends it (`ranked-search.test.ts`; `web/e2e/ranked.ts` counts the requests: 2 in 7 s

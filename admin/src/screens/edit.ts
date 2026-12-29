@@ -1,4 +1,4 @@
-// The owner's two test edits on the Seeds and world screen (docs/ADMIN.md §3a): give or take Seeds
+// The owner's two test edits on the Seeds and world screen (docs/online/ADMIN.md §3a): give or take Seeds
 // for any account, and set or clear the owner of any map cell. Every change goes through the admin
 // API, which checks the allow-list, writes a ledger row (Seeds) and an audit row (both).
 import type { AdminPlayersRow } from '../../../server/src/admin/players.js';

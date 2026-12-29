@@ -1,7 +1,7 @@
 // THE HAND'S PICTURES WAIT FOR THE MENU, EVEN ONCE THE CARD STYLING IS MOUNTED (performance pass,
 // 2026-12-06).
 //
-// The cold-start pass (docs/PERF-COLDSTART.md, change A1) moved the six card faces (~560 kB) to
+// The cold-start pass (docs/history/PERF-COLDSTART.md, change A1) moved the six card faces (~560 kB) to
 // after `severor-ready`: the menu never shows them. But `mountCards()`, which boot runs while the menu
 // is still being composed, started them again at once. MEASURED on a first visit (Slow 4G, 4x CPU):
 // the faces downloaded from 3.8 s to 7.4 s, alongside the game parts the menu's reveal waits for, and

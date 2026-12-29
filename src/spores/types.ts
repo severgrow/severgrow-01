@@ -1,4 +1,4 @@
-// Spores (docs/SPORES.md): plain-JSON types. Experimental, test copy only.
+// Spores (docs/game/SPORES.md): plain-JSON types. Experimental, test copy only.
 
 /** A card of the run deck: number 1-9, suit 0-3, a permanent bonus (Decay), upgrades. */
 export type SCard = { id: number; rank: number; suit: number; bonus: number; glowing?: true; twin?: true };

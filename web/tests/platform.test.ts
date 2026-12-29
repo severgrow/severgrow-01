@@ -1,4 +1,4 @@
-// The platform seam (0.9, docs/APPS.md): the website answers exactly as before; an app shell is
+// The platform seam (0.9, docs/publish/APPS.md): the website answers exactly as before; an app shell is
 // recognised from the global it injects, shares public links and never registers a service worker.
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';

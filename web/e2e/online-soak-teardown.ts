@@ -899,7 +899,7 @@ try {
   const driftPerMatch = Math.max(slopeB0, slopeB1) / 1024;
   if (driftPerMatch > 128) {
     console.log(
-      `WARN  retained heap still drifts ~${driftPerMatch.toFixed(0)} KB/match in the tail — ${driftPerMatch < GUARD_KB_PER_MATCH ? "below" : "above"} the ${GUARD_KB_PER_MATCH} KB/match guard; a linear extrapolation to 500 matches would retain ~${((driftPerMatch * 500) / 1024).toFixed(0)} MB. See docs/ONLINE-POLISH.md.`,
+      `WARN  retained heap still drifts ~${driftPerMatch.toFixed(0)} KB/match in the tail — ${driftPerMatch < GUARD_KB_PER_MATCH ? "below" : "above"} the ${GUARD_KB_PER_MATCH} KB/match guard; a linear extrapolation to 500 matches would retain ~${((driftPerMatch * 500) / 1024).toFixed(0)} MB. See docs/history/ONLINE-POLISH.md.`,
     );
   }
 

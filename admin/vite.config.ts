@@ -1,6 +1,6 @@
 // The admin dashboard: its own Vite root and its own output directory.
 //
-// WHY A SEPARATE BUILD (docs/ADMIN.md): the dashboard must never be part of the player bundle. Its
+// WHY A SEPARATE BUILD (docs/online/ADMIN.md): the dashboard must never be part of the player bundle. Its
 // sources live in `admin/`, outside `web/src/`, and this config emits `web/dist-admin` — a sibling
 // of `web/dist-live` / `web/dist-campaign`, exactly like those precedents. Nothing in `web/src`
 // imports anything from here, and nothing here imports the game's UI: the separation is structural,

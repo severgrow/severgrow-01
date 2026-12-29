@@ -1,6 +1,6 @@
 // THE GATE BEHIND THE GLASS (guard test).
 //
-// Two rules, both learned by measurement (docs/PERF-THERMAL.md):
+// Two rules, both learned by measurement (docs/history/PERF-THERMAL.md):
 //   1. Nothing behind a `backdrop-filter` veil may keep animating — a backdrop blur is only
 //      composited once while what it covers is still. MEASURED before this rule existed: the finish
 //      card held the main thread 27% busy with 601 layouts and 602 paints in five idle seconds, and

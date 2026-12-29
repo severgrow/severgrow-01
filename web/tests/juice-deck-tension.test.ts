@@ -1,4 +1,4 @@
-// JUICE PASS 14: THE LAST CARDS OF THE DECK BUILD TENSION (owner, 2026-12-15; docs/JUICE-PLUS.md). The
+// JUICE PASS 14: THE LAST CARDS OF THE DECK BUILD TENSION (owner, 2026-12-15; docs/look/JUICE-PLUS.md). The
 // deck turned amber at five and the last card chimed, but the draws before it passed like any other.
 // On /test, each draw that leaves 3, 2 or 0 cards gives a wood tap from the closing-in voice, a note
 // higher and a little louder each time; the last card keeps its own chime (no tick on top of it); the

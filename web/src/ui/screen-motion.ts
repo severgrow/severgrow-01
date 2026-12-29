@@ -48,7 +48,7 @@ const STILL: ScreenArrival = Object.freeze({ direction: 'same', travel: 0, head:
  * simply there, it is not arriving from anywhere), `reduce` is `!interfaceMotionAllowed()`.
  *
  * The GAME never travels: the board is the live object under the player's finger and must not slide
- * or fade, exactly as `docs/INTERFACE-MOTION.md` requires. The menu at boot is still.
+ * or fade, exactly as `docs/look/INTERFACE-MOTION.md` requires. The menu at boot is still.
  */
 export const screenArrival = (from: ScreenName | null, to: ScreenName, reduce = false): ScreenArrival => {
   if (reduce || from === null || from === to || to === 'game') return STILL;

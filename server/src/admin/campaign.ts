@@ -1,6 +1,6 @@
 // Shaping the Campaign screen from what the SERVER RECORDED.
 //
-// WHY THIS FILE DOES NOT IMPORT THE CAMPAIGN LEVEL TABLE (docs/ADMIN.md, and the guard in
+// WHY THIS FILE DOES NOT IMPORT THE CAMPAIGN LEVEL TABLE (docs/online/ADMIN.md, and the guard in
 // tests/campaign/isolation.test.ts): the campaign's authored boards must never be reachable from
 // the online server, so a campaign authoring mistake cannot change how online matches deal. The
 // only server modules allowed to read those boards are the Seeds proof verifier

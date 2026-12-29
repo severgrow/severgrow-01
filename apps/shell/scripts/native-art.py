@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""App icons and launch screens for the iPhone and Android projects (docs/APPS.md).
+"""App icons and launch screens for the iPhone and Android projects (docs/publish/APPS.md).
 
 The same recipe as the website's icons (scripts/build-app-icons.mjs): the HEX emblem's shape, inked
 in the menu's cream, centred on the soil backdrop. Run from the repository root after `npx cap add`:

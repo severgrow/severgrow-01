@@ -1,4 +1,4 @@
-// Accounts: "Continue with Google" (docs/ACCOUNTS.md). Its own router and store, so nothing in the
+// Accounts: "Continue with Google" (docs/online/ACCOUNTS.md). Its own router and store, so nothing in the
 // match pipeline changes. Google sign-in runs through Supabase Auth in the browser; the app then
 // hands the short-lived Supabase access token to POST /v1/auth/google ONCE, and gets back one of our
 // own bearer tokens — exactly the kind a guest already has. From then on nothing else changes.

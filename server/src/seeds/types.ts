@@ -11,7 +11,7 @@ export type WorldClaim = {
   /**
    * The owner's highest settled Campaign level, read from their recorded receipts, or `null` when
    * they have none. A level id is an OPAQUE STRING here: the ordinal is parsed out of the recorded
-   * `campaign:c<chapter>-<level>` key, never looked up in the campaign tables (docs/ADMIN.md, and
+   * `campaign:c<chapter>-<level>` key, never looked up in the campaign tables (docs/online/ADMIN.md, and
    * the guard in tests/campaign/isolation.test.ts). `null` rather than `1` so a player who never
    * played the campaign is not shown a level they did not reach.
    */
@@ -36,7 +36,7 @@ export type WorldSkinId = (typeof WORLD_SKIN_IDS)[number];
 export const isWorldSkinId = (value: unknown): value is WorldSkinId =>
   typeof value === 'string' && (WORLD_SKIN_IDS as readonly string[]).includes(value);
 /**
- * SKIN OWNERSHIP (owner, 2026-12-03; migration 0037, docs/SKINS.md "Ownership (server)"). Garden
+ * SKIN OWNERSHIP (owner, 2026-12-03; migration 0037, docs/game/SKINS.md "Ownership (server)"). Garden
  * (forest) and Volcano (ash) are free for everyone and never stored. Every other set is owned through
  * a `player_skin_ownership` row; Void is never sold, it is owned once the server's verified campaign
  * receipts reach `VOID_SKIN_CAMPAIGN_LEVEL`.
@@ -379,7 +379,7 @@ export interface WorldEconomyStore {
   /** Apply due forfeits (each row's own answer deadline) and stale closes (7 d), and settle finished duels. Returns rows changed. */
   expireChallenges(now: number): Promise<number>;
 
-  // ---- Owner edits from the admin dashboard (docs/ADMIN.md §3a) -------------
+  // ---- Owner edits from the admin dashboard (docs/online/ADMIN.md §3a) -------------
   /** Add or remove Seeds as ONE `admin_adjust` ledger row. Never below zero; a repeated request id replays. */
   adminAdjustSeeds(input: { playerId: string; delta: number; requestId: string; actorId: string; reason: string; now: number }): Promise<AdminSeedAdjustResult>;
   /** Give a cell to a player, or clear it (`ownerId: null`). Open challenges on it are closed and refunded first. */
