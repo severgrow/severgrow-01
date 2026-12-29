@@ -5,9 +5,9 @@ what we have is locked in as 1.0 etc etc and work on those 15 on /test --- take 
 as a big project, it's okay if this pass takes 2 days in total".
 
 - **1.0 is locked**: branch `release/futasaku-1.0` (docs/RELEASE-FLOW.md).
-- **One switch**: `juicePlusOn()` in `web/src/juice-plus/switch.ts`. It is on for /test and off on live
-  (`JUICE_PLUS_LIVE = false`), pinned by `web/tests/test-only-route.test.ts`. Every addition below asks
-  it, so live keeps the 1.0 feel until the owner says otherwise.
+- **One switch**: `juicePlusOn()` in `web/src/juice-plus/switch.ts`. (`JUICE_PLUS_LIVE`), pinned by
+  `web/tests/test-only-route.test.ts`. Every addition below asks it. It was on /test from 2026-12-15 and is
+  live since 2026-12-29, so "the live path" below means the game as it was until then.
 - **The same contract as the two passes before it** (`FLOURISH` and `JUICE` in
   `web/src/logic/flourish.ts`; docs/PERFORMANCE-RELIABILITY-2026-11.md):
   - Every effect is finite and changes only transform and opacity.
@@ -120,8 +120,8 @@ heading below as it lands.
 
 ### 9. The score count-up ticks (done)
 - `web/src/juice-plus/count-ticks.ts`: soft ticks (gain 0.45) under the finish count, at least 80 ms
-  apart, at most 9, pitched by the shown total. DECISION: live keeps its decided silence
-  (`result.score-count`, "the motif owns that second"); the ticks are /test only, for the owner's ear.
+  apart, at most 9, pitched by the shown total. Until 2026-12-29 live kept its silence
+  there (`result.score-count`, "the motif owns that second"); the ticks went live with the pass.
 - Seen: a full practice match on /test logged `count` ticks at 0.45; the live path logged none
   (`.tmp-probe/juice-count.ts`). Test `web/tests/juice-count-ticks.test.ts`.
 

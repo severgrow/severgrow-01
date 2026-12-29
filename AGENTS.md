@@ -15,7 +15,11 @@ Full guide: [`docs/RELEASE-FLOW.md`](docs/RELEASE-FLOW.md).
   normal end of a task. The live site does not change.
 - **"Promote" means a clean live release.** Always exclude experiments (the Experimental modes, the
   readable-moves trial: everything behind `onTestRoute`) until the owner explicitly says otherwise.
+  Face Down and Ranked are in the live build but HIDDEN there (owner, 2026-12-29: "Include but hidden");
+  they open only on the owner's word.
   Skins are live since 0.9 (owner, 2026-12-08; one switch, `SKINS_LIVE` in `web/src/test-route.ts`).
+  The new look and the three lesson games are live since 2026-12-29; `web/src/test-route.ts` lists every
+  switch, live and hidden.
   The game's Music is live since 2026-12-13 (owner: "Yes put music live"; one switch, `MUSIC_LIVE`
   in `web/src/music/switch.ts`).
   Start from the current `live` commit, add the approved work, and

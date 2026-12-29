@@ -93,6 +93,15 @@ constant, `MUSIC_LIVE` in `web/src/music/switch.ts`, takes it back to /test only
 pins it. It is a fader under Sound in Settings, on quietly for a player who has never chosen
 (owner, 2026-12-13: "On quietly by default yeah"; `docs/MUSIC-ENGINE.md`).
 
+**The new look and the new player's path are live since 2026-12-29** (owner: "Include but hidden, do the
+rest"): the board with depth, the homes' characters, the solid cards, the big moments, the winning scene, the
+flight between the Planet and the board, the juice pass, the match window, the three lesson games and the
+modes that open as you play. Each has one constant, listed in `web/src/test-route.ts`,
+`web/src/moments/switch.ts` and `web/src/juice-plus/switch.ts`.
+
+**In the build but hidden on the live address:** Face Down and Ranked (`FACE_DOWN_LIVE`, `RANKED_LIVE`), the
+band in the music (`BAND_LIVE`), the readable-moves trial and the Experimental modes. They show on /test.
+
 ## The words
 
 - **"push"** (to `futa0.5-online`): the change goes to **/test/** in about 20 minutes (CI first; a red

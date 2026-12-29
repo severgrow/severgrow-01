@@ -1,5 +1,5 @@
 // WINNING AS A SCENE (owner, 2026-12-22: "Your land takes over the whole screen first, and the numbers
-// come after"). /test only until the owner says otherwise (WIN_SCENE_LIVE in test-route.ts).
+// come after"). Its switch: WIN_SCENE_LIVE in test-route.ts.
 //
 // One canvas over the match, painted with the board's own pictures on the board's own grid, so the first
 // ring grows out of the real home and the land simply never stops at the board's edge. It draws only

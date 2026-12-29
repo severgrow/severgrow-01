@@ -1,4 +1,4 @@
-// JUICE PASS 12: growing a tile on the Planet is felt (/test only; docs/JUICE-PLUS.md). The landing wood
+// JUICE PASS 12: growing a tile on the Planet is felt (docs/JUICE-PLUS.md). The landing wood
 // at a bright note (`Sound.planetGrow`), and a light buzz the page pairs with that cue (online-boot's
 // cue hook reads CUE_BUZZ: the Planet code has no Vibration setting of its own). No camera move.
 

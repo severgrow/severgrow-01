@@ -393,7 +393,7 @@ export function mountMatchRender(app: MatchRenderHooks) {
         };
       });
       board.setHomes(states);
-      // How each home feels about it (homes/, /test only): once the board is at rest, never mid-replay.
+      // How each home feels about it (homes/): once the board is at rest, never mid-replay.
       if (!busy()) {
         const [a, b] = scores(v);
         const feel = (p: Player, mine: number, theirs: number) => {

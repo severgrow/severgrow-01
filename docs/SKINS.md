@@ -37,7 +37,7 @@ Every skin is nine grounds and a home, cut from a 2 × 5 sheet by `scripts/build
 The board paints every set through `setFaSides` with the same rules as the first four: all nine
 grounds used, never two alike next door, home over everything.
 
-**The board with depth** (/test only, owner 2026-12-22) is sculpted from those same pictures by
+**The board with depth** (owner, 2026-12-22; live since 2026-12-29) is sculpted from those same pictures by
 `scripts/build-depth.py` (about 15 s): one wall and one home a set. For a new set add its home to
 `HOME`; if the home stands on its tile, trace it once in `STANDS`; then run the script and
 `web/tests/depth-board.test.ts`, which checks that nothing reaches a neighbour's number. The sand

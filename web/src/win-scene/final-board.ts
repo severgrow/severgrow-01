@@ -1,4 +1,4 @@
-// THE FINAL BOARD IS THE BOARD (2026-12-22, /test only with the winning scene). The result card drew the
+// THE FINAL BOARD IS THE BOARD (2026-12-22, with the winning scene). The result card drew the
 // finished match as a flat diagram; after the land has filled the screen that read as a different game.
 // The same place now holds one still picture of the real board: both skins, the stones, the gold, the
 // homes, painted once by the painter the shared replay picture uses, and again only when the window it

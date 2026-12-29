@@ -211,7 +211,7 @@ export function mountBloomPaint(app: BloomPaintHooks) {
     const settings = app.settings;
     // Stereo (ui/stereo.ts): the hex just painted is heard from where it sits on the board.
     if (settings.sound) sound.from(key ? boardPan(board.boardKeys, key) : 0, () => sound.paint(i, bloomTuneNow(HUMAN, tiles)[i]));
-    // juice-plus 8 (/test only): the hex that completes the shape resolves it (juice-plus/paint-resolve.ts)
+    // juice-plus 8: the hex that completes the shape resolves it (juice-plus/paint-resolve.ts)
     const done = juicePlusOn() ? paintResolve(i, tiles, bloomTuneNow(HUMAN, tiles)) : null;
     if (done && settings.sound) sound.paintDone(done.step, PAINT_RESOLVE.delayS, PAINT_RESOLVE.gain);
     vibrate(settings.vibration, done ? PAINT_RESOLVE.buzz : 6);

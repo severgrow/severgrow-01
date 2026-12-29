@@ -547,7 +547,7 @@ export const mountEndgamePlanet = (host: HTMLElement, deps: EndgamePlanetDeps): 
       }, deps.cue);
       if (flight) void flight.then(() => { if (!disposed) planet?.grown(cellId); });
       else planet?.grown(cellId);
-      // juice-plus 12 (/test only): the grow is heard and felt as it lands (juice-plus/planet-grow.ts)
+      // juice-plus 12: the grow is heard and felt as it lands (juice-plus/planet-grow.ts)
       if (juicePlusOn()) {
         if (flight) void flight.then(() => { if (!disposed) deps.cue?.('planetGrow'); });
         else deps.cue?.('planetGrow');

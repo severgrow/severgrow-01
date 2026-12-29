@@ -1,4 +1,4 @@
-// JUICE PASS 10: the opponent's turn breathes (/test only; docs/JUICE-PLUS.md). While the bot or a
+// JUICE PASS 10: the opponent's turn breathes (docs/JUICE-PLUS.md). While the bot or a
 // remote player takes longer than a beat, the board used to hold perfectly still under WAIT. Now the
 // opponent's home settles ONCE (a hair down and back) when their turn runs past a beat: a sign of
 // life, never a loop. It listens to the turn rim (player/turn-rim.ts), which publishes only on change.

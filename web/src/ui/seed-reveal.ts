@@ -103,7 +103,7 @@ export type SeedRevealOptions = {
   tick?: (step: number, last: boolean) => void;
   /** Juice pass 2, item 20: where the wallet is on this card, if it is shown; one seed flies there as the count lands. */
   wallet?: () => Element | null;
-  /** Juice-plus 15 (/test only): when the wallet is absent or off screen, the line catches the seed itself. */
+  /** Juice-plus 15: when the wallet is absent or off screen, the line catches the seed itself. */
   catchHere?: boolean;
 };
 
@@ -257,7 +257,7 @@ export function paintSeedReward(host: HTMLElement, reward: SeedReward, opts: See
   // Juice pass 2, item 20: SEEDS LAND IN THE WALLET. As the count lands, one seed leaves the emblem
   // and arrives on the card's wallet, which takes it with a small pop. One element, removed at once.
   // Only a card that named a wallet schedules this at all: the plain reveal keeps its timer count.
-  // Juice-plus 15 (/test only, `catchHere`): with no wallet in sight, the Seeds line catches the seed.
+  // Juice-plus 15 (`catchHere`): with no wallet in sight, the Seeds line catches the seed.
   if (opts.wallet || opts.catchHere) ids.push(window.setTimeout(() => {
     const wallet = opts.wallet?.() ?? null;
     const from = emblem.getBoundingClientRect();

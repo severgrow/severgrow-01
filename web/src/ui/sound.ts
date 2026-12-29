@@ -696,14 +696,14 @@ export class Sound {
     this.play('press');
   }
 
-  /** juice-plus 3 (/test only): a hand card touched; its pick plays on the finger, not the lift. */
+  /** juice-plus 3: a hand card touched; its pick plays on the finger, not the lift. */
   cardTouch() {
     if (!this.rec) return;
     this.ev('tick', 'card');
     this.touch.touched(nowMs());
   }
 
-  /** juice-plus 3 (/test only): a pile you can use, touched: a soft card tap. */
+  /** juice-plus 3: a pile you can use, touched: a soft card tap. */
   pileTouch() {
     if (this.rec) this.ev('tick', 'card', { gain: TOUCH.pileGain });
   }
@@ -738,12 +738,12 @@ export class Sound {
     this.tick();
   }
 
-  /** juice-plus 12 (/test only): your tile grown on the Planet: the landing wood, a bright note. */
+  /** juice-plus 12: your tile grown on the Planet: the landing wood, a bright note. */
   planetGrow() {
     if (this.rec) this.ev('place', 'land', { step: PLANET_GROW.step, gain: PLANET_GROW.gain });
   }
 
-  /** juice-plus 14 (/test only): one of the deck's last draws: the closing-in wood, higher each time. */
+  /** juice-plus 14: one of the deck's last draws: the closing-in wood, higher each time. */
   deckTick(step: number, gain = 1) {
     if (this.rec) this.ev('tick', 'closing', { step: Math.max(0, Math.min(8, step)), gain });
   }
@@ -829,13 +829,13 @@ export class Sound {
     this.play('place', { rate: 0.8 + 0.05 * Math.max(0, index), gain: 0.5 });
   }
 
-  /** juice-plus 7 (/test only): good turns in a row: one glass note, a step higher each (a count). */
+  /** juice-plus 7: good turns in a row: one glass note, a step higher each (a count). */
   combo(step: number, delay = 0.14, gain = 1.2) {
     // 'chime': dropped with Effects Low and with Reduce motion, like the other extra flourishes
     if (this.rec) this.ev('chime', 'paint', { step: Math.max(0, Math.min(8, step)), delay, gain });
   }
 
-  /** juice-plus 8 (/test only): the painted shape is complete: one note a third above, just after. */
+  /** juice-plus 8: the painted shape is complete: one note a third above, just after. */
   paintDone(step: number, delay = 0.07, gain = 1.1) {
     if (this.rec) this.ev('tick', 'paint', { step: Math.max(0, Math.min(8, step)), delay, gain });
   }
@@ -913,7 +913,7 @@ export class Sound {
     this.play('tick', { rate, gain: last ? 1.25 : 0.8 });
   }
 
-  /** scoreTick: the result score counting (/test only, juice-plus 9): a soft wood tick up the key. */
+  /** scoreTick: the result score counting (juice-plus 9): a soft wood tick up the key. */
   scoreTick(step = 0, gain = 0.45) {
     if (this.rec) return this.ev('count', 'land', { step: Math.max(0, Math.min(8, step)), gain });
     this.play('tick', { gain });
@@ -1148,7 +1148,7 @@ export const setHapticsGate = (soundOn: (() => boolean) | null): void => { hapti
 export const vibrate = (on: boolean, pattern: number | readonly number[]) => {
   if (hapticsFollowSound && !hapticsFollowSound()) return;
   if (!on) return;
-  // juice-plus 2 (/test only): the one door keeps every buzz LIGHT (juice-plus/haptic-rules.ts);
+  // juice-plus 2: the one door keeps every buzz LIGHT (juice-plus/haptic-rules.ts);
   // juice-plus 1: inside an app it is the phone's own tap (juice-plus/native-haptics.ts)
   const juice = juicePlusOn();
   const p = juice ? lightPattern(pattern) : (pattern as number | number[]);

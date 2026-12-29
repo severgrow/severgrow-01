@@ -1,4 +1,4 @@
-/* THE FLIGHT BETWEEN THE PLANET AND A MATCH (web/src/descent/, /test only): the globe under the instruments,
+/* THE FLIGHT BETWEEN THE PLANET AND A MATCH (web/src/descent/): the globe under the instruments,
    the one home tile that is in both places, and the board folding into it. Transform and opacity only;
    everything here ends with the landing. */
 .descent { position: fixed; inset: 0; z-index: 0; pointer-events: none; overflow: hidden; animation: descent-in 220ms ease-out both; }

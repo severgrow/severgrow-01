@@ -71,11 +71,11 @@ export type FinishHooks = {
   readonly faceDown: FaceDown | null;
   /** Ranked (/test only, web/src/ranked/): null everywhere else. */
   readonly ranked: Ranked | null;
-  /** The result card as it first appears: a win takes the card too (moments/card.ts; test-only). */
+  /** The result card as it first appears: a win takes the card too (moments/card.ts). */
   readonly cardWin: (card: HTMLElement, won: boolean, cells: HarvestFigure['cells']) => void;
-  /** The card's final-board window as it arrives on a win: my land lights up there (test-only). */
+  /** The card's final-board window as it arrives on a win: my land lights up there. */
   readonly stampWin: (board: HTMLElement, cells: HarvestFigure['cells']) => void;
-  /** The real board over the diagram (win-scene/final-board.ts, test-only): true when it takes the place. */
+  /** The real board over the diagram (win-scene/final-board.ts): true when it takes the place. */
   readonly finalLand: { wear(host: HTMLElement): boolean; clear(host: HTMLElement): void };
   readonly achievementToasts: AchievementToastController | null;
   readonly animLog: (ev: string, data?: Record<string, number | string | boolean>) => void;
@@ -193,7 +193,7 @@ export function mountFinish(app: FinishHooks) {
       scale: Math.max(timeScale(), 0.35),
       tick: (step, last) => { if (app.settings.sound) sound.seedTick(step, last); },
       wallet: () => document.querySelector<HTMLElement>('#gameover .go-world-wallet:not([hidden])'),
-      // juice-plus 15 (/test only): no wallet in sight, so the line catches the seed (juice-plus/seed-catch.ts)
+      // juice-plus 15: no wallet in sight, so the line catches the seed (juice-plus/seed-catch.ts)
       catchHere: juicePlusOn(),
     });
     // A real change means the wallet may have moved (an award settling after the card appeared).
@@ -925,7 +925,7 @@ export function mountFinish(app: FinishHooks) {
       else syncGoExtras();
       // The primary action takes focus the moment the screen appears, exactly as offline does.
       if (wasHidden) $('go-rematch').focus();
-      // last, when the card is laid out as it will stand: the win takes the card (test-only)
+      // last, when the card is laid out as it will stand: the win takes the card
       if (wasHidden && harvest) app.cardWin(go, won, harvest.cells);
       return;
     }
@@ -1058,7 +1058,7 @@ export function mountFinish(app: FinishHooks) {
       const els = [$('go-score').querySelector('.you')!, $('go-score').querySelector('.bot')!];
       const to = [r.scores[HUMAN], r.scores[BOT]];
       const t0 = performance.now();
-      // juice-plus 9 (/test only): a soft wood tick follows the count, thinned (juice-plus/count-ticks.ts)
+      // juice-plus 9: a soft wood tick follows the count, thinned (juice-plus/count-ticks.ts)
       const ticker = juicePlusOn() && app.settings.sound ? countTicker() : null;
       const tick = ({ now }: { now: number }) => {
         const k = Math.min(1, (now - t0) / 900);
@@ -1134,7 +1134,7 @@ export function mountFinish(app: FinishHooks) {
     if (wasHidden) setGoExtrasOpen(false);
     else syncGoExtras();
     $('go-rematch').focus();
-    // last, when the card is laid out as it will stand: the win takes the card (test-only)
+    // last, when the card is laid out as it will stand: the win takes the card
     if (wasHidden && finishResult.harvest) app.cardWin(go, r.winner === HUMAN, finishResult.harvest.cells);
   }
   return { hideGameOver, prefetchFinishBalance, renderGameOver, rememberBalance, paintGoSeeds, setGoExtrasOpen, openFinishResult, closeFinishResult, openReplayForFinish, openPastReplay };

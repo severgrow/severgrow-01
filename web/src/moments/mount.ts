@@ -8,7 +8,7 @@
  * accent under the Bomb's thud. No loop, no blur, no filter, no timer, nothing left at rest.
  *
  * EVERYONE SEES IT, guests too: this is the Bomb itself, not a set's extra, and a guest's Garden and
- * Volcano need no download for it. It is behind the test-only switch (moments/switch.ts).
+ * Volcano need no download for it. Its switch: moments/switch.ts.
  */
 import { parseKey } from '../../../src/engine/index.js';
 import { centerOf, cornerPts, el, latticeCentre, S } from '../ui/geom.js';

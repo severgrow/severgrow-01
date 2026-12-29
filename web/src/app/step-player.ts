@@ -186,7 +186,7 @@ export function mountStepPlayer(app: StepPlayerHooks) {
    */
   const REVEAL_MAX_UNIT_MS = 1_000;
 
-  // juice-plus 7 (/test only): good moves in a row build up (juice-plus/combo.ts). One note per good
+  // juice-plus 7: good moves in a row build up (juice-plus/combo.ts). One note per good
   // turn of mine, from the second in a row; the landing's own note is never moved.
   const combo = comboTracker();
   const comboAfter = (step: Step, delayS: number): void => {
@@ -675,7 +675,7 @@ export function mountStepPlayer(app: StepPlayerHooks) {
         if (IS_FUTA04) flourish.pressure(step.target, step.destroyed, true, f, fallStart * f);
         // Juice pass 2, item 15: the side of the board nearest the Blast takes one soft light.
         if (IS_FUTA04 && app.settings.effects !== 'low') flourish.edge(step.target, f);
-        // THE LAND IS THROWN OUTWARD, EACH TILE AS WHAT IT IS (moments/, test-only): a tile's own
+        // THE LAND IS THROWN OUTWARD, EACH TILE AS WHAT IT IS (moments/): a tile's own
         // material leaves away from the Blast as its ring falls, in place of the grey ash mote.
         const fallOf = (key: string) => (fallStart + Math.min(hexDistance(parseKey(key), center) * ringMs, 900)) * f;
         const thrown = IS_FUTA04 && moments.blastBreak(step.target, step.destroyed.map((key) => ({
@@ -792,7 +792,7 @@ export function mountStepPlayer(app: StepPlayerHooks) {
         // after the pod had already finished swelling, so the two never read as one moment. On the
         // strike's channels the glow is on the strike's own clock too — lit by `burst` and gone by
         // `burstEnd`, exactly the replay's window — instead of outliving the card by half a beat.
-        // THE TILE BREAKS AS WHAT IT IS (moments/, test-only): two thirds of the burst's sparks become
+        // THE TILE BREAKS AS WHAT IT IS (moments/): two thirds of the burst's sparks become
         // the struck tile's own material, thrown when the tile goes; the strike keeps the other third.
         // Never more pieces in all than the sparks alone were.
         const burst = b.particles > 0 ? Math.max(6, Math.round(b.particles / (mine ? 2 : 3))) : 0;
@@ -954,7 +954,7 @@ export function mountStepPlayer(app: StepPlayerHooks) {
         const beats = strangleFinish({ speed: f, reduceMotion: app.settings.reduceMotion }, step.loser === HUMAN ? 'tree' : 'volcano');
         const rc = centerOf(root);
         if (beats.length && moments.on()) {
-          // THE BOARD HOLDS ITS BREATH (moments/closing.ts, test-only): the rest of the board dims
+          // THE BOARD HOLDS ITS BREATH (moments/closing.ts): the rest of the board dims
           // around the surrounded home and the winner's land pours into it, inside these same beats.
           const winner = step.loser === HUMAN ? BOT : HUMAN;
           const turn = (k: string) => { const p = centerOf(k); return (Math.atan2(p.y - rc.y, p.x - rc.x) + Math.PI * 2.5) % (Math.PI * 2); };
@@ -1028,13 +1028,13 @@ export function mountStepPlayer(app: StepPlayerHooks) {
           const hp = hapticFor(won ? 'win' : 'lose', app.settings);
           if (hp) vibrate(true, hp as number | number[]);
         }
-        // THE WINNER'S LAND TAKES THE BOARD (moments/, test-only): from the winner's home outward,
+        // THE WINNER'S LAND TAKES THE BOARD (moments/): from the winner's home outward,
         // ring by ring, each of their tiles lifts its own material once. A win's old ring of sparks
         // steps aside for it; a loss, which showed nothing, gets the opponent's land rising.
         const winner = step.result.winner;
         const spend = effectBudget('big', app.settings.effects, app.settings.reduceMotion).particles;
         let taken = false;
-        // MY LAND TAKES THE SCREEN (win-scene/, /test only): it stands in for the pieces, the rings and
+        // MY LAND TAKES THE SCREEN (win-scene/): it stands in for the pieces, the rings and
         // the plain wait below. A loss keeps the finish it had.
         const scene = won && app.session && winScene.on()
           ? winScene.play({
@@ -1137,7 +1137,7 @@ export function mountStepPlayer(app: StepPlayerHooks) {
     // dim the ambient skin loops for the moment, so the cut reads
     quietAmbient(true);
     if (!quiet) sound.duck(plan.duckMs);
-    // the home whose land is torn away feels it, harder for a big cut (homes/, /test only)
+    // the home whose land is torn away feels it, harder for a big cut (homes/)
     if (!plan.calm && plan.stages[0]?.name !== 'fade') { const hurt = c.mine ? HUMAN : BOT; characters.startle(hurt, board.rootKey(hurt), c.origin, Math.min(1.5, 0.8 + 0.1 * c.keys.length), 90 * f); }
     for (const s of plan.stages) {
       switch (s.name) {
@@ -1234,7 +1234,7 @@ export function mountStepPlayer(app: StepPlayerHooks) {
     // network (a fold along the link for small cuts). Not a random fade, not confetti.
     const fading = plan.stages[0]?.name === 'fade';
     const originPt = centerOf(c.origin);
-    // moments (/test only): each cut-off tile lets go of its own set's material as it falls, in
+    // moments: each cut-off tile lets go of its own set's material as it falls, in
     // place of the grey motes (never added to them)
     const broke = !fading && moments.on()
       && moments.cutBreak(c.origin, plan.tiles.map((t) => ({ key: t.key, delayMs: t.at + t.dur * 0.2 })), c.mine, app.settings.effects !== 'low');
@@ -1282,7 +1282,7 @@ export function mountStepPlayer(app: StepPlayerHooks) {
     if (start[0] === target[0] && start[1] === target[1]) return;
     // Juice pass 2, items 16 / 11 / 19: the lead changing hands. The display rises (taken) or dips
     // (lost), the new leader's home perks up, and taking it buzzes once (Effects High only).
-    // juice-plus 13 (/test only): the number that takes the lead pops as its count lands
+    // juice-plus 13: the number that takes the lead pops as its count lands
     let leadPop: 'score-you' | 'score-bot' | null = null;
     if (IS_FUTA04 && app.session && app.session.state.phase !== 'GAME_OVER') {
       const lead = leadChange(start, target);

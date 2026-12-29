@@ -74,7 +74,7 @@ export type HandHooks = {
 };
 
 export function mountHand(app: HandHooks) {
-  // Solid, thick, bowed cards with foil ink (card-objects/, /test only).
+  // Solid, thick, bowed cards with foil ink (card-objects/).
   const cardObjects = mountCardObjects({ hand: $('hand'), game: $('game'), still: () => !app.motionOn() });
   /** juice-plus 11: the turn (seed:turn) whose playable cards already rose. */
   let riseTurn = '';
@@ -214,7 +214,7 @@ export function mountHand(app: HandHooks) {
     });
     for (const b of existing.values()) b.remove();
     cardObjects.lay();
-    // juice-plus 11 (/test only): the first time this turn shows cards you can play (after the draw),
+    // juice-plus 11: the first time this turn shows cards you can play (after the draw),
     // those cards rise a hair in the turn glow's wave; the rest stay down (juice-plus/hand-rise.ts).
     if (juicePlusOn() && usable.size && !blocking()) {
       const turn = `${app.session.state.seed}:${app.session.state.turnNumber}`;
@@ -359,7 +359,7 @@ export function mountHand(app: HandHooks) {
         if (app.settings.sound) sound.chime();
       } else anim(pileBody($('deck')), [{ opacity: 1, transform: 'scale(1)' }, { opacity: 0.4, transform: 'scale(0.9) translateY(4px)' }], { duration: DECK_BEAT.ms * df, easing: EASE.out });
     }
-    // juice-plus 14 (/test only): the last cards tap on the closing-in voice (juice-plus/deck-tension.ts)
+    // juice-plus 14: the last cards tap on the closing-in voice (juice-plus/deck-tension.ts)
     const tense = juicePlusOn() && v.phase !== 'GAME_OVER' ? deckTension(app.lastDeckSeen, v.deckCount) : null;
     if (tense) {
       if (app.settings.sound) sound.deckTick(tense.step, tense.gain);

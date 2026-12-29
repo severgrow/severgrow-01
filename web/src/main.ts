@@ -388,7 +388,7 @@ const board = defaultArt ? new defaultArt.DefaultArtBoardView(boardSvg, boardHan
   : new BoardView(boardSvg, boardHandlers);
 /** Material pass 2: the "Your turn" / "Bot's turn" pill and its faint edge wash. */
 const pill = new TurnPill($('turn-pill'), $('edge-wash'));
-// juice-plus 10 (/test only): a long opponent turn settles their home once (juice-plus/opponent-breath.ts).
+// juice-plus 10: a long opponent turn settles their home once (juice-plus/opponent-breath.ts).
 // Online the opponent is whichever seat I am not.
 const opponentHome = () => board.homeEls[isOnlineDuel() ? 1 - (getOnlineSession()?.seat ?? HUMAN) : BOT];
 const publishTurnRim = mountTurnRim(document.body, juicePlusOn() ? mountOpponentBreath({ home: opponentHome, motionOn, hidden: () => document.hidden }) : undefined);
@@ -434,9 +434,9 @@ const skinFeel = mountSkinFeel({ fx: () => board.fx, motion: () => motion(), tim
 const moments = mountMoments({ fx: () => board.fx, motion: () => motion(), timeScale: () => timeScale(), accent: (kind, delay, low) => sound.accent(kind, delay, low), budget: particles, later: (fn) => requestAnimationFrame(() => requestAnimationFrame(fn)) });
 // The two homes hold a pose and react (homes/): only a board with depth has them (/test).
 const homes = mountHomes({ home: (p) => board.homeEls[p], motion: () => motion(), timeScale: () => timeScale(), lively: () => settings.effects !== 'low', budget: particles });
-// Small natural things that happen by themselves, once, and rest (calm/, /test only).
+// Small natural things that happen by themselves, once, and rest (calm/).
 const calm = mountCalm({ wrap: () => $('board-wrap'), fx: () => board.fx, sides: faSides, at: (key) => boardWrapPoint(key), motion: () => (motionOn() ? motion() : 0), lively: () => settings.effects !== 'low', budget: particles });
-// A win fills the screen with my land before the result card (win-scene/, /test only).
+// A win fills the screen with my land before the result card (win-scene/).
 const winScene = mountWinScene({ svg: () => board.svg, sides: faSides, lively: () => motionOn() && motion() > 0 && settings.effects !== 'low', timeScale: () => timeScale(), begun: () => finalLand.warm() });
 // Face Down, against the computer (face-down/, /test only): its key in PLAY, the fights, the short rules.
 const faceDown = mountFaceDown({
@@ -446,9 +446,9 @@ const faceDown = mountFaceDown({
   savedMatch: () => savedClassic(), resumeMatch: () => continueClassic(), openAllRules: () => openAllRules(),
 });
 const position = () => (session ? { board: session.view.board, terrain: session.view.terrain, coords: board.cellKeys, me: HUMAN } : null);
-// The result card's final board is a picture of the real one (win-scene/final-board.ts, /test only).
+// The result card's final board is a picture of the real one (win-scene/final-board.ts).
 const finalLand = mountFinalBoard(position);
-// The menu's globe flies down onto the board and becomes it, and rises again after (descent/, /test only).
+// The menu's globe flies down onto the board and becomes it, and rises again after (descent/).
 mountDescent({
   game: $('game'), lively: () => motionOn() && motion() > 0 && settings.effects !== 'low',
   svg: () => board.svg, state: () => session?.state ?? null, set: () => faSides()[0], planetSet: ownSkinId, keys: () => board.cellKeys,
@@ -540,7 +540,7 @@ let sheetExit = 0;
 let closingSheet: HTMLElement | null = null;
 // Ranked (ranked/, /test only): its key in PLAY, the search, the rank on the result card.
 const ranked = mountRanked({ storage: store, closePlayMenu: () => closePlayMenu(), repaint: () => { layoutMenu(syncMenuResume()); if (!$('gameover').hidden) render(); } });
-// Which modes this player has opened (menu/unlocks.ts, /test only; everything is open elsewhere).
+// Which modes this player has opened (menu/unlocks.ts).
 const unlocks = mountUnlocks({ storage: store, completed: () => campaignProgress.completed, account: () => accountClears, duels: () => ranked?.duels() ?? 0, offers: (mode) => mode !== 'face-down' || !!faceDown, search: location.search });
 // ---------- screens and the menu: arriving screens, the Play menu, showScreen, sheets, the level grid (app/screens.ts) ----------
 const {

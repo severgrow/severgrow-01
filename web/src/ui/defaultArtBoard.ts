@@ -286,7 +286,7 @@ export class DefaultArtBoardView extends BoardView {
   private spillOn = new Set<string>();
   private spillSignature = '';
 
-  /** Thick tiles, sculpted rocks and standing homes (ui/depth/, /test only). */
+  /** Thick tiles, sculpted rocks and standing homes (ui/depth/). */
   protected readonly depth: boolean = DEPTH_ON;
   /** The gold frames of empty cells: on the ground, under the tiles that stand over it (depth only). */
   private groundGold: SVGGElement | null = null;

@@ -1,9 +1,9 @@
-# The short course and modes that open as you play (/test, 2026-12-27)
+# The short course and modes that open as you play (2026-12-27; live since 2026-12-29)
 
 Owner: "see if lessons from 1-10 levels could be contained in 3 games instead ... the tutorial feels long.
 Game should look very simple to start with, easy to learn and depth should be added as people go."
 
-Two switches in `web/src/test-route.ts`, both off outside `/test/`: `SHORT_COURSE_LIVE`, `GRADUAL_MODES_LIVE`.
+Two switches in `web/src/test-route.ts`: `SHORT_COURSE_LIVE`, `GRADUAL_MODES_LIVE`.
 
 ## Three games
 
@@ -44,7 +44,7 @@ Rules: `web/src/logic/unlocks.ts` (pure). The menu's side: `web/src/menu/unlocks
 | a new device | PLAY, which starts game 1 directly |
 | level 3 won | Practice, Play online |
 | level 10 won | The Planet |
-| level 20 won | Face Down |
+| level 20 won | Face Down (/test only for now) |
 | 5 online games finished | Ranked (docs/RANKED.md; /test only) |
 
 - A mode that is not open is not shown at all. Nothing says what will come (owner,
@@ -57,7 +57,8 @@ Rules: `web/src/logic/unlocks.ts` (pure). The menu's side: `web/src/menu/unlocks
 ## Checks
 
 `web/tests/course.test.ts`, `web/tests/unlocks.test.ts`, and `web/e2e/short-course.ts` (an empty phone, real
-taps on what is lit, both engines).
+taps on what is lit, both engines), and `web/e2e/course-robust.ts` (the same games played badly: taps
+anywhere, a refresh, hints off, the smallest phone).
 
 A browser suite about anything else starts with `playedBefore()` (`web/e2e/helpers/played-before.ts`): a new
-device on /test has no Practice, Planet or Face Down key.
+device has no Practice, Play online or Planet key.

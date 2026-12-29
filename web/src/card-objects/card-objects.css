@@ -1,4 +1,4 @@
-/* CARDS AS REAL OBJECTS (card-objects/mount.ts, /test only). One layer per card (.card-light, already
+/* CARDS AS REAL OBJECTS (card-objects/mount.ts). One layer per card (.card-light, already
    there) carries the bow of the light, the cut edge, the shade; one more (.card-foil) the ink's shine. */
 html.card-objects #hand .card > .card-light {
   /* one lamp over the hand (its place on THIS card: plan.ts lightOn), then this card's own bow, then

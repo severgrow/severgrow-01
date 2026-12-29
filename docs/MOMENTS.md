@@ -10,11 +10,10 @@ fixed side colours, the same amber room light, the same sounds. Only a tile LAND
 > droplets, Toxic bubbles, Cap spores, Dune sand, Sakura petals, Void stars). You see a little of it
 > when a tile lands and all of it when a tile is destroyed.
 
-Everything here is behind one test-only switch, `momentsOn()` in `web/src/moments/switch.ts`
-(`MOMENTS_LIVE = false`, pinned by `web/tests/test-only-route.test.ts`). Live keeps today's moments
-until the owner says otherwise.
+Everything here is behind one switch, `momentsOn()` in `web/src/moments/switch.ts` (`MOMENTS_LIVE`, pinned
+by `web/tests/test-only-route.test.ts`). It was on /test from 2026-12-20 and is live since 2026-12-29.
 
-## What is built (on /test)
+## What is built
 
 | Moment | Before | Now, with the switch on |
 |---|---|---|
@@ -69,7 +68,7 @@ owner to confirm before it goes live.
 
 ## Winning as a scene (owner, 2026-12-22)
 
-"Your land takes over the whole screen first, and the numbers come after." On /test (`WIN_SCENE_LIVE`),
+"Your land takes over the whole screen first, and the numbers come after." (`WIN_SCENE_LIVE`),
 `web/src/win-scene/`. When I win, my land spreads from my home on the board's own grid, over their land,
 the cockpit and the header, until the whole screen is my set; then the card rises over it and the land
 stays behind the glass. It replaces the finish wave for a win. A loss keeps the finish it had.
@@ -119,7 +118,7 @@ needs a futa05 build (`FUTA_DIST=<dir>` films another build folder).
 ## Next
 
 - **Owner decisions (2026-12-22):** everyone sees the moments, guests too; the room light on a Bomb or a
-  Blast stays amber; all of it stays on /test for now. Still open: which Juice ideas go live with it.
+  Blast stays amber. All of it went live on 2026-12-29, with the whole juice pass.
 - **Other ways a game ends.** The build-up is for a Surround. A game that ends on points goes
   straight to the wave and the card (which now has its own moment).
 - **A loss on the card.** Deliberately nothing new today. If it should carry the opponent's ink, it

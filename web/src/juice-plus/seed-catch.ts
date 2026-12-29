@@ -1,4 +1,4 @@
-// JUICE PASS 15: Seeds land where you can see them (/test only; docs/JUICE-PLUS.md). Juice pass 2 flies
+// JUICE PASS 15: Seeds land where you can see them (docs/JUICE-PLUS.md). Juice pass 2 flies
 // one seed to the finish card's wallet as the Seeds count lands (ui/seed-reveal.ts), but only when the
 // wallet is shown. Otherwise the seed had nowhere to go and nothing happened. With the catch on, the
 // Seeds line takes it instead: one seed drops into the emblem and the line pops once. Transform and

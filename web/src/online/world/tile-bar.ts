@@ -326,7 +326,7 @@ export class TileBar {
       await this.refresh(true, true);
       this.ripple(cellId);
       this.planet?.grown(cellId);
-      // juice-plus 12 (/test only): the grow is heard and felt (juice-plus/planet-grow.ts)
+      // juice-plus 12: the grow is heard and felt (juice-plus/planet-grow.ts)
       if (juicePlusOn()) this.view.cue('planetGrow');
     } catch {
       this.notice('That tile just changed. No Seeds were taken.');

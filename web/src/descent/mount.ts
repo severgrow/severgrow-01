@@ -1,6 +1,6 @@
 // ONE UNBROKEN CAMERA (owner, 2026-12-22: "You fly from the Planet down into your tile, and it becomes
 // the match board. When you win, you rise back up"; 2026-12-23: "something common like a home tile of the skin
-// on the planet coming nicely into home tile in game"). /test only (DESCENT_LIVE in test-route.ts).
+// on the planet coming nicely into home tile in game"). Its switch: DESCENT_LIVE in test-route.ts.
 //
 // The menu's own globe is kept, still and unseen, while the player chooses a match. When the board opens, MY
 // HOME already stands on my land there, and the camera goes down with it in one straight line until it stands

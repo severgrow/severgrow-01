@@ -1,4 +1,4 @@
-// Plays what calm/plan.ts plans (/test only, CALM_LIVE in test-route.ts). One per page, wired in main.ts:
+// Plays what calm/plan.ts plans (CALM_LIVE in test-route.ts). One per page, wired in main.ts:
 // the board's render calls `turn` when it is at rest, a heavy blow calls `gust`.
 import './calm.css';
 import { calmOnRoute } from '../test-route.js';

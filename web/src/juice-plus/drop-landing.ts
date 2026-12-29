@@ -1,4 +1,4 @@
-// JUICE PASS 6: the drop lands from the finger (/test only; docs/JUICE-PLUS.md). A dragged Grow used to
+// JUICE PASS 6: the drop lands from the finger (docs/JUICE-PLUS.md). A dragged Grow used to
 // vanish where it was released (ui/drag-layer.ts removes its ghost) while the stone appeared in its
 // hex. Now a copy of the released ghost flies the last bit into the hex, shrinking to the hex and
 // fading out as the tile's own landing plays under it, so the card visibly becomes the stone.

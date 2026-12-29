@@ -1,4 +1,4 @@
-/* THE TABLE IS ALIVE, AND CALM (calm/plan.ts, /test only): two layers over the board, each there only
+/* THE TABLE IS ALIVE, AND CALM (calm/plan.ts): two layers over the board, each there only
    while its one animation runs. Drawn small and scaled up by the graphics layer: a cloud has no edge. */
 #board-wrap > .calm-cloud {
   position: absolute; left: 0; top: 0; width: 0; height: 0; pointer-events: none; z-index: 3; will-change: transform, opacity;

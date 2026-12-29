@@ -1,5 +1,5 @@
 // CARDS AS REAL OBJECTS (owner, 2026-12-22: "They get thickness, bend and foil that catches the light as
-// you tilt the phone"). /test only (CARD_OBJECTS_LIVE in test-route.ts).
+// you tilt the phone"). Its switch: CARD_OBJECTS_LIVE in test-route.ts.
 //
 //   - solid: a card that steps back goes into shade; it never turns to glass (card-objects.css);
 //   - thick: the cut edge of the board shows below it, and it throws its shadow on the next card;

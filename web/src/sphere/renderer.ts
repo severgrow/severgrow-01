@@ -776,7 +776,7 @@ export class PlanetRenderer {
     gl.disableVertexAttribArray(look);
     if (tile >= 0) gl.disableVertexAttribArray(tile);
     if (skin >= 0) gl.disableVertexAttribArray(skin);
-    // 3. The overhang (/test only): the art that rises over a tile, laid over the tiles above it.
+    // 3. The overhang: the art that rises over a tile, laid over the tiles above it.
     const spill = this.spill;
     // Skipped when tiles are too small on screen for an overhang to read (the side ramp's own measure).
     const tileSide = at.radius * (Math.PI / 5) / this.sphere.frequency;

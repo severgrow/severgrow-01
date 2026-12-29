@@ -119,7 +119,7 @@ const run = (host: LiveHost, api: LiveApi, playerId: string): ((matchId: string)
   // Every touch (owner, 2026-12-16: "yes sleep it"): the engine sleeps after a quiet spell, and a tap
   // wakes it inside the gesture an iPhone asks for. A player who turns Sound on later is heard too.
   document.addEventListener('pointerdown', () => { syncSound(); sound.unlock(); }, { capture: true });
-  // juice-plus 2 (/test only): through the one door, so the sound gate and the light rule hold here too
+  // juice-plus 2: through the one door, so the sound gate and the light rule hold here too
   const haptic = (ms = 12): void => {
     const on = !!settings()?.vibration;
     void (juicePlusOn() ? vibrate(on, ms) : on && 'vibrate' in navigator && navigator.vibrate(ms));

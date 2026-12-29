@@ -639,8 +639,8 @@ Player-facing punctuation: use a plain hyphen, never an em dash. Preserve text s
 
 ## Depth on the board (owner, 2026-12-22)
 
-"Maybe kinda 2.5d ... less tilt (barely noticeable), but some thickness to the tiles." On /test only
-(`DEPTH_LIVE`). The rules every board picture follows:
+"Maybe kinda 2.5d ... less tilt (barely noticeable), but some thickness to the tiles." Live since
+2026-12-29 (`DEPTH_LIVE`). The rules every board picture follows:
 
 - A tile's face never moves or scales for depth: thickness is 5.5 board units under the three sides
   that face the player, and the board itself is a 9-unit slab (thinner since 22 December: "a bit
