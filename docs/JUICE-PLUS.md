@@ -79,7 +79,7 @@ heading below as it lands.
   Capacitor Haptics, one tap per pulse at its offset (≤ 8 ms light, ≤ 16 ms medium, longer heavy).
   `canBuzz()` lets the Vibration switch and the match keys offer it there, where browsers can't.
 - `apps/shell`: `@capacitor/haptics` 9.0.0 added and synced (Android Gradle and the iOS package). A
-  test app build needs `VITE_JUICE_PLUS=1` (apps/shell/README.md).
+  the apps get it from the ordinary build.
 - Test `web/tests/juice-native-haptics.test.ts`.
 
 ### 2. Haptics obey their rules everywhere (done)

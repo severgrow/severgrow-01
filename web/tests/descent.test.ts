@@ -2,20 +2,14 @@
 // board, exactly once, and it is always let go of whether or not it flew.
 import { readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { boardIsDown, boardIsHome, comingDown, leaveFrom, offerPlanet, parksPlanet, takePlanet, takeRise, type Craft } from '../src/descent/pad.js';
+import { boardIsDown, boardIsHome, comingDown, leaveFrom, offerPlanet, takePlanet, takeRise, type Craft } from '../src/descent/pad.js';
 import { DESCENT } from '../src/descent/mount.js';
 import { RIDE, homeTurn } from '../src/descent/ride.js';
-import { DESCENT_LIVE, descentOnRoute } from '../src/test-route.js';
 
 const craft = (): Craft => ({ dive: vi.fn(() => true), hurry: vi.fn(), dispose: vi.fn() });
 afterEach(() => { offerPlanet(() => null); leaveFrom(null); });
 
 describe('the globe between the menu and a match', () => {
-  it('is kept on /test only', () => {
-    expect(DESCENT_LIVE).toBe(false);
-    expect([descentOnRoute('/'), descentOnRoute('/test/'), descentOnRoute('/testing')]).toEqual([false, true, false]);
-    expect(parksPlanet()).toBe(false); // (a unit test runs at no address)
-  });
   it('is handed over by whoever holds it, and there may be none', () => {
     expect(takePlanet()).toBeNull();
     let held: Craft | null = craft();

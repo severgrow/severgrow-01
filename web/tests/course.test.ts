@@ -16,7 +16,6 @@ import { lessonOpponentAction } from '../src/lessons/opponent.js';
 import { firstOf, firstsKnown, freshMastery, decodeMastery, recordAction, recordFirst } from '../src/lessons/mastery.js';
 import type { FirstId } from '../src/lessons/mastery.js';
 import { tapAnswer } from '../src/lessons/answer.js';
-import { SHORT_COURSE_LIVE, shortCourseOnRoute } from '../src/test-route.js';
 
 type Told = { id: string; line: string; turn: number };
 const turnsOf = (s: State) => (s.history ?? []).filter((e) => e.t === 'Discard' && e.player === 0).length;
@@ -60,10 +59,8 @@ const follow = (lesson: Lesson, firsts: ReadonlySet<FirstId> = new Set()): { end
 const game = (n: number) => COURSE.find((l) => l.level === n)!;
 
 describe('the switch', () => {
-  it('is on /test only, and the ten lessons are untouched everywhere else', () => {
-    expect(SHORT_COURSE_LIVE).toBe(false);
-    expect(shortCourseOnRoute('/test/')).toBe(true);
-    expect(shortCourseOnRoute('/')).toBe(false);
+  it('three games teach, at every address; the ten lessons are still whole behind it', () => {
+    expect(teachingLessons().map((l) => l.level)).toEqual([1, 2, 3]);
     expect(lessonFor(1, false)).toBe(LESSONS[0]);
     expect(lessonFor(1, true)).toBe(COURSE[0]);
     expect(tutorialLessonFor(5)?.goals).toEqual([{ t: 'bloom' }]);

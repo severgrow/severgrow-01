@@ -47,16 +47,10 @@ describe('the one door', () => {
   Object.defineProperty(globalThis, 'navigator', { value: { vibrate: (p: unknown) => { sent.push(p); return true; } }, configurable: true });
   afterEach(() => { sent.length = 0; setHapticsGate(null); setPath('/'); });
 
-  it('on /test a heavy pattern goes out light', () => {
-    setPath('/test/');
+  it.each(['/', '/test/'])('a heavy pattern goes out light at %s', (path) => {
+    setPath(path);
     vibrate(true, [30, 40, 60]);
     expect(sent).toEqual([[24, 40, 24]]);
-  });
-
-  it('on the live game it goes out as it always did', () => {
-    setPath('/');
-    vibrate(true, [30, 40, 60]);
-    expect(sent).toEqual([[30, 40, 60]]);
   });
 
   it('the live-duel layer buzzes through the door on /test, so the sound gate holds there too', () => {

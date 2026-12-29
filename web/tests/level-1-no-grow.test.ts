@@ -5,7 +5,10 @@
 // Level 1 now withholds Overgrow in its lesson data. This suite drives the REAL level-1 opening and
 // the REAL scripted opponent, and checks both the engine's legal moves and the affordances the page
 // derives from them. Level 2, which teaches taking, must still allow it.
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+// THE TEN LESSONS, by name: since 2026-12-29 the game teaches with three (course.test.ts). These stay
+// in the code, and tested, until that release has settled.
+vi.mock('../src/test-route.js', async (real) => ({ ...(await real<typeof import('../src/test-route.js')>()), shortCourseOnRoute: () => false }));
 import { apply, claimBlocker, coordKey, legalActions, viewFor } from '../../src/engine/index.js';
 import type { Action, State } from '../../src/engine/index.js';
 import { LESSON } from '../../src/strings.js';

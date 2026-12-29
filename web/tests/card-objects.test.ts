@@ -2,13 +2,8 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { FOIL, foilAt, leanOf, readTilt, type Tilt } from '../src/card-objects/plan.js';
-import { CARD_OBJECTS_LIVE, cardObjectsOnRoute } from '../src/test-route.js';
 
 describe('the light on the cards', () => {
-  it('is on /test only', () => {
-    expect(CARD_OBJECTS_LIVE).toBe(false);
-    expect([cardObjectsOnRoute('/'), cardObjectsOnRoute('/test/')]).toEqual([false, true]);
-  });
   it('lies on the middle of a resting hand and runs off to both sides', () => {
     const hand = [-10, -7, -3.5, 0, 3.5, 7, 10].map((rot) => foilAt(rot, 0));
     expect(hand[3]).toBe(50);

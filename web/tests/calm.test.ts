@@ -5,7 +5,6 @@ import { describe, expect, it } from 'vitest';
 import { breathFrames, CALM, cloudOn, cloudPath, gustFrames, pick } from '../src/calm/plan.js';
 import { lightOn, thrownUnder } from '../src/card-objects/plan.js';
 import { cardStackPose } from '../src/ui/card-stack.js';
-import { CALM_LIVE, calmOnRoute } from '../src/test-route.js';
 import { SKIN_IDS } from '../src/ui/skin-ids.js';
 
 const read = (p: string) => readFileSync(new URL(`../src/${p}`, import.meta.url), 'utf8');
@@ -47,10 +46,6 @@ describe('the Throw pile is one tidy stack', () => {
 });
 
 describe('what happens by itself', () => {
-  it('is on /test only', () => {
-    expect(CALM_LIVE).toBe(false);
-    expect([calmOnRoute('/'), calmOnRoute('/test/')]).toEqual([false, true]);
-  });
   it('a cloud crosses now and then, never as the match opens, and leaves nothing behind', () => {
     expect([1, 2, 3, 4, 5, 6, 10, 11].filter(cloudOn)).toEqual([5, 10]);
     const path = cloudPath(390, 400, 5);

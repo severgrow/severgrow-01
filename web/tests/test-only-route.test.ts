@@ -5,10 +5,16 @@
 // experiments)"): SKINS ARE LIVE. The skins no longer read the route; the experimental modes and the
 // readable-moves trial still do. This file pinned "skins are /test only" until that day.
 import { describe, expect, it } from 'vitest';
-import { DEPTH_LIVE, FACE_DOWN_LIVE, SKINS_LIVE, WIN_SCENE_LIVE, depthOnRoute, faceDownOnRoute, onTestRoute, skinsOnRoute, winSceneOnRoute } from '../src/test-route.js';
+import {
+  CALM_LIVE, CARD_OBJECTS_LIVE, DEPTH_LIVE, DESCENT_LIVE, FACE_DOWN_LIVE, GRADUAL_MODES_LIVE, HAND_WINDOW_LIVE, RANKED_LIVE,
+  SHORT_COURSE_LIVE, SKINS_LIVE, WIN_SCENE_LIVE, calmOnRoute, cardObjectsOnRoute, depthOnRoute, descentOnRoute, faceDownOnRoute,
+  gradualModesOnRoute, handWindowOnRoute, onTestRoute, rankedOnRoute, shortCourseOnRoute, skinsOnRoute, winSceneOnRoute,
+} from '../src/test-route.js';
 import { experimentalVisible } from '../src/experimental/mount.js';
 import { readableMoves } from '../src/readable/switch.js';
-import { MUSIC_LIVE, musicOnRoute } from '../src/music/switch.js';
+import { JUICE_PLUS_LIVE, juicePlusOn } from '../src/juice-plus/switch.js';
+import { MOMENTS_LIVE, momentsOn } from '../src/moments/switch.js';
+import { BAND_LIVE, MUSIC_LIVE, bandOnRoute, musicOnRoute } from '../src/music/switch.js';
 
 describe('features kept to /test', () => {
   it('knows the /test route and nothing else', () => {
@@ -57,61 +63,34 @@ describe('skins are live (owner, 2026-12-08)', () => {
   });
 });
 
-// THE JUICE PASS (owner, 2026-12-15: "Make sure everything what we have is locked in as 1.0 ... and
-// work on those 15 on /test"). Fifteen game-feel improvements are built after the 1.0 lock, so they
-// read the route: on /test, never on live, until the owner says otherwise.
-import { JUICE_PLUS_LIVE, juicePlusOn } from '../src/juice-plus/switch.js';
-
-describe('the juice pass stays on /test after the 1.0 lock', () => {
-  it('is off on live and on for /test', () => {
-    expect(JUICE_PLUS_LIVE).toBe(false);
-    expect(juicePlusOn('/test/')).toBe(true);
-    expect(juicePlusOn('/')).toBe(false);
-    expect(juicePlusOn('/index.html')).toBe(false);
+// OWNER CHANGED THE RULE (2026-12-29: "Include but hidden, do the rest"): the look and feel built on /test
+// since December 15 goes live; Ranked and Face Down travel in the same build and stay hidden. Until that
+// day each of these was pinned "on /test only", here and in its own file.
+describe('live since 2026-12-29', () => {
+  it.each([
+    ['the juice pass', JUICE_PLUS_LIVE, juicePlusOn],
+    ['the rebuilt big moments', MOMENTS_LIVE, momentsOn],
+    ['the board with depth', DEPTH_LIVE, depthOnRoute],
+    ['winning as a scene', WIN_SCENE_LIVE, winSceneOnRoute],
+    ['the Planet that becomes the board', DESCENT_LIVE, descentOnRoute],
+    ['cards as real objects', CARD_OBJECTS_LIVE, cardObjectsOnRoute],
+    ['the calm table', CALM_LIVE, calmOnRoute],
+    ['the match window on a phone', HAND_WINDOW_LIVE, handWindowOnRoute],
+    ['three games instead of ten lessons', SHORT_COURSE_LIVE, shortCourseOnRoute],
+    ['modes that open as you play', GRADUAL_MODES_LIVE, gradualModesOnRoute],
+  ] as const)('%s: the same at both addresses', (_name, live, on) => {
+    expect(live, 'the one switch: false takes it back to /test').toBe(true);
+    expect(['/', '/index.html', '/test/'].map((p) => on(p))).toEqual([true, true, true]);
   });
 });
 
-// THE BIG MOMENTS (owner, 2026-12-20: "improve the generic moments into something special and unique
-// to Futasaku"). Each rebuilt moment (the Bomb's break first) asks this one switch, so live keeps
-// today's Bomb, Blast and finish until the owner has seen the new ones and says so.
-import { MOMENTS_LIVE, momentsOn } from '../src/moments/switch.js';
-
-describe('the rebuilt big moments stay on /test until the owner says otherwise', () => {
-  it('is off on live and on for /test', () => {
-    expect(MOMENTS_LIVE).toBe(false);
-    expect(momentsOn('/test/')).toBe(true);
-    expect(momentsOn('/test')).toBe(true);
-    expect(momentsOn('/')).toBe(false);
-    expect(momentsOn('/index.html')).toBe(false);
-  });
-});
-
-// THE BOARD WITH DEPTH (owner, 2026-12-22: "you can do all on /test"): thick tiles, sculpted rocks,
-// standing homes. A promote never shows it until the owner says so.
-describe('the board with depth stays on /test', () => {
-  it('draws the flat board at the live address', () => {
-    expect(DEPTH_LIVE, 'the one switch').toBe(false);
-    expect(depthOnRoute('/')).toBe(false);
-    expect(depthOnRoute('/index.html')).toBe(false);
-    expect(depthOnRoute('/test/')).toBe(true);
-  });
-});
-
-// WINNING AS A SCENE (owner, 2026-12-22): the winner's land fills the screen before the card.
-describe('the winning scene stays on /test', () => {
-  it('a win on the live address goes to its card as it always did', () => {
-    expect(WIN_SCENE_LIVE, 'the one switch').toBe(false);
-    expect(winSceneOnRoute('/')).toBe(false);
-    expect(winSceneOnRoute('/test/')).toBe(true);
-  });
-});
-
-// FACE DOWN (owner, 2026-12-25: "Yeah build it nicely so it's close to what it'd be in game finally"), against the computer.
-describe('Face Down stays on /test', () => {
-  it('has no key at the live address', () => {
-    expect(FACE_DOWN_LIVE, 'the one switch').toBe(false);
-    expect(faceDownOnRoute('/')).toBe(false);
-    expect(faceDownOnRoute('/index.html')).toBe(false);
-    expect(faceDownOnRoute('/test/')).toBe(true);
+describe('in the build, and hidden on live', () => {
+  it.each([
+    ['Face Down', FACE_DOWN_LIVE, faceDownOnRoute],
+    ['Ranked', RANKED_LIVE, rankedOnRoute],
+    ['the band', BAND_LIVE, bandOnRoute],
+  ] as const)('%s: /test only', (_name, live, on) => {
+    expect(live, 'the one switch').toBe(false);
+    expect(['/', '/index.html', '/testing/', '/test', '/test/'].map((p) => on(p))).toEqual([false, false, false, true, true]);
   });
 });

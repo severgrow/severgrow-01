@@ -5,7 +5,6 @@ import { IDENTITY_STORAGE_KEY } from '../src/online/identity.js';
 import { RANKED_COPY } from '../../src/strings.js';
 import { ONLINE_GAMES_KEY, mountRanked, readOnlineGames } from '../src/ranked/index.js';
 import type { RankedMatchWire } from '../../server/src/ranked/service.js';
-import { RANKED_LIVE, rankedOnRoute } from '../src/test-route.js';
 
 // The doorway makes one button; the window it opens has its own browser suite (web/e2e/ranked.ts).
 vi.stubGlobal('document', { createElement: () => ({ addEventListener() {} }) });
@@ -25,10 +24,7 @@ const rig = (online: number | Error, o: { signedIn?: boolean; match?: RankedMatc
 };
 
 describe('the switch', () => {
-  it('is on /test only', () => {
-    expect(RANKED_LIVE).toBe(false);
-    expect(rankedOnRoute('/test/')).toBe(true);
-    expect(rankedOnRoute('/')).toBe(false);
+  it('off: no key, and nothing is asked', () => {
     expect(mountRanked({ storage: null, repaint: () => {}, closePlayMenu: () => {}, on: false })).toBeNull();
   });
 });

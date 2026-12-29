@@ -22,11 +22,6 @@ Capacitor's Haptics plugin (`@capacitor/haptics` 9.0.0) are installed in both pr
    VITE_DUEL_API_URL=https://wbfrbeedlvjercrukngn.supabase.co/functions/v1/duel VITE_SUPABASE_URL=https://wbfrbeedlvjercrukngn.supabase.co VITE_SUPABASE_ANON_KEY=<the anon key> npm run app:build
    ```
 
-   **A test app with the juice pass** (docs/JUICE-PLUS.md; the website has it on /test only, and an
-   app has no /test address): add `VITE_JUICE_PLUS=1` in front of the same command. Among other
-   things it makes every buzz the phone's own haptic tap (Capacitor's Haptics plugin, installed in
-   both projects). Never upload a build made with it to the stores until the owner makes the pass live.
-
 2. Copy it into both projects (Node 24, which the Capacitor CLI needs):
 
    ```bash

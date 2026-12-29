@@ -2,12 +2,10 @@
 // A browser buzz is a blunt motor pulse, and an iPhone gives a web page none at all. Inside the
 // iPhone and Android apps the one buzz door (`vibrate`, ui/sound.ts) now plays the phone's own taps
 // through Capacitor's Haptics plugin: light, medium or heavy by the pulse's length, one tap per pulse.
-// Juice is /test only; an app has no /test path, so a TEST app build turns it on with VITE_JUICE_PLUS=1.
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { canBuzz, impactPlan, impactStyle, playNative } from '../src/juice-plus/native-haptics.js';
-import { juicePlusOn } from '../src/juice-plus/switch.js';
 import { shellHaptics } from '../src/platform/platform.js';
 import { setHapticsGate, vibrate } from '../src/ui/sound.js';
 
@@ -84,8 +82,7 @@ describe('the one door uses it', () => {
   });
   Object.defineProperty(globalThis, 'navigator', { value: { vibrate: (p: unknown) => { sent.push(p); return true; } }, configurable: true });
 
-  it('in a test app build, a buzz is the phone\'s own tap, not the motor', () => {
-    vi.stubEnv('VITE_JUICE_PLUS', '1');
+  it('in an app, a buzz is the phone\'s own tap, not the motor', () => {
     const taps: Tap[] = [];
     Object.assign(g, appScope(taps, 'android'));
     vibrate(true, 12);
@@ -93,16 +90,7 @@ describe('the one door uses it', () => {
     expect(sent).toEqual([]);
   });
 
-  it('in a store app build (no flag) nothing changes', () => {
-    const taps: Tap[] = [];
-    Object.assign(g, appScope(taps, 'android'));
-    vibrate(true, 12);
-    expect(taps).toEqual([]);
-    expect(sent).toEqual([12]);
-  });
-
   it('Vibration off, or the sound gate closed, stays silent in an app too', () => {
-    vi.stubEnv('VITE_JUICE_PLUS', '1');
     const taps: Tap[] = [];
     Object.assign(g, appScope(taps));
     vibrate(false, 12);
@@ -114,14 +102,7 @@ describe('the one door uses it', () => {
 
 describe('the switch and the Settings row', () => {
   afterEach(() => vi.unstubAllEnvs());
-  it('VITE_JUICE_PLUS=1 turns the juice on for a whole build; without it only /test has it', () => {
-    expect(juicePlusOn('/')).toBe(false);
-    vi.stubEnv('VITE_JUICE_PLUS', '1');
-    expect(juicePlusOn('/')).toBe(true);
-  });
-
   it('an iPhone app with the plugin can buzz (so Vibration shows); an iPhone browser cannot', () => {
-    vi.stubEnv('VITE_JUICE_PLUS', '1');
     expect(canBuzz(appScope([]))).toBe(true);
     expect(canBuzz({ navigator: {} })).toBe(false);
     expect(canBuzz({ navigator: { vibrate: () => true } })).toBe(true);
@@ -140,8 +121,5 @@ describe('the app projects carry the plugin', () => {
     expect(read('apps/shell/android/capacitor.settings.gradle')).toContain(":capacitor-haptics");
     expect(read('apps/shell/android/app/capacitor.build.gradle')).toContain("implementation project(':capacitor-haptics')");
     expect(read('apps/shell/ios/App/CapApp-SPM/Package.swift')).toContain('CapacitorHaptics');
-  });
-  it('the app build passes the test flag through, and the README says how', () => {
-    expect(read('apps/shell/README.md')).toContain('VITE_JUICE_PLUS=1');
   });
 });

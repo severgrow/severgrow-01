@@ -11,7 +11,10 @@
 //     state, and mastery may soften that light but never silence the line;
 //   * a finished lesson 9 counts in the offline record, completes the level and unlocks 10; a loss
 //     takes nothing away.
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+// THE TEN LESSONS, by name: since 2026-12-29 the game teaches with three (course.test.ts). These stay
+// in the code, and tested, until that release has settled.
+vi.mock('../src/test-route.js', async (real) => ({ ...(await real<typeof import('../src/test-route.js')>()), shortCourseOnRoute: () => false }));
 import { apply, legalActions, viewFor } from '../../src/engine/index.js';
 import type { Action, State } from '../../src/engine/index.js';
 import { mulberry32 } from '../../src/engine/prng.js';

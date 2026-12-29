@@ -5,7 +5,10 @@
 // because only a browser has a layout to measure.
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+// THE TEN LESSONS, by name: since 2026-12-29 the game teaches with three (course.test.ts). These stay
+// in the code, and tested, until that release has settled.
+vi.mock('../src/test-route.js', async (real) => ({ ...(await real<typeof import('../src/test-route.js')>()), shortCourseOnRoute: () => false }));
 import { CAMPAIGN, LESSON, ONLINE, RESULT, TUTORIAL_REPLAY } from '../../src/strings.js';
 import { PLANET_TEACH } from '../src/online/seed-icon.js';
 import { barFor, canGrowAt, growKeyLabel } from '../src/online/endgame-planet.js';

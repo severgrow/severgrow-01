@@ -8,7 +8,10 @@
 // deliberate "laziness" dial tuned for the campaign ladder. Owner, later the same day: "Remove the
 // skipping growth in all levels really": that fix lives in the bots (tests/bots/keeps-growing.test.ts).
 import { chooseKeepsGrowing } from '../../src/bots/keeps-growing.js';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+// THE TEN LESSONS, by name: since 2026-12-29 the game teaches with three (course.test.ts). These stay
+// in the code, and tested, until that release has settled.
+vi.mock('../src/test-route.js', async (real) => ({ ...(await real<typeof import('../src/test-route.js')>()), shortCourseOnRoute: () => false }));
 import { apply, coordKey, legalActions, mulberry32, neighbors, scores, viewFor } from '../../src/engine/index.js';
 import type { Action, State } from '../../src/engine/index.js';
 import { CURRENT_BOT_VERSION, chooseBotAction } from '../../src/bots/versions.js';

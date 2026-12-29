@@ -4,7 +4,6 @@ import { modeOpen, openedBy, playGoesStraightIn } from '../src/logic/unlocks.js'
 import type { Mode, UnlockFacts } from '../src/logic/unlocks.js';
 import { UNLOCK_KEY, readVeteran, unlockFacts } from '../src/menu/unlocks.js';
 import { UNLOCKS } from '../../src/strings.js';
-import { GRADUAL_MODES_LIVE, gradualModesOnRoute } from '../src/test-route.js';
 
 const NEW: UnlockFacts = { veteran: false, account: false, level: 0, duels: 0, metOnline: false };
 const open = (f: Partial<UnlockFacts>) => (['practice', 'online', 'planet', 'face-down', 'ranked'] as Mode[]).filter((m) => modeOpen(m, { ...NEW, ...f }));
@@ -79,13 +78,5 @@ describe('on the device', () => {
   it('counts the account and this device alike', () => {
     const f = unlockFacts({ storage: kv({ [UNLOCK_KEY]: 'new' }), completed: ['c1-01', 'c1-02'], account: [1, 2, 3], signedIn: false, duels: 0 });
     expect(f.level).toBe(3);
-  });
-});
-
-describe('the switch', () => {
-  it('is on /test only', () => {
-    expect(GRADUAL_MODES_LIVE).toBe(false);
-    expect(gradualModesOnRoute('/test/')).toBe(true);
-    expect(gradualModesOnRoute('/')).toBe(false);
   });
 });
