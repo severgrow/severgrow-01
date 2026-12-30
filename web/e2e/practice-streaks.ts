@@ -354,7 +354,7 @@ try {
     await prepare(p, true);
     const mine = "(() => { const s = window.__severgrow?.state?.(); return !!s && !window.__severgrow.busy() && s.turnPlayer === 0 && s.phase === 'DRAW'; })()";
     const deal = async () => JSON.parse(await p.evaluate("(() => { const s = window.__severgrow.state(); return JSON.stringify({ seed: s.seed, hands: s.hands, moves: s.history.length }); })()") as string) as { seed: number; hands: unknown; moves: number };
-    const back = async () => { await p.reload({ waitUntil: 'domcontentloaded' }); await openPractice(p); };
+    const back = () => openPractice(p); // a fresh load; a reload first trips WebKit's own history fault (perf doc, 2026-12-30)
     await openPractice(p);
     await p.click('.difficulty-tile[data-difficulty="hard"]');
     await p.waitForFunction(mine, undefined, { timeout: WAIT });

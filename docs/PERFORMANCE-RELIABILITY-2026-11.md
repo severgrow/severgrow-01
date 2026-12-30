@@ -4134,3 +4134,36 @@ lamp, and prints what the pointer met. `descent`: the first light's 3 s ran from
 76 page changes on every run; the rest were the turn sign's last fading frames (it leaves about 1.4 s after the turn opens, the suite tapped at 1.2 s: 76 with
 no frame of it, 82 with one, 130 when tapped at 0.9 s). The suite now waits until the sign has gone: 76 in four runs of four. Budget unchanged. The rotation
 suite's 3 px (above) was looked for in twelve more runs, six at a time on four CPUs, and not seen.
+
+### The five-hour pass, 2026-12-30: harder tests, and the second refresh
+
+**The second refresh: a frozen page on the iPhone's engine (fixed; the live game of that day, 5cb6ac97, has it too).** `main.ts` waits for its
+parts in the middle of its start (`await` outside any function). When the page was refreshed or left in that moment, WebKit asked the stopped
+file to go on, got nothing back and asked again, for ever, on the main thread: the NEXT page never opened. Refreshed twice in a row, iPhone engine:
+
+| build | frozen |
+| --- | --- |
+| live, 5cb6ac97 | 2 of 151 |
+| this line before the fix | about one in five |
+| the same code with its start-up parts in one file (an experiment; it widens the moment) | 8 of 8 |
+| that same experiment with the fix | 0 of 144 |
+| this line with the fix | 0 of 160 |
+
+The build now moves everything below the imports of such a file into one async function (`web/build/no-paused-module.ts`; +15 bytes). Guards:
+`check-channel-assets.mjs` fails any file that waits outside a function, and `back-gesture` (both engines) refreshes twice in a row 24 times.
+How it was found, for the next one: a copy of the build in which every function and loop reports in, over a synchronous request (a frozen page
+can still send one). Its last word named the start-up routine.
+
+**A fault that is WebKit's alone (open, nothing to fix here).** On a page with one button and no game: `history.pushState`, a reload, then any
+other page, and Playwright's WebKit 2215 loses the page (4 of 4; its own check on an empty `optional<unsigned long>`). Every window that Back can
+close adds such a step. The browser loads the next page again by itself. `practice-streaks` no longer reloads before it loads.
+
+**Reds of the pass that were the suites', not the game's:** `back-gesture` looked 0.4 s after Back, too soon on a busy machine (it waits for the
+screen now); `face-down` tapped a Practice key with a match unfinished and did not expect the question.
+
+**Simulated, on this machine:** the rules against a second, separately written referee, 15,581 games, no difference; Face Down 2,114 games, no fault; page
+against server 65 whole games and 729 slices, no difference, 65 of 65 altered wins refused; two players on a bad line 600 matches; local server and
+database: 25 matches at once with p95 of 97 to 122 ms and no error, and a soak of 120 of 120 (`server/scripts/load-test.ts`, `online-soak.ts`
+with a `DATABASE_URL` on this machine). A sale racing an edit or a deletion could be undone by the database as a deadlock; it is
+tried again now (`server/src/storage/deadlock.ts`).
+
