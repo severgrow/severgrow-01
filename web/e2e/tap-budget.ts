@@ -41,7 +41,7 @@ const BUDGET: Record<string, { renders: number; mutations: number }> = {
   'game: throw a card (and their turn)': { renders: 18, mutations: 2450 }, // 2113-2118
   // The in-game menu (2026-12-05): opening it redrew the whole match only to quiet the board's idle
   // life; now only that life is redrawn. Closing still redraws (changes made under the sheet).
-  'game: open the menu': { renders: 0, mutations: 85 }, // 69
+  'game: open the menu': { renders: 0, mutations: 85 }, // 76, the same on every run
   'game: close the menu': { renders: 1, mutations: 125 }, // 104
 };
 
@@ -236,6 +236,10 @@ for (let deal = 0; deal < DEALS; deal++) {
   await page.waitForFunction(() => { const r = document.getElementById('starter-lottery'); return !r || r.hidden || !r.getClientRects().length; }, undefined, { timeout: 30_000 }).catch(() => undefined);
   // (The lamp says whose turn it is only once the opening ritual has gone; a tap before that lands on the ritual.)
   await page.waitForFunction(() => { const h = (window as any).__severgrow; const s = h.state(); return s.actor === 0 && s.phase !== 'GAME_OVER' && !h.busy() && document.body.dataset.turn === 'you'; }, undefined, { timeout: 60_000 });
+  // THE TURN SIGN HAS GONE (2026-12-30). It fades out about 1.4 s after the turn opens and writes to the
+  // page on each of its frames. A tap at 1.2 s counted its last frames as the menu's own: 76 page
+  // changes by itself, 82 with one frame of the sign, 87 (over the budget) with two on a slow machine.
+  await page.waitForFunction(() => document.getElementById('turn-pill')!.hidden, undefined, { timeout: 30_000 });
   await page.waitForTimeout(1200);
   const phase = () => page.evaluate(() => (window as any).__severgrow.state().phase as string);
   console.log(`game ${deal + 1} of ${DEALS}, first human phase:`, await phase());

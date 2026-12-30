@@ -4129,3 +4129,8 @@ Blast; it did not come back in four.)
 0.6 s, which skips the sentence, so two were never "read"; it reads first now, and lets a hand that cannot grow step on to the Throw before the refresh.
 `desktop-input`: on a slow machine the tooltip check began before the opening ritual had gone, so its "quiet" point lay over the menu key; it waits for the turn
 lamp, and prints what the pointer met. `descent`: the first light's 3 s ran from the landing, not from when it was lit.
+
+**One red on ecf61049 (2026-12-30), in the third of that commit's three CI runs:** `tap-budget`, "open the menu: 87 page changes, budget 85". The menu makes
+76 page changes on every run; the rest were the turn sign's last fading frames (it leaves about 1.4 s after the turn opens, the suite tapped at 1.2 s: 76 with
+no frame of it, 82 with one, 130 when tapped at 0.9 s). The suite now waits until the sign has gone: 76 in four runs of four. Budget unchanged. The rotation
+suite's 3 px (above) was looked for in twelve more runs, six at a time on four CPUs, and not seen.
