@@ -502,7 +502,11 @@ export class MemoryStorage implements Storage {
     return out;
   }
 
-  async listMatchesForPlayer(playerId: string): Promise<MatchListRow[]> {
+  async countOpenMatches(playerId: string): Promise<number> {
+    return (await this.matchesOfPlayer(playerId)).filter((m) => m.status !== 'finished').length;
+  }
+
+  async listMatchesForPlayer(playerId: string, finished?: number): Promise<MatchListRow[]> {
     const out: MatchListRow[] = [];
     for (const [matchId, list] of this.participants) {
       const mine = list.find((p) => p.playerId === playerId);
@@ -511,7 +515,10 @@ export class MemoryStorage implements Storage {
       if (!match) continue;
       const opp = list.find((p) => p.playerId !== playerId) ?? null;
       const oppPlayer = opp ? this.players.get(opp.playerId) : null;
+      const again = match.status === 'finished' ? await this.rematchOf(matchId) : null;
+      const waiting = again?.status === 'waiting' ? ((await this.participantOf(again.id, playerId)) ? 'mine' as const : 'theirs' as const) : null;
       out.push({
+        ...(waiting ? { rematch: waiting } : {}),
         match: copy(match),
         mySeat: mine.seat,
         lastSeenAt: mine.lastSeenAt,
@@ -519,7 +526,9 @@ export class MemoryStorage implements Storage {
         opponentName: oppPlayer?.displayName ?? null,
       });
     }
-    return out;
+    if (finished === undefined) return out;
+    const newest = new Set(out.filter((r) => r.match.status === 'finished').sort((a, b) => b.match.updatedAt - a.match.updatedAt).slice(0, finished));
+    return out.filter((r) => r.match.status !== 'finished' || r.rematch !== undefined || newest.has(r));
   }
 
   async headToHead(viewerId: string, opponentId: string): Promise<HeadToHead> {

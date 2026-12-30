@@ -222,6 +222,8 @@ export type MatchListRow = {
   lastSeenAt: number;
   opponentId: string | null;
   opponentName: string | null;
+  /** A finished match whose rematch waits for its second player: whose press it waits on. */
+  rematch?: 'mine' | 'theirs';
 };
 
 export interface Storage {
@@ -362,8 +364,14 @@ export interface Storage {
   rematchOf(finishedMatchId: string): Promise<MatchRecord | null>;
   /** Every match the player is a participant of (any status). */
   matchesOfPlayer(playerId: string): Promise<MatchRecord[]>;
-  /** One-query match list with opponent names (P-15). */
-  listMatchesForPlayer(playerId: string): Promise<MatchListRow[]>;
+  /** How many of the player's matches are not over. Counted, never loaded. */
+  countOpenMatches(playerId: string): Promise<number>;
+  /**
+   * One-query match list with opponent names and waiting rematches (P-15). `finished` bounds how many FINISHED
+   * matches come back (the newest; one with a waiting rematch always does): every row carries its whole board, so
+   * a player's history is never loaded to show ten of it (2026-12-30). Omitted: all of them.
+   */
+  listMatchesForPlayer(playerId: string, finished?: number): Promise<MatchListRow[]>;
   /**
    * Finished duels between `viewerId` and `opponentId`, counted from the viewer's seat. Unfinished
    * matches and waiting rows never appear. One bounded aggregate — no per-match fan-out.

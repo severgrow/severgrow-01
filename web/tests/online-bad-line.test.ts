@@ -4,6 +4,7 @@
 // the match always ends, both players see exactly the server's board, and each sees every move of the other
 // once, in order, and never their own again.
 //   BAD_LINE_GAMES=200 BAD_LINE_FROM=1000 npx vitest run web/tests/online-bad-line.test.ts
+import { writeSync } from 'node:fs';
 import { afterEach, expect, it, vi } from 'vitest';
 import { mulberry32, viewFor } from '../../src/engine/index.js';
 import type { Action, Event, Player } from '../../src/engine/index.js';
@@ -12,8 +13,13 @@ import type { FetchLike, KeyValue } from '../../server/src/client.js';
 import { createFetchApp } from '../../server/src/fetch-app.js';
 import { MatchService } from '../../server/src/service.js';
 import { MemoryStorage } from '../../server/src/storage/memory.js';
+import { createLiveRuntime } from '../../server/src/live/runtime.js';
+import { DEFAULT_LIVE_CONFIG } from '../../server/src/live/config.js';
+import { MemoryLiveStore } from '../../server/src/live/memory.js';
+import { RecordingNotifier } from '../../server/src/live/notifier.js';
 import { serverTestConfig } from '../../server/tests/live-harness.js';
 import { createFakeChannel, createOnlineDriver } from '../src/online/index.js';
+import { createLiveApi } from '../src/online/live/api.js';
 
 afterEach(() => vi.useRealTimers());
 const GAMES = Number(process.env.BAD_LINE_GAMES ?? 24), FROM = Number(process.env.BAD_LINE_FROM ?? 1);
@@ -22,15 +28,17 @@ const mem = (): KeyValue => { const m = new Map<string, string>(); return { get:
 const moves = (events: readonly Event[], by: Player) =>
   events.filter((e) => 'player' in e && e.player === by && ['Draw', 'Bloom', 'Sprout', 'FruitCard', 'MegaBomb', 'Discard'].includes(e.t)).map((e) => JSON.stringify(e));
 
-const playOne = async (seed: number, trouble: number, reloads: boolean) => {
+const playOne = async (seed: number, trouble: number, reloads: boolean, realTime: boolean) => {
   const rnd = mulberry32(seed), chance = (p: number) => rnd() < p, wait = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
   const storage = new MemoryStorage(), channels = [createFakeChannel(), createFakeChannel()];
   const broadcaster = { publish: async (matchId: string, ping: { revision: number; status: string }) => {
     for (const c of channels) if (!chance(trouble)) setTimeout(() => c.emitPing(matchId, ping), rnd() * 800);
   } };
   const config = serverTestConfig();
-  const service = new MatchService({ storage, config, broadcaster, now: () => Date.now() });
-  const app = createFetchApp({ service, config });
+  const now = () => Date.now();
+  const rt = createLiveRuntime({ storage, live: new MemoryLiveStore(storage), server: config, config: DEFAULT_LIVE_CONFIG, now, notifier: new RecordingNotifier(), broadcaster });
+  const service = new MatchService({ storage: rt.storage, config, broadcaster, now });
+  const app = createFetchApp({ service, config, live: rt.router(service) });
   const counted: Record<string, number> = {};
   const line = (bad: () => boolean): FetchLike => async (url, init) => {
     const ask = async () => { const r = await app(new Request(url, { method: init.method, headers: init.headers, ...(init.body ? { body: init.body } : {}) })); const body = await r.json(); return { status: r.status, ok: r.ok, json: async () => body }; };
@@ -52,6 +60,10 @@ const playOne = async (seed: number, trouble: number, reloads: boolean) => {
   const made = await service.createMatch(guests[0]!.player);
   await service.joinMatch(guests[1]!.player, made.match.inviteCode!);
   const matchId = made.match.matchId;
+  if (realTime) {
+    for (const g of guests) await rt.service.presence(g.player, 'idle', null);
+    await rt.service.accept(guests[1]!.player, (await rt.service.challenge(guests[0]!.player, matchId, 'live')).challenge.id);
+  }
   troubled = true;
 
   const seat = async (i: 0 | 1) => {
@@ -66,7 +78,16 @@ const playOne = async (seed: number, trouble: number, reloads: boolean) => {
       void d.start(); return d;
     };
     let driver = await open();
-    const blitz = chance(0.5);
+    const blitz = realTime || chance(0.5);
+    if (realTime) void (async () => {
+      // The page's own heartbeat and its once-a-second read of the clock (web/src/online/live/mount.ts).
+      const live = createLiveApi({ baseUrl: 'http://api', token: () => token, fetch: line(() => chance(trouble)) });
+      for (let n = 0; driver.snapshot().status !== 'finished' && n < 5000; n++) {
+        if (n % 15 === 0) void live.presence('in_live', matchId).catch(() => undefined);
+        await live.status(matchId).catch(() => undefined);
+        await wait(1000);
+      }
+    })();
     for (let step = 0; step < 4000; step++) {
       // the page shows what arrived, then lets the player move
       if (driver.pendingEvents().length) { show(driver.pendingEvents()); driver.skipCatchUp(); }
@@ -75,6 +96,7 @@ const playOne = async (seed: number, trouble: number, reloads: boolean) => {
       if (reloads && chance(0.02)) { driver.stop(); driver = await open(); continue; }
       const mine = s.view.actor === s.seat && s.serverPhase !== 'GAME_OVER';
       if (!mine || !s.legal.length) { await wait(150 + rnd() * 400); continue; }
+      if (realTime && chance(0.02)) await wait(rnd() * 60_000); // looked away: the clock may play for them
       const draw = s.legal.filter((a) => a.t === 'Draw');
       if (draw.length) { if (!(await driver.draw(draw[Math.floor(rnd() * draw.length)]!)).ok) refused++; await wait(rnd() * 200); continue; }
       const end = s.legal.filter((a) => a.t === 'EndAct' || a.t === 'Discard'), grow = s.legal.filter((a) => !(end as Action[]).includes(a));
@@ -93,18 +115,22 @@ const playOne = async (seed: number, trouble: number, reloads: boolean) => {
   const truth = (await storage.matchById(matchId))!;
   // Each player's own history: a card the other drew face down stays secret in it.
   const all = [(await service.viewPayload(guests[0]!.player, matchId)).events, (await service.viewPayload(guests[1]!.player, matchId)).events];
-  return { a, b, truth, all, counted };
+  // Turns the server played for someone whose clock ran out are news to them as well.
+  const played = [0, 0], seen = new Set<string>();
+  for (const m of await storage.movesOf(matchId, 0)) { const id = m.requestId.split('#')[0]!; if (id.startsWith('live-auto-') && !seen.has(id)) { seen.add(id); played[m.seat]!++; } }
+  return { a, b, truth, all, counted, played };
 };
 
-it.each([['ordinary phones', 0.03, false], ['a train in a tunnel', 0.25, false], ['and pages reloaded in the middle', 0.15, true]] as const)('%s', async (_name, trouble, reloads) => {
+it.each([['ordinary phones', 0.03, false, false], ['a train in a tunnel', 0.25, false, false], ['and pages reloaded in the middle', 0.15, true, false], ['real time, the clock running', 0.1, false, true]] as const)('%s', async (_name, trouble, reloads, realTime) => {
   vi.useFakeTimers({ now: 1_800_000_000_000 });
   const total: Record<string, number> = {};
-  for (let g = 0; g < Math.max(1, Math.round(GAMES / 3)); g++) {
-    const seed = FROM + g, run = playOne(seed, trouble, reloads);
+  for (let g = 0; g < Math.max(1, Math.round(GAMES / 4)); g++) {
+    const seed = FROM + g, run = playOne(seed, trouble, reloads, realTime);
     let done = false; void run.finally(() => { done = true; }).catch(() => undefined);
     for (let i = 0; i < 200_000 && !done; i++) await vi.advanceTimersByTimeAsync(250);
     expect(done, `game ${seed} never ended`).toBe(true);
-    const { a, b, truth, all, counted } = await run;
+    const { a, b, truth, all, counted, played } = await run;
+    if (realTime) { total.played = (total.played ?? 0) + played[0]! + played[1]!; const why = String(truth.result?.reason); total[why] = (total[why] ?? 0) + 1; }
     for (const [k, n] of Object.entries(counted)) total[k] = (total[k] ?? 0) + n;
     for (const [i, me] of [a, b].entries()) {
       const s = i as Player, them = (1 - i) as Player;
@@ -113,8 +139,8 @@ it.each([['ordinary phones', 0.03, false], ['a train in a tunnel', 0.25, false],
       if (reloads) continue; // a page opened again shows the last turn once more, on purpose
       const from = moves(me.shown, them), all2 = moves(all[s]!, them);
       expect(from, `game ${seed} seat ${s}: the other's moves`).toEqual(all2);
-      expect(me.again, `game ${seed} seat ${s}: my own moves again`).toBeLessThanOrEqual(me.refused);
+      expect(me.again, `game ${seed} seat ${s}: my own moves again`).toBeLessThanOrEqual(me.refused + played[s]!);
     }
   }
-  if (process.env.BAD_LINE_GAMES) console.log(_name, JSON.stringify(total));
+  if (process.env.BAD_LINE_GAMES) writeSync(2, `${_name} ${JSON.stringify(total)}\n`);
 }, 600_000);

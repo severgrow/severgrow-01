@@ -1,5 +1,5 @@
 import { territoryStandings } from '../territory-ranking.js';
-import type { Action } from '../../../src/engine/index.js';
+import type { Player, Action } from '../../../src/engine/index.js';
 import { allNeighbors, coordKey, CURRENT_RULES_VERSION, homeCoord, matchSetup, stateFromSetup } from '../../../src/engine/index.js';
 import { campaignLevelById } from '../../../src/campaign/index.js';
 import { CURRENT_BOT_VERSION } from '../../../src/bots/versions.js';
@@ -71,7 +71,34 @@ const dealTicketId = async (playerId: string, seed: number): Promise<string> => 
   return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
 };
 
+/** What one player did in one finished duel, counted from its stored moves. */
+const countDuel = (mySeat: Player, moves: readonly MoveRecord[]) => {
+  let myCuts = 0;
+  let myBlooms = 0;
+  let myOtherGrows = 0;
+  let throwDraws = 0;
+  let megaBomb = false;
+  for (const move of moves) {
+    // A cut is recorded against the player who LOST the tiles, whoever moved; so every move's
+    // events are inspected, not only this player's.
+    for (const event of move.events) {
+      if (event.t === 'Sever' && event.player === mySeat) myCuts += 1;
+    }
+    if (move.action.t === 'Draw' && move.action.from === 'discard') throwDraws += 1;
+    if (move.seat !== mySeat) continue;
+    if (move.action.t === 'Bloom') myBlooms += 1;
+    else if (move.action.t === 'Sprout' || move.action.t === 'PlayFruit' || move.action.t === 'MegaBomb') myOtherGrows += 1;
+    if (move.action.t === 'MegaBomb') megaBomb = true;
+  }
+  return { myCuts, myBlooms, myOtherGrows, throwDraws, megaBomb };
+};
+const duelKey = (row: MatchListRow): string => `${row.match.id}:${row.mySeat}`;
+/** Counted duels kept in memory (five small numbers each). */
+const COUNTED_DUELS_KEPT = 20_000;
+
 export class WorldEconomyService {
+  private readonly countedDuels = new Map<string, ReturnType<typeof countDuel>>();
+
   constructor(
     readonly store: WorldEconomyStore,
     private readonly matches: Storage,
@@ -424,7 +451,10 @@ export class WorldEconomyService {
     const finished = rows.filter((row) => row.match.status === 'finished' && row.match.result !== null);
     // ONE read for every move of every finished duel. Grouped in memory; the matcher only needs
     // counts, so the cross-match order of this aggregate is irrelevant.
-    const moves = finished.length ? await this.matches.movesOfMatches(finished.map((row) => row.match.id)) : [];
+    // A finished duel never changes, so its moves are counted once for as long as this server runs: a visitor's
+    // look at a profile does not read hundreds of games again (2026-12-30).
+    const unread = finished.filter((row) => !this.countedDuels.has(duelKey(row)));
+    const moves = unread.length ? await this.matches.movesOfMatches(unread.map((row) => row.match.id)) : [];
     const movesByMatch = new Map<string, MoveRecord[]>();
     for (const move of moves) {
       const list = movesByMatch.get(move.matchId);
@@ -432,6 +462,7 @@ export class WorldEconomyService {
       else movesByMatch.set(move.matchId, [move]);
     }
     const duels = finished.map((row) => this.duelFacts(row, movesByMatch.get(row.match.id) ?? []));
+    if (this.countedDuels.size > COUNTED_DUELS_KEPT) this.countedDuels.clear();
 
     // ONE grouped read for every opponent's campaign level; never one query per opponent. Only the
     // "higher branch" achievement reads it, so a failure here must not take the whole page down
@@ -469,23 +500,8 @@ export class WorldEconomyService {
   private duelFacts(row: MatchListRow, moves: readonly MoveRecord[]): DuelView {
     const match = row.match;
     const result = match.result!;
-    let myCuts = 0;
-    let myBlooms = 0;
-    let myOtherGrows = 0;
-    let throwDraws = 0;
-    let megaBomb = false;
-    for (const move of moves) {
-      // A cut is recorded against the player who LOST the tiles, whoever moved; so every move's
-      // events are inspected, not only this player's.
-      for (const event of move.events) {
-        if (event.t === 'Sever' && event.player === row.mySeat) myCuts += 1;
-      }
-      if (move.action.t === 'Draw' && move.action.from === 'discard') throwDraws += 1;
-      if (move.seat !== row.mySeat) continue;
-      if (move.action.t === 'Bloom') myBlooms += 1;
-      else if (move.action.t === 'Sprout' || move.action.t === 'PlayFruit' || move.action.t === 'MegaBomb') myOtherGrows += 1;
-      if (move.action.t === 'MegaBomb') megaBomb = true;
-    }
+    let counted = this.countedDuels.get(duelKey(row));
+    if (!counted) this.countedDuels.set(duelKey(row), counted = countDuel(row.mySeat, moves));
     // The root's six sides, from the final authoritative board: every one held by the opponent.
     const root = homeCoord(row.mySeat, match.config);
     const home = match.state.board[coordKey(root)];
@@ -504,11 +520,7 @@ export class WorldEconomyService {
       draw: result.winner === null,
       undercut: result.undercut === true,
       reason: result.reason,
-      myCuts,
-      myBlooms,
-      myOtherGrows,
-      throwDraws,
-      megaBomb,
+      ...counted,
       rootSurrounded,
       creator: row.mySeat === 0 && !match.openQueue && (match.kind ?? 'duel') === 'duel',
     };

@@ -65,6 +65,9 @@ const MINUTE_MS = 60 * 1000;
  */
 export const MAX_INVITE_CODE_ATTEMPTS = 5;
 
+/** Finished matches in a player's list. The page shows ten; the rest are a margin for older pages. */
+const LISTED_FINISHED = 30;
+
 /** Drops the event history before persisting: authoritative rows stay small; events live in match_moves. */
 const withoutHistory = (state: State): State => {
   if (state.history === undefined) return state;
@@ -403,8 +406,7 @@ export class MatchService {
     await this.rateLimit(`create:player:${player.id}`, HOUR_MS, this.config.rateLimits.createPerPlayerPerHour);
     await this.rateLimit(`create:ip:${clientIp ?? 'unknown'}`, HOUR_MS, this.config.rateLimits.createPerIpPerHour);
 
-    const existing = await this.storage.matchesOfPlayer(player.id);
-    if (existing.filter((m) => m.status !== 'finished').length >= this.config.maxOpenMatchesPerPlayer) {
+    if ((await this.storage.countOpenMatches(player.id)) >= this.config.maxOpenMatchesPerPlayer) {
       throw new ApiError('TOO_MANY_MATCHES', 'Finish or leave a match before starting another.');
     }
 
@@ -609,8 +611,7 @@ export class MatchService {
     for (let attempt = 0; attempt < MAX_INVITE_CODE_ATTEMPTS; attempt++) {
       const existing = await this.storage.rematchOf(matchId);
       if (existing) return this.takeRematchSeat(player, existing);
-      const open = (await this.storage.matchesOfPlayer(player.id)).filter((m) => m.status !== 'finished').length;
-      if (open >= this.config.maxOpenMatchesPerPlayer) {
+      if ((await this.storage.countOpenMatches(player.id)) >= this.config.maxOpenMatchesPerPlayer) {
         throw new ApiError('TOO_MANY_MATCHES', 'Finish or leave a match before starting another.');
       }
       const now = this.now();
@@ -630,7 +631,7 @@ export class MatchService {
    * time"): the open (waiting or active) game these two already share, other than `except`.
    */
   private async openMatchBetween(playerId: string, otherId: string, except: string): Promise<{ match: MatchRecord; seat: Player } | null> {
-    const rows = await this.storage.listMatchesForPlayer(playerId);
+    const rows = await this.storage.listMatchesForPlayer(playerId, 0);
     const row = rows.find((r) => r.match.id !== except && r.match.status !== 'finished' && r.opponentId === otherId);
     return row ? { match: await this.finishSeating(row.match), seat: row.mySeat } : null;
   }
@@ -672,7 +673,7 @@ export class MatchService {
   }
 
   async listMyMatches(player: PlayerRecord): Promise<MatchListEntry[]> {
-    const rows = await this.storage.listMatchesForPlayer(player.id);
+    const rows = await this.storage.listMatchesForPlayer(player.id, LISTED_FINISHED);
     const now = this.now();
     const out: MatchListEntry[] = [];
     for (const row of rows) {
@@ -702,14 +703,9 @@ export class MatchService {
         graceUsed: match.graceUsed,
         gracePeriods: match.gracePeriods,
         result: match.result,
+        ...(row.rematch && match.status === 'finished' ? { rematch: row.rematch } : {}),
       });
     }
-    // A waiting rematch on a finished row: who pressed it (one read per finished row, together).
-    await Promise.all(out.filter((e) => e.status === 'finished').map(async (e) => {
-      const re = await this.storage.rematchOf(e.matchId).catch(() => null);
-      if (!re || re.status !== 'waiting') return;
-      e.rematch = (await this.storage.participantOf(re.id, player.id)) ? 'mine' : 'theirs';
-    }));
     // Your turn first, then waiting, then finished (latest activity).
     const rank = (e: MatchListEntry): number => {
       if (e.status === 'active' && e.turnPlayer === e.mySeat) return 0;

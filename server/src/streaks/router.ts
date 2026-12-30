@@ -31,6 +31,7 @@ export const createStreakRouter = (deps: {
    */
   achievementsOf?: (playerId: string) => Promise<{ done: number; total: number } | null>;
 }) => {
+  const reads = createMemoryLimiter({ max: 60, windowMs: 60_000, now: deps.now });
   const writes = createMemoryLimiter({ max: 60, windowMs: 60_000, now: deps.now });
   return async (req: Request, path: string): Promise<{ status: number; body: unknown } | null> => {
     // A PROFILE'S RECORD (owner, 2026-11-18): the best online Blitz streak ("the competitive number")
@@ -38,7 +39,8 @@ export const createStreakRouter = (deps: {
     // only; an unknown and a malformed id are the same 404.
     const record = /^\/v1\/players\/([^/]+)\/record$/.exec(path);
     if (record && req.method === 'GET') {
-      await deps.authenticate(req.headers.get('authorization')?.replace(/^Bearer\s+/i, '') ?? null);
+      const viewer = await deps.authenticate(req.headers.get('authorization')?.replace(/^Bearer\s+/i, '') ?? null);
+      if (!reads.hit(viewer.id)) throw new ApiError('RATE_LIMITED', 'Please wait a moment.');
       const id = record[1]!.toLowerCase();
       if (!PLAYER_ID.test(id)) throw new ApiError('NOT_FOUND', 'No such player.');
       try {

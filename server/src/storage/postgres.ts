@@ -994,19 +994,39 @@ export const postgresStorage = (pool: PgPool): Storage => ({
     return rows.map(rowToMatch);
   },
 
-  async listMatchesForPlayer(playerId: string): Promise<MatchListRow[]> {
+  async countOpenMatches(playerId: string): Promise<number> {
     const { rows } = await pool.query(
-      `select m.*,
-              self.seat as my_seat,
-              self.last_seen_at as my_last_seen_at,
-              opp.player_id as opponent_id,
-              opp_p.display_name as opponent_name
-         from match_participants self
-         join matches m on m.id = self.match_id
-         left join match_participants opp on opp.match_id = self.match_id and opp.player_id <> self.player_id
-         left join players opp_p on opp_p.id = opp.player_id
-        where self.player_id = $1`,
+      "select count(*)::int as n from match_participants p join matches m on m.id = p.match_id where p.player_id = $1 and m.status <> 'finished'",
       [playerId],
+    );
+    return asNumber(rows[0]!.n);
+  },
+
+  async listMatchesForPlayer(playerId: string, finished?: number): Promise<MatchListRow[]> {
+    // The ids are chosen first, from the narrow columns: only the rows that are shown bring their boards.
+    const { rows } = await pool.query(
+      `with mine as (
+         select self.match_id, self.seat, self.last_seen_at, m.status, re.id as rematch_id,
+                row_number() over (partition by (m.status = 'finished') order by m.updated_at desc, m.id) as nth
+           from match_participants self
+           join matches m on m.id = self.match_id
+           left join matches re on re.rematch_of = m.id and re.status = 'waiting' and m.status = 'finished'
+          where self.player_id = $1
+       )
+       select m.*,
+              mine.seat as my_seat,
+              mine.last_seen_at as my_last_seen_at,
+              opp.player_id as opponent_id,
+              opp_p.display_name as opponent_name,
+              case when mine.rematch_id is null then null
+                   when exists (select 1 from match_participants rp where rp.match_id = mine.rematch_id and rp.player_id = $1) then 'mine'
+                   else 'theirs' end as rematch_waits
+         from mine
+         join matches m on m.id = mine.match_id
+         left join match_participants opp on opp.match_id = mine.match_id and opp.player_id <> $1
+         left join players opp_p on opp_p.id = opp.player_id
+        where mine.status <> 'finished' or mine.rematch_id is not null or $2::int is null or mine.nth <= $2::int`,
+      [playerId, finished ?? null],
     );
     return rows.map((row) => ({
       match: rowToMatch(row),
@@ -1014,6 +1034,7 @@ export const postgresStorage = (pool: PgPool): Storage => ({
       lastSeenAt: asNumber(row.my_last_seen_at),
       opponentId: asNullableString(row.opponent_id),
       opponentName: asNullableString(row.opponent_name),
+      ...(row.rematch_waits === 'mine' || row.rematch_waits === 'theirs' ? { rematch: row.rematch_waits } : {}),
     }));
   },
 

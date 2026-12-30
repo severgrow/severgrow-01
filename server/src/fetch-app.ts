@@ -1,5 +1,6 @@
 // Fetch-API request handler shared by the Node HTTP server and the Deno Edge entry.
 // Same routes, same MatchService — no rules live here.
+import { createMemoryLimiter } from './memory-limit.js';
 import { pickClientIp } from './client-ip.js';
 import { requestCountry } from './geo.js';
 import type { CountryStore } from './accounts/country.js';
@@ -104,6 +105,8 @@ export const createFetchApp = (deps: FetchAppDeps): ((req: Request) => Promise<R
   // CORS is resolved PER REQUEST: the allow-list may hold several front-end origins (the GitHub
   // Pages origin plus a custom domain during the move), and an allow-listed caller is echoed back
   // while a foreign one only ever sees the first configured origin (see corsOriginFor).
+  /** Another player's sheet is the dearest read there is: a person opens a few, a script thousands. */
+  const sheets = createMemoryLimiter({ max: 60, windowMs: 60_000, now: () => service.serverNow() });
   const corsFor = (req: Request): Record<string, string> => corsHeadersForRequest(config.corsOrigins, req);
 
   const handle = async (req: Request, path: string, url: URL): Promise<Outcome> => {
@@ -201,6 +204,7 @@ export const createFetchApp = (deps: FetchAppDeps): ((req: Request) => Promise<R
     const cardRoute = /^\/v1\/players\/([^/]+)\/card$/.exec(path);
     if (method === 'GET' && cardRoute) {
       const viewer = await service.authenticate(bearer(req.headers.get('authorization')));
+      if (!sheets.hit(viewer.id)) throw new ApiError('RATE_LIMITED', 'Please wait a moment.');
       let playerId = cardRoute[1]!;
       try {
         playerId = decodeURIComponent(playerId);

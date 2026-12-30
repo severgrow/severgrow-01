@@ -20,7 +20,7 @@ export type ForfeitDeps = {
 };
 
 export const forfeitOpenMatches = (deps: ForfeitDeps) => async (player: PlayerRecord): Promise<number> => {
-  const rows = await deps.storage.listMatchesForPlayer(player.id);
+  const rows = await deps.storage.listMatchesForPlayer(player.id, 0);
   let ended = 0;
   for (const row of rows) {
     if (row.match.status !== 'active') continue;
