@@ -4164,6 +4164,11 @@ close adds such a step. The browser loads the next page again by itself. `practi
 screen now); `face-down` tapped a Practice key with a match unfinished and did not expect the question;
 `online-bloom-multiround` (by hand) named a request `[object Object]`, which the server has refused since its fair-play pass.
 
+On GitHub (2976e318), three more, each forced on purpose here until it failed with the same words, then fixed in the suite: `futa04-turn-rim` read the
+turn light before the opening ceremony had begun; `face-down` played a fight before its drawing had arrived (the game then shows the outcome
+only, by design, after 3 s); `living-territory` showed the menu again while the menu's last pass still waited for the Seeds wallet, and one pass
+runs at a time.
+
 **Simulated, on this machine:** the rules against a second, separately written referee, 15,581 games, no difference; Face Down 2,114 games, no fault; page
 against server 65 whole games and 729 slices, no difference, 65 of 65 altered wins refused; two players on a bad line 600 matches; local server and
 database: 25 matches at once with p95 of 97 to 122 ms and no error, and a soak of 120 of 120 (`server/scripts/load-test.ts`, `online-soak.ts`

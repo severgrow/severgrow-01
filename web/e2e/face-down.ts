@@ -120,6 +120,9 @@ const parts: Record<string, () => Promise<void>> = {
       await openPlay(p);
       await p.click('#menu-face-down');
       await settled(p);
+      // The fight's own drawing is fetched as the match opens; a fight that beats it simply shows its outcome (by design:
+      // GitHub, 2026-12-30). What is checked here is the drawing, so wait for it.
+      await p.waitForSelector('#face-down-css', { state: 'attached' });
       await p.evaluate('window.__moved = 0');
       check(`${at}: the move is taken`, await play(p, m.a));
       await settled(p);

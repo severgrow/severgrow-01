@@ -460,6 +460,9 @@ try {
   await blitzPage.waitForSelector('#level-grid .difficulty-tile', { timeout: 15000 });
   await blitzPage.click('#level-grid [data-difficulty="pro"]');
   await blitzPage.waitForFunction(() => (window as any).__severgrow?.blitz?.()?.active === true, undefined, { timeout: 40000 });
+  // A Blitz game always opens with the ceremony. On a slow machine it is not on the screen yet at this point, and the
+  // checks below ran inside it, where the rim is rightly dark (GitHub, 2026-12-30).
+  await blitzPage.waitForSelector('#starter-lottery:not([hidden])', { timeout: 20_000 });
   if (await blitzPage.evaluate(() => !document.getElementById('starter-lottery')!.hidden)) {
     await sleep(600);
     await shot(blitzPage, 'blitz-1-ceremony-rim-dark.png');

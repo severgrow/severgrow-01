@@ -964,7 +964,11 @@ try{
    await page.click('#online-world-back');await page.waitForTimeout(150);
    check(`${scenario.name}: navigation remains recoverable`,await page.locator('#menu-world').isEnabled());
    if('empty' in scenario&&scenario.empty){
-    await page.unroute(/\/v1\/world(\?|$)/);await page.evaluate(()=>window.dispatchEvent(new Event('futasaku:menu')));
+    await page.unroute(/\/v1\/world(\?|$)/);
+    // The menu reads once at a time: shown again while the pass before still waits for the Seeds wallet, it asks for nothing new
+    // (GitHub, 2026-12-30: a slow run, one event, no map for 30 s). So come back to the menu until the later map is read.
+    const until=Date.now()+30_000;
+    while(Date.now()<until&&await page.locator('[data-living-territory="menu"] .world-map-svg').count()===0){await page.evaluate(()=>window.dispatchEvent(new Event('futasaku:menu')));await page.waitForTimeout(500);}
     await page.waitForSelector('[data-living-territory="menu"] .world-map-svg');
     check(`${scenario.name}: a later valid map recovers one surface`,await page.locator('.world-map-svg').count()===1);
    }
