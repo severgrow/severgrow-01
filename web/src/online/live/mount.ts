@@ -1,3 +1,4 @@
+import { openUntil } from './open-until.js';
 import { boltLook } from './bolt.js';
 import { publishOpponentStatus } from './opponent-status.js';
 // Live duels — the client controller, mounted once from main.ts (only when online is enabled and an
@@ -311,7 +312,13 @@ const run = (host: LiveHost, api: LiveApi, playerId: string): ((matchId: string)
         const target: ReturnTarget = here ? { kind: 'match', matchId: here } : gameVisible() ? { kind: 'bot' } : { kind: 'menu' };
         returns.set(target);
       }
-      await host.openMatch(matchId);
+      // Its clock is running: a lost read is asked again, and the player is told if it never opens. The
+      // listener then says so once more at its next look, so the board still comes when the line is back.
+      if (!await openUntil(async () => (await host.openMatch(matchId)) !== false)) {
+        center?.noteLive(null);
+        note(LIVE.failed);
+        return;
+      }
     }
     liveSeen.add(matchId);
     end.hide();

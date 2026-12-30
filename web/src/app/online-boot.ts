@@ -389,7 +389,7 @@ export function mountOnlineBoot(app: OnlineBootHooks) {
     // Live duels (test channel; docs/online/LIVE.md): its own module, mounted with three ways back.
     void import('../online/live/flag.js').then((f) => { if (f.liveDuelsEnabled()) void import('../online/live/mount.js').then((live) => { const enter = live.mountLive({
       ranked: (id) => app.ranked?.started(id) ?? false,
-      openMatch: (id) => lobby.openMatch?.(id),
+      openMatch: (id) => lobby.openMatch?.(id, true),
       continueBotGame: () => { leaveOnline(); continueGame(); },
       showMenu: () => { leaveOnline(); showScreen('menu'); },
     }); app.ranked?.online(enter); }); });

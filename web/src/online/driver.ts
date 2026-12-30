@@ -2,7 +2,7 @@
 // Board / hand / AnimQueue / sounds are wired in Phase 5; this layer feeds them.
 
 import type { Action, Event, Player, View } from '../../../src/engine/index.js';
-import { DuelClient } from '../../../server/src/client.js';
+import { DuelClient, firstPlayedBy } from '../../../server/src/client.js';
 import type { MatchViewPayload, ReplayPayload } from '../../../server/src/protocol.js';
 import { CURRENT_RULES_VERSION } from '../../../src/engine/index.js';
 import { ONLINE } from '../../../src/strings.js';
@@ -130,7 +130,16 @@ export const createOnlineDriver = (options: OnlineDriverOptions): OnlineDriver =
   /** See `pendingOrigin()`: how the buffered events arrived. */
   let pendingOrigin: 'live' | 'gap' | null = null;
   let submitting = false;
-  /** When set, applyView does not buffer events (own Draw) or only buffers aftermath (own Throw). */
+  /** The newest revision that arrived while a move of mine was on its way (see onView). */
+  let heldRevision = 0;
+  /** The move is settled: anything newer than what is shown is asked for now, as live news. */
+  const settled = () => {
+    submitting = false;
+    const missed = heldRevision > (player?.revision ?? 0);
+    heldRevision = 0;
+    if (missed) void sync.refresh('ping').catch((error: unknown) => console.error('[FUTASAKU] could not apply a match view', error));
+  };
+  /** When set, applyView does not buffer my own events (own Draw) or only their aftermath (own Throw). */
   let catchUpMode: 'all' | 'none' | 'aftermath' = 'all';
   let perspective: Perspective = onlinePerspective(options.initial?.seat ?? 0);
 
@@ -157,11 +166,16 @@ export const createOnlineDriver = (options: OnlineDriverOptions): OnlineDriver =
       // A ping/poll while the tab is visible is the live enemy turn; anything else is a gap
       // (a resume, a return to the tab, a network comeback) and keeps the 2x catch-up.
       const origin = reason === 'poll' || reason === 'ping' ? 'live' : 'gap';
-      if (catchUpMode === 'all') {
-        pendingEvents = [...pendingEvents, ...next.events];
-        pendingOrigin = origin;
-      } else if (catchUpMode === 'aftermath') {
-        pendingEvents = [...pendingEvents, ...next.events.filter(isAftermath)];
+      // MY MOVE'S ANSWER CAN CARRY THE OPPONENT'S WHOLE REPLY (2026-12-30): it was lost, and by the time it
+      // was asked for again they had played. What I did is on the board already; from their first move on it is
+      // news, and is shown like any turn of theirs.
+      // The same for a turn I was told had not gone through, when it had: its tiles are on my board.
+      const mode = catchUpMode === 'all' && draft.hasDraft() ? 'aftermath' : catchUpMode;
+      const theirs = mode === 'all' ? 0 : firstPlayedBy(next.events, next.seat === 0 ? 1 : 0);
+      const cut = theirs < 0 ? next.events.length : theirs;
+      const mine = mode === 'aftermath' ? next.events.slice(0, cut).filter(isAftermath) : [];
+      if (mode !== 'none' || cut < next.events.length) {
+        pendingEvents = [...pendingEvents, ...mine, ...next.events.slice(cut)];
         pendingOrigin = origin;
       }
     }
@@ -200,6 +214,9 @@ export const createOnlineDriver = (options: OnlineDriverOptions): OnlineDriver =
         if (currentDeadlineTone() !== lastDeadlineTone) emit();
         return;
       }
+      // THE NEWS OF MY OWN MOVE CAN ARRIVE BEFORE ITS ANSWER. Taken as it comes, it would replay my turn at
+      // me and drop the Blitz moves still waiting. It is held, and read again once the answer is in.
+      if (submitting) { heldRevision = Math.max(heldRevision, p.revision); return; }
       applyView(p, serverNow, reason);
     },
     onConnection: (status, nextNotice) => {
@@ -302,10 +319,22 @@ export const createOnlineDriver = (options: OnlineDriverOptions): OnlineDriver =
   };
 
   const refetch = async () => {
-    const res = await options.client.getState(options.token, options.matchId);
+    const res = await options.client.getState(options.token, options.matchId, player?.revision);
     // A recovery re-sync: treat whatever it carries as a gap (fast, skippable), never the live turn.
     applyView(res.player, res.serverNow, 'refresh');
     return res;
+  };
+
+  /**
+   * THE SAME MOVE TRIED AGAIN KEEPS ITS ID (2026-12-30). Every answer was lost, so the player was told to try
+   * again, yet the move may have landed: under a new id the server said "that turn is gone" to a turn it had
+   * played. Under the old one it answers with what the move did.
+   */
+  let unanswered: { move: string; id: string } | null = null;
+  const requestIdFor = (from: number, actions: readonly Action[]): string => {
+    const move = JSON.stringify([from, actions]);
+    if (unanswered?.move !== move) unanswered = { move, id: newRequestId() };
+    return unanswered.id;
   };
 
   /** One action committed to the server at once (Draw, and every Blitz move). */
@@ -319,7 +348,7 @@ export const createOnlineDriver = (options: OnlineDriverOptions): OnlineDriver =
         token: options.token,
         matchId: options.matchId,
         expectedRevision: player.revision,
-        requestId: newRequestId(),
+        requestId: requestIdFor(player.revision, [action]),
         actions: [action],
         rulesVersion: player.rulesVersion || CURRENT_RULES_VERSION,
         refetch,
@@ -344,7 +373,7 @@ export const createOnlineDriver = (options: OnlineDriverOptions): OnlineDriver =
       mark('server:commit', { kind, serverNow: outcome.response.serverNow });
       return { ok: true };
     } finally {
-      submitting = false;
+      settled();
     }
   };
 
@@ -408,8 +437,8 @@ export const createOnlineDriver = (options: OnlineDriverOptions): OnlineDriver =
         return { ok: false, message: ONLINE.errThrowShape };
       }
       submitting = true;
-      const requestId = newRequestId();
       const actions = [...draft.actions(), endAct];
+      const requestId = requestIdFor(draft.baseRevision() || player.revision, actions);
       try {
         mark('req:sent', { kind: 'throw', actions: actions.length });
         const outcome = await submitWithRetries({
@@ -446,7 +475,7 @@ export const createOnlineDriver = (options: OnlineDriverOptions): OnlineDriver =
         emit();
         return { ok: true };
       } finally {
-        submitting = false;
+        settled();
       }
     },
 

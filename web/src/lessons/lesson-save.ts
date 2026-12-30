@@ -24,3 +24,7 @@ export const decodeLessonMeta = (raw: string | null): LessonMeta | null => {
 /** A saved game of this level may go on only under the very lesson it was started with. */
 export const lessonResumable = (m: LessonMeta | null, lesson: Lesson): boolean =>
   !!m && m.level === lesson.level && m.version === lesson.version;
+
+/** Whether a saved level may be OFFERED as "continue": a lesson that has changed starts over instead. */
+export const savedLessonGoesOn = (rawMeta: string | null, lesson: Lesson | null): boolean =>
+  !lesson || lessonResumable(decodeLessonMeta(rawMeta), lesson);

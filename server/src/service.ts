@@ -920,7 +920,14 @@ export class MatchService {
     // transient settlement failure without touching the deterministic game state.
     if (result.match.status === 'finished') await this.safeSettleOnline(result.match);
 
-    const events = result.moves.flatMap((m) => m.events);
+    // A REPEAT ANSWERED LATE (2026-12-30): the first answer was lost, and by now the other player may have moved.
+    // The board in this reply is today's, so what happened on it since is in the reply too, or their turn would
+    // never be shown. The same gate as every view: nothing of a turn still being played.
+    const upTo = gatedRevisionFor(result.match, seated.value.seat);
+    const moves = result.replayed && upTo > (result.moves.at(-1)?.revision ?? 0)
+      ? (await this.storage.movesOf(matchId, (result.moves[0]?.revision ?? 1) - 1)).filter((m) => m.revision <= upTo)
+      : result.moves;
+    const events = moves.flatMap((m) => m.events);
     const [view] = await Promise.all([this.payload(result.match, seated.value.seat, events, null, opponent), pinged]);
     return {
       ok: true,

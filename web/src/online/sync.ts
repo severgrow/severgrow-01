@@ -77,7 +77,7 @@ export type SyncEngine = {
   start(): Promise<void>;
   stop(): void;
   /** Force a fetch (ping, visibility, network return, manual). */
-  refresh(): Promise<void>;
+  refresh(reason?: ViewReason): Promise<void>;
   /** Last known revision (for ?since=). */
   revision(): number;
   clock(): ClockState;
@@ -155,13 +155,16 @@ export const createSyncEngine = (options: SyncEngineOptions): SyncEngine => {
     }
     const abort = typeof AbortController === 'function' ? new AbortController() : null;
     controller = abort;
+    // What the page SHOWS decides what is new to it: a view held back while a move was on its way
+    // (driver.ts), or a move's own answer, moves that on without this engine.
+    const since = options.minimumRevision?.() || revision;
     inFlight = (async () => {
       let res: Awaited<ReturnType<typeof options.client.getState>>;
       try {
-        mark('view:sent', { reason, since: revision });
+        mark('view:sent', { reason, since });
         const deadline = abort ? setTimer(() => abort.abort(), VIEW_TIMEOUT_MS) : null;
         try {
-          res = await options.client.getState(options.token, options.matchId, revision, abort ? { signal: abort.signal } : {});
+          res = await options.client.getState(options.token, options.matchId, since, abort ? { signal: abort.signal } : {});
         } finally {
           if (deadline !== null) clearTimer(deadline);
         }
@@ -187,7 +190,15 @@ export const createSyncEngine = (options: SyncEngineOptions): SyncEngine => {
       // render/replay bug) used to be caught here and reported as "Reconnecting" — which hid the
       // real fault AND could leave the enemy-turn gate shut. It must surface, not be disguised.
       if (!current()) return;
-      if (res.player.revision < Math.max(revision, options.minimumRevision?.() ?? 0)) return;
+      const shown = options.minimumRevision?.() ?? 0;
+      if (res.player.revision < Math.max(revision, shown)) return;
+      // My own move was answered while this one was on its way: its list of moves starts before mine and would
+      // replay them at me. Anything newer than what is shown is asked for from there.
+      if (shown > since) {
+        if (res.player.revision > shown) fetchAgain ??= reason;
+        if (connection !== 'client_too_old') setConnection('online', null);
+        return;
+      }
       mark('view:recv', { reason, revision: res.player.revision, events: res.player.events.length });
       applyPayload(res.player, res.serverNow, reason);
       if (connection !== 'client_too_old') setConnection('online', null);
@@ -259,8 +270,8 @@ export const createSyncEngine = (options: SyncEngineOptions): SyncEngine => {
       });
       options.channel.track?.(options.matchId, true);
       const started = generation;
-      await fetchView('initial');
-      if (started === generation) schedule();
+      // The poll starts even when the first picture could not be shown: it is what brings the next one.
+      try { await fetchView('initial'); } finally { if (started === generation) schedule(); }
     },
 
     stop() {
@@ -279,7 +290,7 @@ export const createSyncEngine = (options: SyncEngineOptions): SyncEngine => {
       }
     },
 
-    refresh: () => fetchView('refresh'),
+    refresh: (reason = 'refresh') => fetchView(reason),
 
     revision: () => revision,
 

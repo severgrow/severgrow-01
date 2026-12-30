@@ -9,6 +9,8 @@ import { CAMPAIGN } from '../../../src/strings.js';
 import { $, store } from './shared.js';
 import type { CoachProgress } from './shared.js';
 import { CAMPAIGN_SAVE_KEY, decodeCampaignSave, resumeOffersPlace } from '../logic/campaign.js';
+import { LESSON_META_KEY, savedLessonGoesOn } from '../lessons/lesson-save.js';
+import { lessonFor } from '../lessons/lessons.js';
 import { decodeSave } from '../logic/persist.js';
 import type { Loaded } from '../logic/persist.js';
 import type { Sound } from '../ui/sound.js';
@@ -36,6 +38,8 @@ export function mountCampaignScreen(app: CampaignScreenHooks) {
     // behind progress is a replay in progress: offering it here is exactly how a replay of level 1
     // used to make the campaign "resume" level 1 and strand the player behind their own progress.
     if (!resumeOffersPlace(campaignProgress, level)) return null;
+    // A lesson that changed since starts over, so "Continue" would not be true (2026-12-30).
+    if (!savedLessonGoesOn(store.get(LESSON_META_KEY), lessonFor(level.number))) return null;
     const saved = decodeSave<CoachProgress>(raw.match);
     if (!saved || saved.state.phase === 'GAME_OVER') return null;
     return { level, saved };

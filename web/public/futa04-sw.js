@@ -38,10 +38,14 @@ function cachePrefix() {
 // new name makes the first launch of a stuck client start from a copy this worker has proved.
 const CACHE = `${PREFIX}v5`;
 const scope = new URL(self.registration.scope);
-const shell = ['./', './index.html', './manifest.webmanifest', './futasaku-icon-192.png', './futasaku-icon-512.png'];
+const shell = ['./manifest.webmanifest', './futasaku-icon-192.png', './futasaku-icon-512.png'];
 self.addEventListener('install', (e) => {
   self.skipWaiting();
-  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(shell)));
+  // THE PAGE IS NEVER LAID DOWN WITHOUT ITS FILES (2026-12-30): it used to be one of the shell's own files,
+  // so a phone that lost its connection in the middle of an update kept a new page whose code never came,
+  // and could not open offline. It goes through savePage: whole, or the page it had stays.
+  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(shell))
+    .then(() => fetch(new URL('./index.html', scope).href, { cache: 'no-cache' }).then((res) => (res.ok ? savePage(res) : undefined)).catch(() => undefined)));
 });
 // drop older Futa04 caches; also on every page load, since an outgoing worker can still write to
 // its cache for a moment after this one takes over

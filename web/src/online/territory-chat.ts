@@ -228,7 +228,8 @@ export class TerritoryChat {
     const token = this.token();
     const text = this.input?.value.trim() ?? '';
     if (!token || !text || this.busy) return;
-    const pending = this.pending ?? { text, id: crypto.randomUUID() };
+    // The same line keeps its id (it can never appear twice); an edited one is a new message.
+    const pending = this.pending?.text === text ? this.pending : { text, id: crypto.randomUUID() };
     this.pending = pending;
     this.busy = true;
     const send = document.getElementById('world-chat-send') as HTMLButtonElement | null;
@@ -246,7 +247,8 @@ export class TerritoryChat {
     } catch (error) {
       if(this.token()!==token)return;
       if (send) send.textContent = ONLINE.worldChatRetry;
-      const { code, message } = error as { code?: string; message?: string };
+      const { code, message, status } = error as { code?: string; message?: string; status?: number };
+      if (status !== undefined && status >= 400 && status < 500) this.pending = null; // a clear no: nothing was posted
       const paused = code === 'FORBIDDEN' && message === GLOBAL_CHAT_PAUSED;
       if (paused) { this.paused = true; this.paint(); }
       this.say(code === 'RATE_LIMITED' ? ONLINE.worldChatSlow : paused ? ONLINE.worldChatPaused : ONLINE.worldChatFailed);

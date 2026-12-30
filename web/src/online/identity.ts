@@ -37,7 +37,7 @@ export type IdentityStatus =
       /** True only when a rejected/malformed identity was discarded and replaced with a fresh guest. */
       replaced?: true;
     }
-  | { ok: false; reason: 'storage_blocked' | 'storage_cleared' | 'create_failed'; message: string };
+  | { ok: false; reason: 'storage_blocked' | 'storage_cleared' | 'create_failed' | 'superseded'; message: string };
 
 export type IdentityStore = {
   /** Load or silently create a guest. */
@@ -51,8 +51,11 @@ export type IdentityStore = {
    * answers 401 UNAUTHORIZED for the stored token. Removes the dead record FIRST, so a failed
    * create can never leave `ensure()` returning the unusable token again. Concurrent callers share
    * one guest — a burst of 401s can never create a pile of guests.
+   *
+   * `rejected` is the token the server refused. An answer can arrive after the player has signed in: the
+   * device then holds ANOTHER token, which nobody refused, and it is left alone (2026-12-30).
    */
-  recover(): Promise<IdentityStatus>;
+  recover(rejected?: string): Promise<IdentityStatus>;
   /** Issue a one-time link code for another browser. */
   createLinkCode(): Promise<{ code: string; expiresAt: number }>;
   /** Redeem a link code → new token for the same player on this device. */
@@ -174,9 +177,17 @@ export const createIdentityStore = (options: {
     }
   };
 
-  const doRecover = async (): Promise<IdentityStatus> => {
+  /** The last swap: a second late answer about the same dead token is given the token that replaced it. */
+  let healed: { from: string; to: string } | null = null;
+  const doRecover = async (rejected?: string): Promise<IdentityStatus> => {
     if (!storage) {
       return { ok: false, reason: 'storage_blocked', message: STORAGE_BLOCKED_MESSAGE };
+    }
+    const held = peek();
+    if (rejected !== undefined && held && held.token !== rejected) {
+      return healed?.from === rejected && healed.to === held.token
+        ? { ok: true, identity: held }
+        : { ok: false, reason: 'superseded', message: say(CREATE_FAILED_MESSAGE) };
     }
     // Drop the rejected record first: if minting a guest then fails, `ensure()` starts over
     // (creating a guest) instead of handing back the token the server just refused.
@@ -188,6 +199,7 @@ export const createIdentityStore = (options: {
     }
     const status = await mintGuest();
     if (status.ok) {
+      if (rejected !== undefined) healed = { from: rejected, to: status.identity.token };
       options.onReplaced?.(status.identity);
       return { ...status, replaced: true };
     }
@@ -228,9 +240,9 @@ export const createIdentityStore = (options: {
     return inFlight;
   };
 
-  const recover = (): Promise<IdentityStatus> => {
+  const recover = (rejected?: string): Promise<IdentityStatus> => {
     if (recovering) return recovering;
-    const inFlight = doRecover();
+    const inFlight = doRecover(rejected);
     recovering = inFlight;
     void inFlight.finally(() => {
       if (recovering === inFlight) recovering = null;

@@ -119,7 +119,7 @@ export class DuelError extends Error {
 export type DuelSession = { token: string; matchId: string; seat: Player; revision?: number };
 
 /** Where an authenticated request was rejected, so a recovery hook can decide what to do. */
-export type UnauthorizedInfo = { method: string; path: string; hasBody: boolean };
+export type UnauthorizedInfo = { method: string; path: string; hasBody: boolean; /** The token that was refused: by now the device may hold another one. */ token: string };
 
 /**
  * Called ONCE when an authenticated request is rejected with 401 UNAUTHORIZED. Return a
@@ -165,19 +165,22 @@ export type DuelClientOptions = {
 
 export const DEFAULT_SESSION_KEY = 'severgrow.duel.session.v1';
 
+/** What a player does, as opposed to what then happens to their tiles. */
+const PLAYED: ReadonlySet<Event['t']> = new Set(['Draw', 'Bloom', 'Sprout', 'Strengthen', 'FruitCard', 'MegaBomb', 'Discard']);
+
+/** The first thing `player` did in these events (their turn starts there), or -1. */
+export const firstPlayedBy = (events: readonly Event[], player: Player): number =>
+  events.findIndex((e) => 'player' in e && e.player === player && PLAYED.has(e.t));
+
 /**
- * The opponent's last turn, from a public event history: everything from their last Draw, when no
- * event of mine follows it (otherwise their turn is not the last thing that happened: nothing).
+ * The opponent's last turn, from a public event history: everything they did since I last did anything (the
+ * cards they drew at the end of it are part of it). Nothing, when my own turn was the last thing that happened.
  */
 export const lastOpponentTurn = (events: readonly Event[], seat: Player): Event[] => {
-  const opp = seat === 0 ? 1 : 0;
-  let start = -1;
-  for (let i = events.length - 1; i >= 0; i--) {
-    const e = events[i]!;
-    if (e.t === 'Draw' && e.player === seat) return [];
-    if (e.t === 'Draw' && e.player === opp) { start = i; break; }
-  }
-  return start < 0 ? [] : events.slice(start);
+  let after = events.length;
+  while (after > 0 && firstPlayedBy(events.slice(after - 1, after), seat) < 0) after--;
+  const since = events.slice(after), start = firstPlayedBy(since, seat === 0 ? 1 : 0);
+  return start < 0 ? [] : since.slice(start);
 };
 
 /** Per-match last-seen revisions (see `seenRevision`). */
@@ -308,7 +311,7 @@ export class DuelClient {
   }
 
   listMatches(token: string): Promise<MatchListResponse> {
-    return this.request<MatchListResponse>('GET', '/v1/players/me/matches', { token });
+    return this.requestWithDeadline<MatchListResponse>('GET', '/v1/players/me/matches', { token }, 'Match list');
   }
 
   // ---- match lifecycle ----
@@ -345,13 +348,16 @@ export class DuelClient {
   }
 
   getMatch(token: string, matchId: string): Promise<MatchSummaryResponse> {
-    return this.request<MatchSummaryResponse>('GET', `/v1/matches/${encodeURIComponent(matchId)}`, { token });
+    return this.requestWithDeadline<MatchSummaryResponse>('GET', `/v1/matches/${encodeURIComponent(matchId)}`, { token }, 'Match read');
   }
 
   /** The current player view (optionally only events newer than `sinceRevision`). */
   getState(token: string, matchId: string, sinceRevision?: number, options: { signal?: AbortSignal } = {}): Promise<GetViewResponse> {
-    const query = sinceRevision === undefined ? '' : `?since=${sinceRevision}`;
-    return this.request<GetViewResponse>('GET', `/v1/matches/${encodeURIComponent(matchId)}/view${query}`, { token, ...(options.signal ? { signal: options.signal } : {}) });
+    const path = `/v1/matches/${encodeURIComponent(matchId)}/view${sinceRevision === undefined ? '' : `?since=${sinceRevision}`}`;
+    // A caller with its own signal (the match's sync) owns the deadline; every other read is bounded here.
+    return options.signal
+      ? this.request<GetViewResponse>('GET', path, { token, signal: options.signal })
+      : this.requestWithDeadline<GetViewResponse>('GET', path, { token }, 'Match view');
   }
 
   /**
@@ -583,13 +589,13 @@ export class DuelClient {
   }
 
   async claimWorld(token: string, cellId: string, requestId: string): Promise<ClaimResult> {
-    const response = await this.request<{ claim: ClaimResult }>('POST', '/v1/world/claims', { token, body: { cellId, requestId } });
+    const response = await this.requestWithDeadline<{ claim: ClaimResult }>('POST', '/v1/world/claims', { token, body: { cellId, requestId } }, 'Grow');
     return response.claim;
   }
 
   /** Sell one of your own tiles back for its price. A refusal throws a DuelError with its code. */
   async sellWorld(token: string, cellId: string, requestId: string): Promise<SellResult> {
-    const response = await this.request<{ sale: SellResult }>('POST', '/v1/world/sales', { token, body: { cellId, requestId } });
+    const response = await this.requestWithDeadline<{ sale: SellResult }>('POST', '/v1/world/sales', { token, body: { cellId, requestId } }, 'Sale');
     return response.sale;
   }
 
@@ -742,7 +748,7 @@ export class DuelClient {
   }
 
   territoryChatSend(token: string, text: string, requestId: string): Promise<TerritoryChatPage> {
-    return this.request('POST', '/v1/territory/chat', { token, body: { text, requestId } });
+    return this.requestWithDeadline('POST', '/v1/territory/chat', { token, body: { text, requestId } }, 'Chat send');
   }
 
   territoryChatBlock(token: string, messageId: string): Promise<TerritoryChatPage> {
@@ -802,7 +808,8 @@ export class DuelClient {
         if (outer?.aborted) { reject(new DOMException('Aborted', 'AbortError')); return; }
         outer?.addEventListener('abort', () => finish(() => reject(lastError ?? new DOMException('Aborted', 'AbortError'))), { once: true });
         send();
-        timers.push(setTimeout(() => { if (!settled) send(); }, DuelClient.HEDGE_MS));
+        // A write is never doubled here: only a read, and a guest nobody has met yet, get a second copy.
+        if (method === 'GET' || path === '/v1/guests') timers.push(setTimeout(() => { if (!settled) send(); }, DuelClient.HEDGE_MS));
         timers.push(setTimeout(() => finish(() => reject(new Error(`${label} timed out`))), 12_000));
       });
     } finally {
@@ -892,6 +899,7 @@ export class DuelClient {
           method,
           path,
           hasBody: options.body !== undefined,
+          token: options.token,
         });
         if (typeof replacement === 'string' && replacement.length > 0) {
           return this.send<T>(method, path, { ...options, token: replacement }, false);

@@ -55,7 +55,8 @@ export const createReturnStore = (kv: KeyValue | null): ReturnStore => {
 
 export type ReturnHost = {
   continueBotGame(): void;
-  openMatch(matchId: string): Promise<void> | void;
+  /** False when the match could not be opened (a lost read). */
+  openMatch(matchId: string): Promise<boolean | void> | boolean | void;
   showMenu(): void;
 };
 

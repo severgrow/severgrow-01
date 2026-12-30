@@ -115,23 +115,27 @@ export const createQueue = (kv: KeyValue | null) => {
       /* storage full or blocked */
     }
   };
+  let flushing: Promise<number> | null = null;
   return {
     items: read,
     push(p: FeedbackPayload) {
       write([...read(), p]);
     },
     /** Try to send everything waiting; keeps what still fails. Returns how many went out. */
-    async flush(send: (p: FeedbackPayload) => Promise<'ok' | 'retry' | 'drop'>): Promise<number> {
-      const waiting = read();
-      const keep: FeedbackPayload[] = [];
-      let ok = 0;
-      for (const p of waiting) {
-        const r = await send(p).catch(() => 'retry' as const);
-        if (r === 'ok') ok += 1;
-        else if (r === 'retry') keep.push(p);
-      }
-      write(keep);
-      return ok;
+    flush(send: (p: FeedbackPayload) => Promise<'ok' | 'retry' | 'drop'>): Promise<number> {
+      // One pass at a time (two would send everything twice), and only what a pass has dealt with leaves the
+      // list, one by one: a report written meanwhile, or in another tab, stays.
+      return (flushing ??= (async () => {
+        let ok = 0;
+        for (const p of read()) {
+          const r = await send(p).catch(() => 'retry' as const);
+          if (r === 'ok') ok += 1;
+          if (r === 'retry') continue;
+          const done = JSON.stringify(p), items = read(), at = items.findIndex((q) => JSON.stringify(q) === done);
+          if (at >= 0) write(items.filter((_, i) => i !== at));
+        }
+        return ok;
+      })().finally(() => { flushing = null; }));
     },
   };
 };

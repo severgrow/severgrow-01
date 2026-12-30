@@ -187,6 +187,8 @@ export const ONLINE = Object.freeze({
   worldSelling: 'Selling…',
   worldSellBusy: 'This tile is in a challenge. Sell it when that is over.',
   worldSellFailed: 'That tile was not sold. Nothing was taken.',
+  worldSellNoAnswer: 'No answer. The map shows whether it was sold.',
+  worldGrowNoAnswer: 'No answer. Try again: you only pay once.',
   worldConnectedTiles: (n: number) => `${n} CONNECTED TILES`,
   worldMe: 'YOU',
   /** the Seeds invitation card's button that opens the Territory (uppercase, like its LATER sibling) */

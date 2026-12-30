@@ -21,6 +21,7 @@ const phone = (site: Record<string, string>) => {
     put: async (k: any, r: Response) => { store.set(at(k), r.clone()); },
     delete: async (k: any) => store.delete(at(k)),
     keys: async () => [...store.keys()].map((url) => ({ url })),
+    addAll: async (list: string[]) => { for (const f of list) { const r = await fetcher(f); if (!r.ok) throw new TypeError(f); store.set(at(f), r); } },
   };
   const net = { mode: 'on' as 'on' | 'off' | 'dead' };
   const timers: (() => void)[] = [];
@@ -33,7 +34,7 @@ const phone = (site: Record<string, string>) => {
   };
   runInNewContext(source, { URL, Response, Promise, fetch: fetcher, setTimeout: (fn: () => void) => timers.push(fn), clearTimeout: () => undefined,
     caches: { open: async () => cache, keys: async () => [] },
-    self: { registration: { scope: SITE }, addEventListener: (t: string, fn: any) => listeners.set(t, fn), clients: undefined } });
+    self: { registration: { scope: SITE }, skipWaiting: () => undefined, addEventListener: (t: string, fn: any) => listeners.set(t, fn), clients: undefined } });
   const event = async (type: string, init: object) => {
     const waits: Promise<unknown>[] = []; let answer: Promise<Response> | undefined;
     listeners.get(type)!({ ...init, waitUntil: (p: Promise<unknown>) => waits.push(p), respondWith: (p: Promise<Response>) => { answer = p; } });
@@ -41,6 +42,7 @@ const phone = (site: Record<string, string>) => {
   };
   return {
     site, asked, net, timers, has: (f: string) => store.has(SITE + f), read: async (f: string) => (await cache.match(f))?.text(),
+    install: async () => { await (await event('install', {})).done(); },
     keep: async () => { await (await event('message', { data: { type: 'futa-keep' } })).done(); },
     open: async () => { const n = await event('fetch', { request: { url: SITE, method: 'GET', mode: 'navigate' } }); const text = await (await n.answer!).text(); await n.done().catch(() => undefined); return text; },
     get: (f: string) => event('fetch', { request: { url: SITE + f, method: 'GET', mode: 'no-cors' } }).then((n) => n.answer!),
@@ -93,6 +95,22 @@ describe('a saved page can always run', () => {
     Object.assign(p.site, build(2)); delete p.site['assets/main-2.js'];
     await p.open(); p.net.mode = 'off';
     expect(await p.open()).toContain('main-1.js');
+  });
+});
+
+describe('a new worker moves in over an old build', () => {
+  const icons = { 'manifest.webmanifest': '{}', 'futasaku-icon-192.png': 'i', 'futasaku-icon-512.png': 'i' };
+  it('brings the new page together with the files it names', async () => {
+    const p = phone(build(1, icons)); await p.install(); await p.open();
+    Object.assign(p.site, build(2, icons)); await p.install(); p.net.mode = 'off';
+    expect(await p.open()).toContain('main-2.js'); expect(p.has('assets/main-2.js')).toBe(true);
+  });
+  it('the connection drops half way (a train, a plane): the old page still opens, with its own files', async () => {
+    const p = phone(build(1, icons)); await p.open();
+    Object.assign(p.site, build(2, icons)); delete p.site['assets/main-2.js'];
+    await p.install(); p.net.mode = 'off';
+    expect(await p.open()).toContain('main-1.js');
+    expect(await (await p.get('assets/main-1.js')).text()).toBe('main');
   });
 });
 

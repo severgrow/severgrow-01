@@ -44,9 +44,9 @@ export const createSend = (options: ApiOptions) => {
     // A suspended mobile request must not own the coalesced presence/status queue forever.
     // An invitation reply can stall after the server commits it too. Bound that local wait;
     // the existing status/inbox reads reconcile the outcome. Never automatically replay an invite.
-    const abort = method === 'GET' || path === '/v1/players/me/presence' || path.endsWith('/live/challenge') || path.startsWith('/v1/ranked/') ? new AbortController() : null;
-    const deadline = abort ? setTimeout(() => abort.abort(), 12000) : null;
-    if (abort) init.signal = abort.signal;
+    const abort = new AbortController();
+    const deadline = setTimeout(() => abort.abort(), 12000);
+    init.signal = abort.signal;
     try {
       const res = await doFetch(url(path), init);
       let data: unknown = null;
@@ -60,7 +60,7 @@ export const createSend = (options: ApiOptions) => {
         throw new DuelError(d?.code ?? 'HTTP_ERROR', d?.message ?? `Request failed (${res.status}).`, res.status);
       }
       return data as T;
-    } finally { if (deadline !== null) clearTimeout(deadline); }
+    } finally { clearTimeout(deadline); }
   };
 };
 

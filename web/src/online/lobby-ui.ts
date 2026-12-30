@@ -152,7 +152,8 @@ export type OnlineLobbyController = {
   handleBootHash(): Promise<void>;
   refreshTitle(): void;
   /** Live duels: open one of my matches by id (web/src/online/live/). */
-  openMatch?(matchId: string): Promise<void>;
+  /** Opens a match; false when it could not be. `begun`: its clock runs, so it opens wherever the player is. */
+  openMatch?(matchId: string, begun?: boolean): Promise<boolean>;
   /**
    * A rematch from a finished standard duel. Mutual (2026-10-22): the first press waits, the
    * second press starts the game for both. `finishedMatchId` is the duel that just ended; with an
@@ -195,9 +196,9 @@ export const installOnlineLobby = (hooks: LobbyUiHooks): OnlineLobbyController =
     baseUrl: api,
     storage: browserStorage(),
     ...(duelRegion() ? { region: duelRegion()! } : {}),
-    onUnauthorized: async () => {
+    onUnauthorized: async ({ token }) => {
       if (!identityStore) return null;
-      const status = await identityStore.recover();
+      const status = await identityStore.recover(token);
       return status.ok ? status.identity.token : null;
     },
   });
@@ -415,7 +416,14 @@ export const installOnlineLobby = (hooks: LobbyUiHooks): OnlineLobbyController =
    * key (`ui/key-grow.ts`) folds back into it while the menu arrives under it; it hides itself when
    * the fold ends, and `hideLobbySurfaces` leaves a closing screen alone.
    */
+  /**
+   * A LATE ANSWER NEVER PULLS THE PLAYER BACK (2026-12-30). On a slow line a tapped row, a new invite or a
+   * search could answer long after the player had gone on to something else, and threw them out of it.
+   * Every change of screen and every newer ask starts a new visit; an answer from an older one is only noted.
+   */
+  let visit = 0;
   const show = (next: OnlineScreen, fold = false) => {
+    visit++;
     if (next !== 'world') worldView?.close();
     const folding = fold && next === null && !hub.hidden && hub.dataset.grow === '1';
     hub.hidden = next !== 'hub' && !folding;
@@ -477,6 +485,7 @@ export const installOnlineLobby = (hooks: LobbyUiHooks): OnlineLobbyController =
    * (`leaveLobbyForMatch`). The game screen itself is never animated: it is only revealed.
    */
   const leaveForMatch = (): void => {
+    visit++;
     leaveLobbyForMatch({ teardown: () => worldView?.close(true) });
   };
 
@@ -705,6 +714,7 @@ export const installOnlineLobby = (hooks: LobbyUiHooks): OnlineLobbyController =
   };
 
   const launchDuel = (token: string, player: MatchViewPayload, liveJoin: boolean) => {
+    visit++;
     if (hooks.openDuel) {
       markDuelMet(browserStorage());
       hooks.openDuel({ matchId: player.matchId, seat: player.seat, view: player, token, liveJoin });
@@ -975,14 +985,17 @@ export const installOnlineLobby = (hooks: LobbyUiHooks): OnlineLobbyController =
     syncLooking();
   };
 
-  const startSearch = (token: string, matchId: string, othersWaiting = 0) => {
+  const startSearch = (token: string, matchId: string, othersWaiting = 0, watching = true) => {
     // Already in the queue: resume that entry. Adopting a new id here would be a second one.
     if (search) {
       resumeSearch();
       return;
     }
     search = { token, matchId, startedAt: now(), othersWaiting, beatAt: now() };
-    resumeSearch();
+    if (watching) return resumeSearch();
+    searchTimer ??= setInterval(() => void pollSearch(), 2000);
+    watchSearch();
+    syncLooking();
   };
 
   /**
@@ -1003,10 +1016,12 @@ export const installOnlineLobby = (hooks: LobbyUiHooks): OnlineLobbyController =
     }
   };
 
-  const openMatch = async (matchId: string) => {
+  const openMatch = async (matchId: string, begun = false): Promise<boolean> => {
+    const mine = ++visit;
+    const gone = () => !begun && mine !== visit;
     const fromWorld=!worldEl.hidden&&worldEl.getAttribute('aria-hidden')!=='true';
     const id = await ensureIdentity();
-    if (!id) return;
+    if (!id) return false;
     try {
       // Only the turns this device has not seen (owner report, 2026-10-27: reopening a match
       // replayed the whole game and flickered, not just the opponent's move made meanwhile).
@@ -1015,41 +1030,45 @@ export const installOnlineLobby = (hooks: LobbyUiHooks): OnlineLobbyController =
       const { res, receivedAt } = ready
         ? await ready.catch(async () => ({ res: await client.openView(id.token, matchId), receivedAt: now() }))
         : { res: await client.openView(id.token, matchId), receivedAt: now() };
+      if (gone()) return false;
       serverOffset = res.serverNow - receivedAt;
       if (res.player.status === 'waiting') {
         try {
           const summary = await client.getMatch(id.token, matchId);
-          openWaiting(summary.match);
-          return;
+          if (!gone()) openWaiting(summary.match);
+          return true;
         } catch {
           notice('online-hub-notice', ONLINE.waitingInviteHint);
-          return;
+          return false;
         }
       }
       // Returning to a match from the list is never a live join: no lottery, the chip carries it.
       if(fromWorld)await challengeHandoff.run(()=>launchDuel(id.token,res.player,false));
       else launchDuel(id.token,res.player,false);
+      return true;
     } catch (error) {
-      notice('online-hub-notice', errorMessage(error));
+      if (!gone()) notice('online-hub-notice', errorMessage(error));
+      return false;
     }
   };
 
   // The Territory challenge sheet can open the linked duel it created. `openMatch` is declared here,
   // after the view was constructed, so the view is handed the opener once it exists.
-  worldView?.setMatchOpener((matchId) => void openMatch(matchId));
+  worldView?.setMatchOpener((matchId) => { if (!worldEl.hidden) void openMatch(matchId); });
 
   /**
    * Creates a fresh match and opens the invite/share screen. `started` is false when the guard
    * refused a second tap, so a caller such as rematch can tell "declined" from "failed".
    */
   const createMatch = async (): Promise<{ ok: boolean; started: boolean }> => {
+    const mine = ++visit;
     const out = await guard.run('create', async () => {
       const id = await ensureIdentity();
       if (!id) return false;
       try {
         const res = await client.createMatch(id.token);
         serverOffset = res.serverNow - now();
-        openWaiting(res.match);
+        if (mine === visit) openWaiting(res.match); // else it waits in Your matches, invite and all
         return true;
       } catch (error) {
         notice('online-hub-notice', errorMessage(error));
@@ -1111,6 +1130,7 @@ export const installOnlineLobby = (hooks: LobbyUiHooks): OnlineLobbyController =
         if (gate === 'resume') resumeSearch();
         return;
       }
+      const mine = visit;
       const out = await guard.run('find', async () => {
         const id = await ensureIdentity();
         if (!id) return;
@@ -1130,11 +1150,12 @@ export const installOnlineLobby = (hooks: LobbyUiHooks): OnlineLobbyController =
           }
           if (res.paired && res.player.status === 'active') {
             // Paired with an opponent right now: a live join.
-            launchDuel(id.token, res.player, true);
+            if (mine === visit) launchDuel(id.token, res.player, true);
+            else openMatchedPrompt(id.token, res.player); // they went on to something else: asked, not taken
             return;
           }
           // Parked: we stay in the queue and keep polling, even if the player leaves the screen.
-          startSearch(id.token, res.match.matchId, res.othersWaiting ?? 0);
+          startSearch(id.token, res.match.matchId, res.othersWaiting ?? 0, mine === visit);
         } catch (error) {
           if (lobbyActionStillCurrent(guard, 'find')) notice('online-hub-notice', errorMessage(error));
         }
@@ -1155,6 +1176,7 @@ export const installOnlineLobby = (hooks: LobbyUiHooks): OnlineLobbyController =
       notice('online-join-notice', ONLINE.errCodeFormat);
       return;
     }
+    const mine = visit;
     await guard.run('join', async () => {
       const id = await ensureIdentity();
       if (!id) return;
@@ -1162,7 +1184,8 @@ export const installOnlineLobby = (hooks: LobbyUiHooks): OnlineLobbyController =
         const res = await client.joinMatch(id.token, cleaned);
         serverOffset = res.serverNow - now();
         // Joining a duel in person is the joiner's live-join moment.
-        launchDuel(id.token, res.player, true);
+        if (mine === visit) launchDuel(id.token, res.player, true);
+        else openMatchedPrompt(id.token, res.player);
       } catch (error) {
         if (error instanceof DuelError && error.code === 'ALREADY_JOINED') {
           notice('online-join-notice', ONLINE.errAlreadyJoined);

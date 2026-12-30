@@ -146,6 +146,7 @@ const send = async (api: string, p: FeedbackPayload): Promise<'ok' | 'retry' | '
     const res = await fetch(url, {
       method: 'POST',
       keepalive: true,
+      ...(typeof AbortSignal.timeout === 'function' ? { signal: AbortSignal.timeout(12_000) } : {}),
       headers: {
         'content-type': 'application/json',
         accept: 'application/json',

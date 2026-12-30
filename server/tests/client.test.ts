@@ -2,6 +2,7 @@
 // able to resume a match. Uses a fake fetch, so it runs in Node without a browser or a server.
 import { describe, expect, it, vi } from 'vitest';
 import { DuelClient, DuelError, lastOpponentTurn } from '../src/client.js';
+import type { Event } from '../../src/engine/index.js';
 import type { FetchLike, KeyValue } from '../src/client.js';
 
 type Route = { status: number; body: unknown };
@@ -118,6 +119,19 @@ describe('DuelClient', () => {
     // it is the opponent's own turn now (my turn was the last one): nothing of theirs to show
     expect(lastOpponentTurn(events.slice(0, 10), 0)).toEqual([]);
     expect(lastOpponentTurn([], 0)).toEqual([]);
+  });
+
+  it('the turn is whole when they drew new cards at its end, or drew several times (2026-12-30)', () => {
+    const at = { q: 0, r: 0 };
+    const mine: Event[] = [{ t: 'Draw', player: 0, from: 'deck', card: 1 }, { t: 'Discard', player: 0, card: 1 }, { t: 'Draw', player: 0, from: 'deck', card: 2 }];
+    const theirs: Event[] = [
+      { t: 'Draw', player: 1, from: 'deck' }, { t: 'Sprout', player: 1, card: 3, coord: at }, { t: 'Sever', player: 0, coords: [at] },
+      { t: 'Discard', player: 1, card: 4 }, { t: 'Draw', player: 1, from: 'deck' }, { t: 'Draw', player: 1, from: 'deck' },
+    ];
+    expect(lastOpponentTurn([...mine, ...theirs], 0)).toEqual(theirs);
+    expect(lastOpponentTurn(theirs, 0)).toEqual(theirs); // they went first
+    // What my own turn did to them is not their turn.
+    expect(lastOpponentTurn([...theirs, ...mine, { t: 'Sever', player: 1, coords: [at] }], 0)).toEqual([]);
   });
 
   it('reopening asks for the gap since the seen revision, and withholds history it cannot place', async () => {

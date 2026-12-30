@@ -143,7 +143,7 @@ export const settlePendingSeeds = async (
   // The stored token was rejected (401). The online hub recovers exactly this way — mint a fresh
   // guest on this device and write the shared identity key — so the settle must do the same, or a
   // stale token strands every queued proof forever while the hub quietly plays on a new identity.
-  const recovered = await seeds.identity.recover();
+  const recovered = await seeds.identity.recover(status.identity.token);
   if (!recovered.ok) {
     return {
       ...first,

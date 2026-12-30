@@ -2,6 +2,7 @@
 // row of keys under it (grow, sell, challenge, profile, sign in), with the grow/sell two-step.
 // Moved out of world-view.ts unchanged (2026-12-04); `WorldView` still owns the view's live state and
 // lends it to this part through the accessors at the top of the class, so nothing here is a copy.
+import { growOutcome, refusedClearly } from './grow.js';
 import type { WorldChallengeWire } from '../../../../server/src/seeds/types.js';
 import { CHALLENGE } from '../challenge-copy.js';
 import { challengeForCell as challengeOnCell } from '../challenge-view.js';
@@ -318,20 +319,29 @@ export class TileBar {
     this.paintSelection();
     const myId = this.identity.playerId;
     const firstClaim = !(this.world?.claims.some((claim) => claim.ownerId === myId) ?? false);
+    const token = this.identity.token, request = this.pendingRequest;
     try {
-      await this.client.claimWorld(this.identity.token, cellId, this.pendingRequest);
+      const outcome = await growOutcome(() => this.client.claimWorld(token, cellId, request));
+      if (outcome === 'refused') {
+        this.notice('That tile just changed. No Seeds were taken.');
+        this.pendingRequest = null;
+        await this.refresh(true, true);
+        return;
+      }
+      if (outcome === 'unknown') {
+        // The map knows: if the tile is mine there, it was grown. Otherwise the same request is kept, so
+        // GROW again can never pay twice.
+        await this.refresh(true, true);
+        if (this.world?.claims.find((claim) => claim.cellId === cellId)?.ownerId !== myId) { this.notice(ONLINE.worldGrowNoAnswer); return; }
+      }
       this.notice('A little place in the world is yours.');
       this.pendingRequest = null;
       if (firstClaim) window.dispatchEvent(new Event('futasaku:first-claim'));
-      await this.refresh(true, true);
+      if (outcome === 'grown') await this.refresh(true, true);
       this.ripple(cellId);
       this.planet?.grown(cellId);
       // juice-plus 12: the grow is heard and felt (juice-plus/planet-grow.ts)
       if (juicePlusOn()) this.view.cue('planetGrow');
-    } catch {
-      this.notice('That tile just changed. No Seeds were taken.');
-      this.pendingRequest = null;
-      await this.refresh(true, true);
     } finally { this.busy = false; this.working = null; this.paintSelection(); }
   }
 
@@ -349,7 +359,7 @@ export class TileBar {
       if (this.selected === cellId) this.selected = null;
     } catch (error) {
       const code = (error as { code?: string }).code;
-      this.notice(code === 'CELL_BUSY' ? ONLINE.worldSellBusy : ONLINE.worldSellFailed);
+      this.notice(code === 'CELL_BUSY' ? ONLINE.worldSellBusy : refusedClearly(error) ? ONLINE.worldSellFailed : ONLINE.worldSellNoAnswer);
     } finally {
       this.busy = false;
       this.working = null;
