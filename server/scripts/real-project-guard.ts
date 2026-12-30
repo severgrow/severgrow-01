@@ -11,6 +11,14 @@ export const realProjectAllowed = (): boolean => process.env[REAL_PROJECT_ENV] =
 export const isLocalTarget = (url: string): boolean =>
   /^https?:\/\/(127\.0\.0\.1|localhost|\[::1\])(?::|\/|$)/i.test(url.trim());
 
+/** True when a connection string names a database on this machine (a throwaway Postgres). */
+export const isLocalDatabase = (url: string): boolean => {
+  try {
+    const at = new URL(url.trim());
+    return /^postgres(ql)?:$/.test(at.protocol) && ['127.0.0.1', 'localhost', '[::1]'].includes(at.hostname) && !at.searchParams.has('host');
+  } catch { return false; }
+};
+
 /** Stop (exit code 3, never a false PASS) unless the real project was explicitly opted into. */
 export const requireRealProjectOptIn = (script: string): void => {
   if (realProjectAllowed()) return;

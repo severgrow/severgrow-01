@@ -25,7 +25,7 @@ import { readdirSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it, vi } from 'vitest';
-import { REAL_PROJECT_ENV, isLocalTarget, realProjectAllowed, requireRealProjectOptIn } from '../scripts/real-project-guard.js';
+import { REAL_PROJECT_ENV, isLocalDatabase, isLocalTarget, realProjectAllowed, requireRealProjectOptIn } from '../scripts/real-project-guard.js';
 
 const ROOT = fileURLToPath(new URL('../../', import.meta.url));
 const rel = (abs: string): string => relative(ROOT, abs).split('\\').join('/');
@@ -81,6 +81,12 @@ describe('real-project guard contract', () => {
     expect(isLocalTarget('http://[::1]:8080/')).toBe(true);
     expect(isLocalTarget('https://severgrow.github.io/severgrow-01/futa0.5/')).toBe(false);
     expect(isLocalTarget('https://wbfrbeedlvjercrukngn.supabase.co/functions/v1/duel')).toBe(false);
+    expect(isLocalDatabase('postgres://postgres@127.0.0.1:55439/fut')).toBe(true);
+    expect(isLocalDatabase('postgresql://postgres:x@localhost/fut')).toBe(true);
+    expect(isLocalDatabase('postgresql://postgres:x@db.example.supabase.co:5432/postgres')).toBe(false);
+    expect(isLocalDatabase('postgresql://127.0.0.1@db.example.supabase.co/postgres')).toBe(false);
+    expect(isLocalDatabase('postgresql://localhost/postgres?host=db.example.supabase.co')).toBe(false);
+    expect(isLocalDatabase('')).toBe(false);
   });
 });
 

@@ -42,7 +42,7 @@ import type { Action, Event, Player, State } from '../../src/engine/index.js';
 import { GreedyBot } from '../../src/bots/GreedyBot.js';
 import { createDraftEngine } from '../../web/src/online/draft.js';
 import { emptyClock, noteServerNow, remainingMs } from '../../web/src/online/clock.js';
-import { requireRealProjectOptIn } from './real-project-guard.js';
+import { isLocalDatabase, requireRealProjectOptIn } from './real-project-guard.js';
 import { markTestRowsOrFail } from './mark-test-data.js';
 
 // ----------------------------------------------------------------- constants
@@ -2029,7 +2029,8 @@ const isEntryPoint = (): boolean => {
 export const runCli = main;
 
 if (isEntryPoint()) {
-  requireRealProjectOptIn('online-soak'); // real database + Edge: opt-in only (helpers stay importable)
+  // Real database or Edge: opt-in only (helpers stay importable). `--edge=0` on a throwaway database here is free.
+  if (!(Number(arg('edge', '20')) === 0 && isLocalDatabase(databaseUrlFromEnv() ?? ''))) requireRealProjectOptIn('online-soak');
   void main().catch((error: unknown) => {
     console.error(`SOAK FAILED: ${error instanceof Error ? error.stack ?? error.message : String(error)}`);
     process.exit(1);
