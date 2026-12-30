@@ -4151,6 +4151,8 @@ file to go on, got nothing back and asked again, for ever, on the main thread: t
 
 The build now moves everything below the imports of such a file into one async function (`web/build/no-paused-module.ts`; +15 bytes). Guards:
 `check-channel-assets.mjs` fails any file that waits outside a function, and `back-gesture` (both engines) refreshes twice in a row 24 times.
+Cold start is level (390 px, processor slowed four times, ten runs each, turn about): ready at 1,188 ms (1,082 to 1,305) with the fix, 1,221 ms
+(1,122 to 1,404) before.
 How it was found, for the next one: a copy of the build in which every function and loop reports in, over a synchronous request (a frozen page
 can still send one). Its last word named the start-up routine.
 
@@ -4159,7 +4161,8 @@ other page, and Playwright's WebKit 2215 loses the page (4 of 4; its own check o
 close adds such a step. The browser loads the next page again by itself. `practice-streaks` no longer reloads before it loads.
 
 **Reds of the pass that were the suites', not the game's:** `back-gesture` looked 0.4 s after Back, too soon on a busy machine (it waits for the
-screen now); `face-down` tapped a Practice key with a match unfinished and did not expect the question.
+screen now); `face-down` tapped a Practice key with a match unfinished and did not expect the question;
+`online-bloom-multiround` (by hand) named a request `[object Object]`, which the server has refused since its fair-play pass.
 
 **Simulated, on this machine:** the rules against a second, separately written referee, 15,581 games, no difference; Face Down 2,114 games, no fault; page
 against server 65 whole games and 729 slices, no difference, 65 of 65 altered wins refused; two players on a bad line 600 matches; local server and

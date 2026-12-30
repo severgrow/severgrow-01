@@ -99,7 +99,7 @@ const advanceToBloom = async (duel: LocalDuel, match: LocalMatch, seat: 0 | 1, m
       if (step) {
         await duel.api.submitAction(match.guests[seat].token, match.matchId, {
           expectedRevision: mine.revision,
-          requestId: `multi-own-${step}-${Date.now()}`,
+          requestId: `multi-own-${step.t}-${Date.now()}`,
           actions: [step],
         });
         continue;
