@@ -273,6 +273,8 @@ const waitIdle = async (session: SeatSession, timeout = 15_000): Promise<boolean
 /** Leave the Grow step with the page's own Throw control (retrying: the row is empty while busy). */
 const endGrowStep = async (session: SeatSession): Promise<{ ok: boolean; how: string }> => {
   await waitIdle(session);
+  // A hand with nothing more to grow steps on to the Throw by itself.
+  if ((await statePhase(session)) !== 'ACT') return { ok: true, how: 'the step ended by itself' };
   for (let attempt = 0; attempt < 6; attempt++) {
     const info = (await session.page.evaluate(`(() => {
       const b = document.querySelector('#moves .end, #moves .futa04-skip, .futa04-skip, .end');

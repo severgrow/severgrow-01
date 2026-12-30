@@ -11,6 +11,7 @@ import { browserStorage } from '../../../../server/src/client.js';
 import { Sound, soundRemoved, vibrate } from '../../ui/sound.js';
 import { juicePlusOn } from '../../switches.js';
 import { RecordedFx } from '../../ui/recorded.js';
+import { setOpponentAway } from '../../player/opponent-away.js';
 import { duelApiUrl, duelRegion, onlineBuildEnabled } from '../config.js';
 import { getOnlineMatchId, getOnlineSession, subscribeOnlineSession } from '../duel-runtime.js';
 import { STORAGE_PREFIX } from '../../channel.js';
@@ -28,7 +29,7 @@ import {
   createChallengePopup,
   createEndWindow,
   createGlassNote,
-  createHud,
+  lightHomes,
   createPill,
   injectLiveStyles,
   mountLeaveItem,
@@ -216,7 +217,6 @@ const run = (host: LiveHost, api: LiveApi, playerId: string): ((matchId: string)
     },
     () => void cancelWaiting(),
   );
-  const hud = createHud();
   const end = createEndWindow();
   const setLeave = mountLeaveItem(() => void leave());
   // Real-time challenges are always on (owner, 2026-10-23: no setting for it). A player who switched
@@ -323,7 +323,7 @@ const run = (host: LiveHost, api: LiveApi, playerId: string): ((matchId: string)
     haptic(18);
     const me = status?.mySeat ?? 0;
     const keys = [homeKey(me), homeKey(me === 0 ? 1 : 0)].filter((k): k is string => !!k);
-    hud.lightUp(keys, reduceMotion());
+    lightHomes(keys, reduceMotion());
   };
 
   // The ONLY reason a live session ends now is that the MATCH ended (a resignation, a real-time
@@ -391,7 +391,7 @@ const run = (host: LiveHost, api: LiveApi, playerId: string): ((matchId: string)
     setLeave(!!s?.live);
     const root = document.documentElement;
     if (!s || !s.live || typeof s.limitMs !== 'number' || !Number.isFinite(s.limitMs) || s.limitMs <= 0) {
-      hud.render(null);
+      sayAway(false);
       if (root.dataset.blitzDuel) {
         delete root.dataset.blitzDuel;
         blitzClock()?.off();
@@ -402,13 +402,21 @@ const run = (host: LiveHost, api: LiveApi, playerId: string): ((matchId: string)
     // turn deadline for whoever is moving (YOU / OPP), and every move is sent the moment it is made
     // (online/duel-session.ts reads `data-blitz-duel`). The old ring on the home gives way to it.
     root.dataset.blitzDuel = '1';
-    hud.render(null);
+    sayAway(s.opponent.reconnecting === true);
     const actor = s.actor;
     const limit = s.limitMs;
     const side = actor === s.mySeat ? 'mine' : 'theirs';
     const clock = blitzClock();
     if (s.turnDeadlineAt === null) clock?.hold(side, limit);
     else clock?.run(side, toLocal(s.turnDeadlineAt));
+  };
+  /**
+   * THE OPPONENT HAS DROPPED (owner, 2026-10-14: the opponent of a player who lost their connection is
+   * told so). The dot display says it in place of WAIT (player/smart-cockpit.ts); a screen reader hears it
+   * once. No words in the header: owner, 2026-11-16.
+   */
+  const sayAway = (away: boolean) => {
+    if (setOpponentAway(away) && away) announce(LIVE.opponentReconnecting);
   };
   /** The shared Blitz stopwatch in the cockpit (null before the cockpit exists). */
   const blitzClock = () => {

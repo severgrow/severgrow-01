@@ -17,6 +17,7 @@ import { extname, join } from 'node:path';
 import type { AddressInfo } from 'node:net';
 import { chromium } from 'playwright-core';
 import type { Page } from 'playwright-core';
+import { playedBefore } from './helpers/played-before.js';
 
 const DIST = process.env.FUTA_DIST ?? 'web/dist';
 const SHOTS = process.env.SHOTS ?? '';
@@ -26,14 +27,13 @@ const types: Record<string, string> = {
 };
 const server = createServer((req, res) => {
   const path = decodeURIComponent((req.url ?? '/').split('?')[0]!);
-  const under = path.startsWith('/3/') ? path.slice(3) : path;
-  let file = join(DIST, under || 'index.html');
+  let file = join(DIST, path);
   if (!existsSync(file) || file.endsWith('/')) file = join(DIST, 'index.html');
   res.writeHead(200, { 'content-type': types[extname(file)] ?? 'application/octet-stream' });
   res.end(readFileSync(file));
 });
 await new Promise<void>((r) => server.listen(0, '127.0.0.1', r));
-const URL3 = `http://127.0.0.1:${(server.address() as AddressInfo).port}/3/`;
+const PAGE = `http://127.0.0.1:${(server.address() as AddressInfo).port}/`;
 if (SHOTS) mkdirSync(SHOTS, { recursive: true });
 
 const browser = await chromium.launch({
@@ -166,11 +166,12 @@ const SIZES = [
   { w: 768, h: 1024, name: 'tablet portrait' },
   { w: 1024, h: 1366, name: 'tablet tall' },
   { w: 1440, h: 900, name: 'desktop' },
-  { w: 1920, h: 1080, name: 'large desktop' },
+  { w: 1920, h: 1080, name: 'large desktop', key: 60 }, // the big-screen scale
 ] as const;
 
 const openMenu = async (page: Page, largeText = false) => {
-  await page.goto(URL3, { waitUntil: 'networkidle' });
+  await playedBefore(page); // the fullest menu: what a returning player has
+  await page.goto(PAGE, { waitUntil: 'networkidle' });
   await page.waitForSelector('#menu:not([hidden]) .menu-inner', { timeout: 20000 });
   if (largeText) await page.evaluate(() => document.documentElement.classList.add('large-text'));
   // The menu only ever deals with the settled layout; two frames is enough.
@@ -190,7 +191,7 @@ const focusScroll = (page: Page) => page.evaluate(() => {
   return most;
 });
 
-const checkFit = (m: Measure, tag: string, tall: boolean) => {
+const checkFit = (m: Measure, tag: string, tall: boolean, key = 50) => {
   check(m.overflowY === 'hidden', `${tag}: the menu cannot scroll (overflow-y: ${m.overflowY})`);
   // Owner (2026-10-21): "make the spacing between buttons always equal". Every consecutive pair of
   // keys in the menu — including the footer row that used to sit in the menu's distributed space —
@@ -223,7 +224,7 @@ const checkFit = (m: Measure, tag: string, tall: boolean) => {
     check(Math.abs(footLogin.y - footSettings.y) <= 0.5, `${tag}: SIGN IN and Settings are one row (${footLogin.y}/${footSettings.y})`);
   }
   // Every key on the menu is the owner's 50px key, at every size and with Large text.
-  for (const k of m.footKeys) check(Math.abs(k.h - 50) <= 0.5, `${tag}: ${k.id} is the 50px menu key (${k.h})`);
+  for (const k of m.footKeys) check(Math.abs(k.h - key) <= 0.5, `${tag}: ${k.id} is the ${key}px menu key (${k.h})`);
   // The footer must never collide with the beta line or the logo above it.
   check(!!m.foot && !!m.beta && m.foot.y >= m.beta.bottom - 0.5, `${tag}: the footer sits below the beta line (${m.foot?.y} vs ${m.beta?.bottom})`);
   check(!!m.foot && !!m.logo && m.foot.y >= m.logo.bottom - 0.5, `${tag}: the footer sits below the logo`);
@@ -244,7 +245,7 @@ const checkFit = (m: Measure, tag: string, tall: boolean) => {
   );
   for (const b of m.buttons) {
     check(b.y >= -0.5 && b.bottom <= m.vh + 0.5, `${tag}: ${b.id} is fully inside (${b.y}..${b.bottom} of ${m.vh})`);
-    check(Math.abs(b.h - 50) <= 0.5, `${tag}: ${b.id} is the owner's 50px key (${b.h})`);
+    check(Math.abs(b.h - key) <= 0.5, `${tag}: ${b.id} is the owner's ${key}px key (${b.h})`);
     check(b.w > 120, `${tag}: ${b.id} keeps a comfortable width (${b.w})`);
   }
   check(!!m.restInner && m.restInner.y >= -0.5 && m.restInner.bottom <= m.vh + 0.5, `${tag}: the column is inside the safe area`);
@@ -289,7 +290,7 @@ try {
     try {
       await openMenu(page);
       const m = (await page.evaluate(MEASURE)) as Measure;
-      checkFit(m, tag, size.h >= 780);
+      checkFit(m, tag, size.h >= 780, 'key' in size ? size.key : 50);
       check((await focusScroll(page)) === 0, `${tag}: moving through the keys never scrolls the menu`);
       if (SHOTS) await page.screenshot({ path: `${SHOTS}/menu-${tag}.png` });
       results.push(`${tag}: ${m.visible} entries, gaps ${m.gaps.join('/')}px, tallest ${Math.max(...m.buttons.map((b) => b.h))}px`);

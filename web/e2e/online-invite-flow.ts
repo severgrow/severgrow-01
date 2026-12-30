@@ -15,6 +15,7 @@ import { MemoryStorage } from '../../server/src/storage/memory.js';
 import { ONLINE } from '../../src/strings.js';
 import { openMenuEntry } from './helpers/menu-nav.js';
 import { buildPage } from './helpers/build-page.js';
+import { playedBefore } from './helpers/played-before.js';
 
 const OUT = process.env.SHOTS ?? new URL('../../docs/screens/online/', import.meta.url).pathname;
 const PHASE = process.env.PHASE ?? 'after';
@@ -63,6 +64,7 @@ const newContext = async (browser: Browser, origin: string): Promise<{ ctx: Brow
   await ctx.grantPermissions(['clipboard-read', 'clipboard-write'], { origin });
   const page = await ctx.newPage();
   await page.addInitScript(settingsInit);
+  await playedBefore(page);
   return { ctx, page };
 };
 

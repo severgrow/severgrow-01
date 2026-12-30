@@ -250,11 +250,7 @@ const openBoth = async (m: LocalMatch, opts: { reduceMotion?: boolean; speed?: '
 };
 
 /**
- * What the duel strip's time slot shows right now. While a live duel runs the LIVE clock owns this
- * element (`data-live-clock`), so the 24-hour urgency words are suppressed there by design — see
- * `fillDuelHud` in `web/src/online/duel-hud.ts` and the strip-clock rules in
- * `web/src/online/live/ui.ts`. "No 24-hour warning" is therefore about the WORDS, not about the
- * element being invisible: the visible strip clock is a separate, deliberate thing.
+ * What the duel strip's 24-hour warning slot shows right now (a live duel must show nothing there).
  */
 const urgencySlot = (p: Page): Promise<string> =>
   (
@@ -263,7 +259,7 @@ const urgencySlot = (p: Page): Promise<string> =>
       if (!u || u.closest('[hidden]')) return 'absent';
       const r = u.getBoundingClientRect();
       if (r.width < 1 || r.height < 1) return 'hidden';
-      const who = u.dataset.liveClock === '1' ? 'live-clock' : u.dataset.tone ? 'warning:' + u.dataset.tone : 'warning';
+      const who = u.dataset.tone ? 'warning:' + u.dataset.tone : 'warning';
       return who + ':' + (u.textContent || '').trim();
     })()`) as Promise<string>
   ).catch(() => 'unreadable');
@@ -283,7 +279,7 @@ const challengeAndAccept = async (a: SeatSession, b: SeatSession, label: string)
   check(`${label}: pop-up appears for the recipient`, await waitFor(() => vis(b.page, '[data-mode="challenge"]'), 15_000));
   await b.page.locator('[data-live="accept"]').click();
   if (label === '1') {
-    const lit = await waitFor(() => b.page.evaluate(`!!document.querySelector('[data-live="chip"].lighting')`) as Promise<boolean>, 5_000);
+    const lit = await waitFor(() => b.page.evaluate(`!!document.querySelector('.live-ring.pulse')`) as Promise<boolean>, 5_000);
     check('1: the 600 ms real-time moment plays (the homes pulse)', lit);
     await shot(b, '09-go-live-transition');
   }

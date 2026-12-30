@@ -6,6 +6,7 @@ import atlasUrl from '../assets/futasaku-stone-atlas.webp?url';
 import backUrl from '../assets/futasaku-stone-back.webp?url';
 import type { Player } from '../../../src/engine/index.js';
 import { el } from './geom.js';
+import { letGoWhenDone } from './loop-handback.js';
 
 /** The atlas in its own units, which every crop below is in. The file is 640 x 960: a stone is 150 pixels wide
  *  there and at most about 75 on any screen (it was 1024 x 1536 and the heaviest download of a first visit). */
@@ -104,8 +105,8 @@ export function glintSeedStone(stone: SVGGElement | null) {
   const glint = el('path', { class: 'seed-stone-glint', d: 'M-6.5-4.8 Q-5.4-6.5-3.8-6.9',
     fill: 'none', stroke: '#fff2c9', 'stroke-width': .7, 'stroke-linecap': 'round',
     'pointer-events': 'none', opacity: 0 }, stone);
-  const light = glint.animate([{ opacity: 0 }, { opacity: .83, offset: .26 }, { opacity: 0 }],
-    { duration: 370, easing: 'ease-out' });
+  const light = letGoWhenDone(glint.animate([{ opacity: 0 }, { opacity: .83, offset: .26 }, { opacity: 0 }],
+    { duration: 370, easing: 'ease-out' }), 'none');
   light.onfinish = () => glint.remove();
 }
 

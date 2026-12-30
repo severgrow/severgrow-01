@@ -296,6 +296,18 @@ describe('a finished one-shot lets go of its element', () => {
     const standIn = { effect: {} as unknown };
     expect(letGoWhenDone(standIn, undefined)).toBe(standIn);
   });
+  it('older finished animations leave the clock, the newest stay readable', async () => {
+    const make = (target?: { isConnected: boolean }, finished: Promise<unknown> = Promise.resolve()) => ({ finished, effect: { target } as unknown, timeline: {} as unknown });
+    const shown = make({ isConnected: true }), gone = make({ isConnected: false }), cut = make({ isConnected: true }, Promise.reject(new Error('AbortError')));
+    letGoWhenDone(shown, 'forwards'); letGoWhenDone(gone, 'forwards'); letGoWhenDone(cut, 'both');
+    const many = Array.from({ length: 80 }, () => letGoWhenDone(make(), 'backwards'));
+    await turn();
+    expect(shown.timeline, 'still holding a frame on the page').not.toBeNull();
+    expect(shown.effect).not.toBeNull();
+    expect([gone.timeline, cut.timeline, many[0]!.timeline]).toEqual([null, null, null]);
+    expect(many.at(-1)!.timeline, 'just finished: someone may still be reading it').not.toBeNull();
+    expect(many.filter((a) => a.timeline).length).toBeLessThan(64);
+  });
   it('every animation made with anim() does this, with the fill it was really given', async () => {
     // A piece of the board, as far as anim() touches it: it records what it was asked to play.
     const piece = () => {

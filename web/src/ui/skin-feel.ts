@@ -22,6 +22,7 @@ import type { TerritoryId } from './forestAsh.js';
 import { skinPickerVisible } from './skinChoice.js';
 import { accentFor } from './skin-accent.js';
 import type { AccentKind } from './skin-accent.js';
+import { letGoWhenDone } from './loop-handback.js';
 
 type Shape = 'leaf' | 'ember' | 'drop' | 'bubble' | 'spore' | 'sand' | 'petal' | 'star';
 /**
@@ -271,7 +272,7 @@ export const mountSkinFeel = (hooks: SkinFeelHooks) => {
           hooks.budget.free(1);
         };
         let a: Animation | null = null;
-        try { a = node.animate(p.frames, { duration: p.ms, delay: delayMs + p.delay, easing: p.easing, fill: 'both' }); } catch { a = null; }
+        try { a = letGoWhenDone(node.animate(p.frames, { duration: p.ms, delay: delayMs + p.delay, easing: p.easing, fill: 'both' }), 'both'); } catch { a = null; }
         if (a) a.finished.then(done, done);
         else { node.remove(); hooks.budget.free(1); }
       }

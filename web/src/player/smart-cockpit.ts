@@ -6,11 +6,13 @@ import type { LedTone } from './led-cells.js';
 import { publishDisplayLight, LIGHT_CAPS } from './light.js';
 import { BLITZ_CLOCK_EVENT } from '../logic/blitz-clock-event.js';
 import { DisplayMachine } from './display-machine.js';
+import { OPPONENT_AWAY_EVENT, waitingWord } from './opponent-away.js';
 import type { DisplayFrame } from './display-machine.js';
 import type { DisplayEvent } from './display-readout.js';
 import cockpitCss from './smart-cockpit.css?inline';
 import cockpitCssAfterAlarm from './smart-cockpit-2.css?inline';
 import { say } from '../logic/mouse-words.js';
+import { letGoWhenDone } from '../ui/loop-handback.js';
 type Action = { key: string; label: string; icon: string; priority: number; source: HTMLButtonElement };
 
 const ICONS: Record<string, string> = {
@@ -365,13 +367,13 @@ export function mountSmartCockpit(options: { heldMove?: () => string | null; gui
         // glyphs above, then leave no new reel animation running in a hidden page.
         if(document.hidden||reduced){old.remove();return;}
         if (scoreTick) {
-          const tick = old.animate([{translate:'0 0',opacity:1},{translate:'0 2px',opacity:0}],{duration:180,easing:'ease-out'});
+          const tick = letGoWhenDone(old.animate([{translate:'0 0',opacity:1},{translate:'0 2px',opacity:0}],{duration:180,easing:'ease-out'}),'none');
           reel = [tick]; tick.onfinish = () => old?.remove();
         } else {
           const duration = 190;
           const ease = 'cubic-bezier(.2,.7,.2,1)';
-          const outgoing = old.animate([{translate:'0 0',opacity:1},{translate:'0 26px',opacity:0}],{duration,easing:ease});
-          const incoming = cells.animate([{translate:'0 -26px',opacity:0},{translate:'0 0',opacity:1}],{duration,easing:ease});
+          const outgoing = letGoWhenDone(old.animate([{translate:'0 0',opacity:1},{translate:'0 26px',opacity:0}],{duration,easing:ease}),'none');
+          const incoming = letGoWhenDone(cells.animate([{translate:'0 -26px',opacity:0},{translate:'0 0',opacity:1}],{duration,easing:ease}),'none');
           reel = [outgoing,incoming]; outgoing.onfinish = () => old?.remove();
         }
       }
@@ -486,6 +488,12 @@ export function mountSmartCockpit(options: { heldMove?: () => string | null; gui
     else refreshMessage();
   });
   window.addEventListener('resize', () => { lastText = ''; machine.repaint(); });
+  /** The steady word of the opponent's turn: WAIT, or OPP AWAY while they have lost their connection. */
+  const paintWait = () => {
+    const data = document.documentElement.dataset;
+    machine.setAmbient(data.step === 'opp' ? waitingWord(data) : null);
+  };
+  document.addEventListener(OPPONENT_AWAY_EVENT, paintWait);
   const api = { score: (you:number,opp:number) => machine.score(you,opp), sync() {
     const reduced = document.documentElement.classList.contains('reduce-motion') || window.matchMedia('(prefers-reduced-motion:reduce)').matches;
     if (reduced !== lastReduced) { lastReduced = reduced; lastText = ''; machine.repaint(); }
@@ -502,7 +510,7 @@ export function mountSmartCockpit(options: { heldMove?: () => string | null; gui
     // THE STEADY WAIT (owner, 2026-11-20): while the opponent is thinking the sign keeps a still,
     // dim WAIT instead of a 1 s red flash followed by a blank face. It is a STATE, not an event:
     // an active action message still paints over it, and the Blitz clock is a separate display.
-    machine.setAmbient(phase === 'opp' ? 'WAIT' : null);
+    paintWait();
     lastPhase = phase; lastAction = first?.key ?? '';
     // Drawn again only when the action is another one, so its glyph can arrive once (smart-cockpit.css).
     const icon = first?.icon ?? 'neutral';

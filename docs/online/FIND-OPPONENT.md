@@ -17,13 +17,13 @@ Find Opponent reuses the `matches` table:
 
 Pairing is one atomic storage step, `Storage.claimOpenQueueOrPark`:
 
-1. If an earlier search of the player has already been paired, the **active open-queue game** they
-   are a seat of is returned (`paired: true, resumed: true`) and nothing is created. Without this
-   a repeat Find (a second device, a reload, a re-entered screen) started a brand-new empty search:
-   one device then waited in that new match while its opponent sat in the real one, both looking
-   for an opponent forever (owner, 2026-11-12). Any leftover solo search of the same player is
-   retired in the same step. A game that began as an **invite** is never resumed — an open invite
-   must not stop a player meeting a stranger.
+1. A page that is still searching names its own search with every Find (`resumeMatchId`, since
+   2026-11-13). If that search has already been paired, the **active** game it became is returned
+   (`paired: true, resumed: true`) and nothing is created, so a page can never wait on a search the
+   server has ended (owner, 2026-11-12). A **fresh** Find (a reload, a second device) names no search:
+   it looks for a new opponent, and the running game stays in Your matches. (Older pages send
+   nothing at all; they still get the running game back.) A game that began as an **invite** is
+   never resumed: an open invite must not stop a player meeting a stranger.
 2. If the player already has a `waiting` open-queue match, it is returned as-is. A repeat tap can
    never create a second parked entry and can never pair a player with themselves.
 3. The player's unfinished-match count is read in the same step. At

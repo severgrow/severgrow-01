@@ -29,6 +29,7 @@ import { resultReason, resultTitle } from '../src/logic/log.js';
 import { openMenuEntry } from './helpers/menu-nav.js';
 import { expandYourMatches } from './helpers/lobby-matches.js';
 import { buildPage } from './helpers/build-page.js';
+import { playedBefore } from './helpers/played-before.js';
 
 const CHROME = process.env.PW_CHROMIUM;
 const OUT = new URL('../../docs/screens/offline-vs-online/', import.meta.url).pathname;
@@ -124,12 +125,15 @@ const newContext = async (browser: Browser, seat: 0 | 1, matchId: string, viewpo
   );
   // Keep the browser confirm() out of the way for resign / new-game prompts.
   await context.addInitScript({ content: 'try { window.confirm = function () { return true; }; } catch (e) {}' });
+  await playedBefore(context);
   const page = await context.newPage();
   await page.goto(origin, { waitUntil: 'domcontentloaded' });
   return { context, page };
 };
 
 const openDuel = async (page: Page, matchId: string): Promise<void> => {
+  // The page has only just loaded: the menu is not up the instant the document is.
+  await page.waitForSelector('#menu:not([hidden]), #online-hub:not([hidden])', { timeout: 40_000 });
   if (await page.locator('#menu:not([hidden])').isVisible().catch(() => false)) {
     await openMenuEntry(page, 'menu-online', { timeout: 40_000 });
   }
@@ -243,25 +247,6 @@ try {
     await b.context.close();
   }
 
-  // The same finished duel at desktop size, for the before/after evidence pair.
-  {
-    const d = await newContext(browser, 0, match1.matchId, { width: 1280, height: 800 });
-    try {
-      await openMenuEntry(d.page, 'menu-online', { timeout: 40_000 });
-      await d.page.waitForSelector('#online-hub:not([hidden])', { timeout: 25_000 });
-      if (await d.page.locator('#online-first-ok').isVisible().catch(() => false)) await d.page.click('#online-first-ok');
-      await expandYourMatches(d.page);
-      await d.page.locator(`#online-matches li[data-match-id="${match1.matchId}"]`).click();
-      await d.page.waitForSelector('#gameover:not([hidden])', { timeout: 25_000 });
-      await d.page.waitForTimeout(700);
-      await d.page.screenshot({ path: `${OUT}online-finish-after-1280x800.jpg`, type: 'jpeg', quality: 82 });
-    } catch (error) {
-      check('[A] the desktop finish screenshot was captured', false, String(error).slice(0, 140));
-    } finally {
-      await d.context.close();
-    }
-  }
-
   // ---------------- match 2: the exit routes + the deadline urgency
   const match2CreatedNow = now;
   const match2 = await makeMatch();
@@ -280,15 +265,14 @@ try {
     await openDuel(c.page, match2.matchId);
     check('[A] the same duel reopens after leaving (server kept it)', await visible(c.page, '#duel-hud'));
 
-    // 3c. pause "New game" tears the duel down
+    // 3c. an offline game started after leaving never runs the online path
     await c.page.click('#hud-menu');
     await c.page.waitForSelector('#sheet-menu:not([hidden])', { timeout: 6_000 });
-    await c.page.evaluate(`(() => { const x = document.getElementById('gm-new'); if (x) x.click(); })()`);
+    check('[A] a duel cannot be restarted from one side', !(await visible(c.page, '#gm-new')));
+    await c.page.evaluate(`document.getElementById('gm-main').click()`);
+    await c.page.waitForSelector('#menu:not([hidden])', { timeout: 15_000 });
+    await openMenuEntry(c.page, 'menu-new', { timeout: 40_000 });
     await c.page.waitForSelector('#levels:not([hidden])', { timeout: 15_000 });
-    check('[A] pause New game hides the duel HUD', !(await visible(c.page, '#duel-hud')));
-    check('[A] pause New game stops the duel polling', (await countPolls(c.page, 4_000)) === 0);
-
-    // 3d. an offline game started after leaving never runs the online path
     await c.page.click('#level-grid .difficulty-tile');
     await c.page.waitForSelector('#game:not([hidden])', { timeout: 20_000 });
     await c.page.waitForTimeout(600);
@@ -300,7 +284,8 @@ try {
     await c.page.goto(origin, { waitUntil: 'domcontentloaded' });
     await openDuel(c.page, match2.matchId);
     const uAmber = await urgency(c.page);
-    check('[A] urgency is amber under 2 hours', uAmber.visible && uAmber.tone === 'amber', JSON.stringify(uAmber));
+    // The page still knows; nothing is painted at the top (owner, 2026-11-16: the match list says it).
+    check('[A] under 2 hours the page knows it is amber, and the header stays free of words', !uAmber.visible && uAmber.tone === 'amber', JSON.stringify(uAmber));
     check('[A] the amber urgency is a word, not colour alone', uAmber.label.length > 0, uAmber.label);
     const ovAmber = await overlap(c.page);
     check('[A] the amber strip never covers the menu button', ovAmber.menu === 0, `${Math.round(ovAmber.menu)}px²`);
@@ -312,7 +297,7 @@ try {
     await c.page.goto(origin, { waitUntil: 'domcontentloaded' });
     await openDuel(c.page, match2.matchId);
     const uRed = await urgency(c.page);
-    check('[A] urgency is red under 15 minutes', uRed.visible && uRed.tone === 'red', JSON.stringify(uRed));
+    check('[A] under 15 minutes the page knows it is red, and the header stays free of words', !uRed.visible && uRed.tone === 'red', JSON.stringify(uRed));
     check('[A] the red urgency is a word, not colour alone', uRed.label.length > 0, uRed.label);
     await c.page.screenshot({ path: `${OUT}online-finish-urgency-red-390x844.jpg`, type: 'jpeg', quality: 82 }).catch(() => undefined);
 

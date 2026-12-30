@@ -73,6 +73,20 @@ export type HandHooks = {
   readonly tutorialSingleCardId: () => number | null;
 };
 
+/** One card of the hand. Made OUT HERE on purpose: a listener keeps everything around it alive, and
+ *  made inside a redraw each card kept that redraw's list of the cards it replaced, which kept
+ *  theirs, and so on: no thrown card was ever let go (found 2026-12-29). */
+const newCard = (c: Card, onTap: (id: number) => void): HTMLButtonElement => {
+  const b = document.createElement('button');
+  b.type = 'button';
+  b.dataset.card = String(c.id);
+  b.innerHTML = cardFace(c);
+  addCardLight(b);
+  addCardFoil(b, c);
+  b.addEventListener('click', () => onTap(c.id));
+  return b;
+};
+
 export function mountHand(app: HandHooks) {
   // Solid, thick, bowed cards with foil ink (card-objects/).
   const cardObjects = mountCardObjects({ hand: $('hand'), game: $('game'), still: () => !app.motionOn() });
@@ -130,13 +144,7 @@ export function mountHand(app: HandHooks) {
       let b = existing.get(c.id);
       existing.delete(c.id);
       if (!b) {
-        b = document.createElement('button');
-        b.type = 'button';
-        b.dataset.card = String(c.id);
-        b.innerHTML = cardFace(c);
-        addCardLight(b);
-        addCardFoil(b, c);
-        b.addEventListener('click', () => onCardTap(c.id));
+        b = newCard(c, onCardTap);
       }
       // Phase 1: the card's weight (0 light .. 1 heavy). Drives the press, the lift, the settle,
       // the sway and the shadow. It never changes the card's box or any action's duration.

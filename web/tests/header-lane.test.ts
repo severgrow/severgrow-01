@@ -22,7 +22,7 @@ describe('the header string table', () => {
     for (const [key, source] of Object.entries(HEADER_SOURCE)) {
       expect(HEADER_PRIORITY, key).toContain(source);
     }
-    expect([...HEADER_PRIORITY]).toEqual(['danger', 'clock', 'turn', 'presence', 'idle']);
+    expect([...HEADER_PRIORITY]).toEqual(['danger', 'turn', 'presence', 'idle']);
   });
 
   it('headerText is the one reader', () => {
@@ -32,31 +32,24 @@ describe('the header string table', () => {
 });
 
 describe('the priority list decides the one message', () => {
-  it('a danger message outranks the clock, the turn and presence', () => {
-    const pick = resolveHeader({ danger: "Time's up", clock: true, turn: 'mine', presence: 'online' });
+  it('a danger message outranks the turn and presence', () => {
+    const pick = resolveHeader({ danger: "Time's up", turn: 'mine', presence: 'online' });
     expect(pick.source).toBe('danger');
     expect(pick.text).toBe("Time's up");
   });
 
-  it('the real-time clock outranks whose turn it is', () => {
-    const pick = resolveHeader({ danger: null, clock: true, turn: 'mine', presence: 'online' });
-    expect(pick.source).toBe('clock');
-    expect(pick.key).toBe('clock');
-    expect(pick.text).toBe('');
-  });
-
   it('whose turn it is outranks the presence line', () => {
-    expect(resolveHeader({ danger: null, clock: false, turn: 'mine', presence: 'away' })).toMatchObject({ source: 'turn', key: 'yourTurn' });
-    expect(resolveHeader({ danger: null, clock: false, turn: 'replaying', presence: 'away' })).toMatchObject({ source: 'turn', key: 'replaying', dots: false });
-    expect(resolveHeader({ danger: null, clock: false, turn: 'theirs', presence: 'away' })).toMatchObject({ source: 'turn', key: 'theirTurn' });
-    expect(resolveHeader({ danger: null, clock: false, turn: 'finished', presence: 'away' })).toMatchObject({ source: 'turn', key: 'finished' });
+    expect(resolveHeader({ danger: null, turn: 'mine', presence: 'away' })).toMatchObject({ source: 'turn', key: 'yourTurn' });
+    expect(resolveHeader({ danger: null, turn: 'replaying', presence: 'away' })).toMatchObject({ source: 'turn', key: 'replaying', dots: false });
+    expect(resolveHeader({ danger: null, turn: 'theirs', presence: 'away' })).toMatchObject({ source: 'turn', key: 'theirTurn' });
+    expect(resolveHeader({ danger: null, turn: 'finished', presence: 'away' })).toMatchObject({ source: 'turn', key: 'finished' });
   });
 
   it('the presence line is used only when no turn word applies, and idle is last', () => {
     // A turn state always yields a word, so presence/idle are the fallbacks (an unknown turn).
-    expect(resolveHeader({ danger: null, clock: false, turn: 'unknown' as never, presence: 'away' })).toMatchObject({ source: 'presence', key: 'opponentAway' });
-    expect(resolveHeader({ danger: null, clock: false, turn: 'unknown' as never, presence: 'online' })).toMatchObject({ source: 'presence', key: 'opponentHere' });
-    expect(resolveHeader({ danger: null, clock: false, turn: 'unknown' as never, presence: 'unknown' })).toMatchObject({ source: 'idle', key: 'idle' });
+    expect(resolveHeader({ danger: null, turn: 'unknown' as never, presence: 'away' })).toMatchObject({ source: 'presence', key: 'opponentAway' });
+    expect(resolveHeader({ danger: null, turn: 'unknown' as never, presence: 'online' })).toMatchObject({ source: 'presence', key: 'opponentHere' });
+    expect(resolveHeader({ danger: null, turn: 'unknown' as never, presence: 'unknown' })).toMatchObject({ source: 'idle', key: 'idle' });
   });
 });
 

@@ -26,6 +26,7 @@ import { CARD_BURST_AT_MS, cardBurst, cardWave } from './card.js';
 import type { CardCell } from './card.js';
 import { momentsOn } from '../switches.js';
 import './moments.css';
+import { letGoWhenDone } from '../ui/loop-handback.js';
 
 type Budget = { take(n: number): number; free(n: number): void };
 type Attrs = Record<string, string | number>;
@@ -165,7 +166,7 @@ export const mountMoments = (hooks: MomentsHooks) => {
       done();
     };
     let a: Animation | null = null;
-    try { a = node.animate(frames, { ...options, fill: 'both' }); } catch { a = null; }
+    try { a = letGoWhenDone(node.animate(frames, { ...options, fill: 'both' }), 'both'); } catch { a = null; }
     if (a) a.finished.then(end, end);
     else end();
   };

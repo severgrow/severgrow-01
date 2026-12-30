@@ -41,14 +41,39 @@ type Root = { getAnimations?: (options?: { subtree?: boolean }) => readonly unkn
 type Listening = Root & { addEventListener?: (type: string, run: () => void, options?: { passive: boolean }) => void };
 type Frame = (run: () => void) => void;
 
+/**
+ * FINISHED ANIMATIONS ARE TAKEN OFF THE PAGE'S CLOCK (2026-12-29). Apple's engine keeps every script
+ * animation the page has ever played for as long as it belongs to the page's timeline: about 1,300
+ * a game were still there after a forced clean-up, some holding the picture they had moved. An
+ * animation with no timeline is let go. It is not done at the moment it finishes, because taking
+ * the timeline away also renews its `finished` promise and its state: the last few stay as they
+ * are, for whoever is still reading them, and the older ones go as new ones finish. No timer.
+ */
+const KEPT_ON_THE_CLOCK = 32;
+type Timed = { finished?: Promise<unknown>; effect?: unknown; timeline?: unknown; replaceState?: string };
+const over: { animation: Timed; holds: boolean }[] = [];
+/** Is nothing on the page still showing what this one holds? */
+const unseen = ({ animation, holds }: { animation: Timed; holds: boolean }): boolean =>
+  !holds || animation.replaceState === 'removed' || (animation.effect as { target?: Element | null } | null)?.target?.isConnected === false;
+const offTheClock = (animation: Timed, holds: boolean): void => {
+  over.push({ animation, holds });
+  if (over.length < KEPT_ON_THE_CLOCK * 2) return;
+  const older = over.splice(0, over.length - KEPT_ON_THE_CLOCK), still = older.filter((one) => !unseen(one));
+  for (const one of older) if (!still.includes(one)) try { one.animation.effect = null; one.animation.timeline = null; } catch { /* a browser that will not: no harm */ }
+  over.unshift(...still.slice(-KEPT_ON_THE_CLOCK));
+};
+
 /** A one-shot whose fill does not hold its last frame shows nothing once it has finished: it then
  *  gives up its element (its effect is removed; its state and its `finished` promise stay as they
- *  are). One that is cut short is already gone. Returns the animation it was given. */
-export const letGoWhenDone = <A extends { finished?: Promise<unknown>; effect?: unknown } | null>(animation: A, fill: string | undefined): A => {
-  if (!animation || fill === 'forwards' || fill === 'both') return animation;
-  const finished = animation.finished;
-  if (!finished || typeof finished.then !== 'function') return animation;
-  finished.then(() => { try { animation.effect = null; } catch { /* a browser that will not: no harm */ } }, () => undefined);
+ *  are). Every one-shot leaves the page's clock a little later (above). Returns the animation. */
+export const letGoWhenDone = <A extends Timed | null>(animation: A, fill: string | undefined): A => {
+  const finished = animation?.finished;
+  if (!animation || !finished || typeof finished.then !== 'function') return animation;
+  const holds = fill === 'forwards' || fill === 'both';
+  finished.then(() => {
+    if (!holds) try { animation.effect = null; } catch { /* a browser that will not: no harm */ }
+    offTheClock(animation, holds);
+  }, () => offTheClock(animation, false)); // cut short: it shows nothing
   return animation;
 };
 

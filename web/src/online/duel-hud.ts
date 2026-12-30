@@ -90,16 +90,12 @@ export type HeaderModel = {
   presence: PresenceStatus;
   /** A pressing danger/timeout message (already short) — outranks everything else. */
   danger: string | null;
-  /** True while the real-time clock runs: it owns the lane (its digits are the message). */
-  clock: boolean;
 };
 
 export type HeaderPick = {
-  /** The word's key, or 'clock' when the live clock owns the lane. */
-  key: HeaderKey | 'clock';
+  key: HeaderKey;
   /** The priority slot that won. */
   source: HeaderSource;
-  /** The message text (empty when the clock owns the lane — its digits live in the clock slot). */
   text: string;
   /** True when the words should carry the shared animated ellipsis. */
   dots: boolean;
@@ -117,12 +113,11 @@ const pickKey = (m: HeaderModel): HeaderKey => {
 
 /**
  * The ONE place that decides what the lane says. Highest priority first (owner's list): a
- * danger/timeout message, the real-time clock, whose turn it is, the presence/opponent line, then
+ * danger/timeout message, whose turn it is, the presence/opponent line, then
  * idle. Only ONE is chosen — the longer explanation belongs in the glass window.
  */
 export const resolveHeader = (m: HeaderModel): HeaderPick => {
   if (m.danger) return { key: 'timeout', source: 'danger', text: m.danger, dots: false };
-  if (m.clock) return { key: 'clock', source: 'clock', text: '', dots: false };
   const key = pickKey(m);
   return { key, source: HEADER_SOURCE[key], text: headerText(key), dots: key === 'waiting' };
 };
@@ -229,15 +224,14 @@ const writeLane = (viewport: HTMLElement, text: string, dots: boolean): void => 
 };
 
 /**
- * Fill the lane. Writes at most ONE message: the danger word (a notice or the 24-hour urgency), the
- * turn/presence word, or the real-time clock (which the live module owns in the clock slot).
+ * Fill the lane. Writes at most ONE message: the danger word (a notice or the 24-hour urgency), else the
+ * turn/presence word.
  */
 export const fillDuelHud = (root: HTMLElement, model: DuelHudModel): void => {
   hookResize();
   const opponent = root.querySelector('[data-duel-opponent]');
   const presence = root.querySelector('[data-duel-presence]');
   const notice = root.querySelector('[data-duel-notice]');
-  const urgency = root.querySelector<HTMLElement>('[data-duel-urgency]');
   const viewport = root.querySelector<HTMLElement>('[data-duel-turn]');
 
   // Hidden state hooks (CSS keeps them unpainted): the lane shows ONE message, but the opponent's
@@ -249,26 +243,18 @@ export const fillDuelHud = (root: HTMLElement, model: DuelHudModel): void => {
     presence.setAttribute('data-presence', model.presence);
   }
 
-  // The clock slot is owned by the live module while a real-time duel runs (it writes the m:ss).
-  const clockOn = !!urgency?.dataset?.liveClock;
-
   const tone = model.urgency?.tone ?? null;
   const danger = model.notice ?? (tone !== null ? (model.urgency?.label ?? null) : null);
-  const pick = resolveHeader({ turn: model.turn, presence: model.presence, danger, clock: clockOn });
+  const pick = resolveHeader({ turn: model.turn, presence: model.presence, danger });
 
   if (!viewport) return;
   if (!domAvailable()) {
     // No DOM (unit tests): report the chosen word, so the copy stays testable without a browser.
-    viewport.textContent = pick.source === 'clock' ? '' : pick.text;
-    viewport.hidden = pick.source === 'clock';
+    viewport.textContent = pick.text;
+    viewport.hidden = false;
     return;
   }
 
-  if (pick.source === 'clock') {
-    // The clock owns the lane: hide the word viewport so only the digits show.
-    viewport.hidden = true;
-    return;
-  }
   viewport.hidden = false;
   viewport.dataset.header = pick.key;
   viewport.dataset.tone = tone ?? (model.notice ? 'danger' : '');

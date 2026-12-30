@@ -1,13 +1,14 @@
 // The real-time RECONNECT copy and the SHARED animated-ellipsis treatment.
 //
 // These are cheap pins on the owner's rules, so a later change cannot quietly break them:
-//   * the strip's words state the fact and nothing more — the dots are the ANIMATION, never text;
-//   * the header copy standard holds (<= 24 target, 32 hard cap);
+//   * the words state the fact and nothing more;
+//   * the dot display says OPP AWAY in place of WAIT while the opponent has dropped, and WAIT again after;
 //   * the one dots implementation is shared and stops animating under Reduce motion.
 import { readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { LIVE } from '../../src/strings.js';
-import { createHud, createPill, type HudModel } from '../src/online/live/ui.js';
+import { createPill } from '../src/online/live/ui.js';
+import { OPPONENT_AWAY_EVENT, setOpponentAway, waitingWord } from '../src/player/opponent-away.js';
 import { WAIT_DOTS_CLASS, WAIT_DOTS_CSS } from '../src/online/live/wait-dots.js';
 import { descendantsOf, makeEl, type FakeEl } from './helpers/fake-dom.js';
 
@@ -63,6 +64,35 @@ describe('the reconnecting copy', () => {
   });
 });
 
+// THE NOTICE ITSELF (owner, 2026-10-14). From 6 November to 29 December 2026 nothing on the page said it:
+// the header notice it lived in was never drawn again once the Blitz clock moved into the cockpit. It
+// now lives where the player is already looking for whose turn it is.
+describe('the opponent dropping is said on the dot display', () => {
+  const pageWithData = () => {
+    const dataset: Record<string, string> = {}, heard: string[] = [];
+    vi.stubGlobal('document', { documentElement: { dataset }, dispatchEvent: (e: Event) => heard.push(e.type) });
+    return { dataset, heard };
+  };
+
+  it('says OPP AWAY instead of WAIT, and WAIT again when they are back', () => {
+    const { dataset, heard } = pageWithData();
+    expect(waitingWord(dataset)).toBe('WAIT');
+    expect(setOpponentAway(true)).toBe(true);
+    expect(waitingWord(dataset)).toBe('OPP AWAY');
+    expect(setOpponentAway(true)).toBe(false); // no news: nothing repainted, nothing announced again
+    expect(setOpponentAway(false)).toBe(true);
+    expect(waitingWord(dataset)).toBe('WAIT');
+    expect(heard).toEqual([OPPONENT_AWAY_EVENT, OPPONENT_AWAY_EVENT]);
+  });
+
+  it('the live module passes on what the server says, and clears it when the duel ends', () => {
+    const mount = readFileSync(new URL('../src/online/live/mount.ts', import.meta.url), 'utf8');
+    expect(mount).toContain('sayAway(s.opponent.reconnecting === true);');
+    expect(mount).toContain('sayAway(false);');
+    expect(mount).toContain('announce(LIVE.opponentReconnecting)');
+  });
+});
+
 describe('the shared wait-dots treatment', () => {
   it('is ONE reusable class, with three dots revealed in sequence by CSS only', () => {
     expect(WAIT_DOTS_CLASS).toBe('futasaku-wait-dots');
@@ -94,42 +124,8 @@ describe('the shared wait-dots treatment', () => {
 const uiSource = readFileSync(new URL('../src/online/live/ui.ts', import.meta.url), 'utf8');
 
 describe('every waiting state reuses the one dots treatment', () => {
-  it('the reconnect notice uses the SHARED dots, not its own animation', () => {
-    const page = livePage();
-    const hud = createHud();
-    const live: HudModel = { live: true, limitMs: 30_000, deadline: null, side: 'me', homeKey: null, opponentReconnecting: true, reduceMotion: false };
-    hud.render(live);
-    // in the status strip: one status line, the words then the shared dots, three of them, unspoken
-    const notices = page.strip.children.filter((el) => el.dataset.live === 'reconnect');
-    expect(notices).toHaveLength(1);
-    const notice = notices[0]!;
-    expect(notice.getAttribute('role')).toBe('status');
-    expect(notice.hidden).toBe(false);
-    expect(notice.children.map((el) => [el.tag, el.className, el.textContent])).toEqual([
-      ['span', '', LIVE.opponentReconnecting],
-      ['span', WAIT_DOTS_CLASS, ''],
-    ]);
-    const dots = notice.children[1]!;
-    expect(dots.getAttribute('aria-hidden')).toBe('true');
-    expect(dots.children.map((el) => el.tag)).toEqual(['i', 'i', 'i']);
-    // the only dots the live HUD puts on the page
-    expect(dotsIn(page.body)).toEqual([dots]);
-    // shown only while the opponent is reconnecting in a live duel; the node is kept, never rebuilt
-    hud.render({ ...live, opponentReconnecting: false });
-    expect(notice.hidden).toBe(true);
-    hud.render(live);
-    expect(notice.hidden).toBe(false);
-    hud.render(null);
-    expect(notice.hidden).toBe(true);
-    hud.render({ ...live, live: false });
-    expect(notice.hidden).toBe(true);
-    expect(page.strip.children.filter((el) => el.dataset.live === 'reconnect')).toEqual([notice]);
-    // No second dots animation: the one keyframe lives in the shared module only.
-    expect(uiSource).not.toContain('@keyframes futasaku-wait-dot');
-  });
-
   it('the real-time bolt has no words and so no dots: a waiting invite breathes instead (owner, 2026-10-15)', () => {
-    expect(uiSource.match(/waitDots\(\)/g) ?? []).toHaveLength(1); // the reconnect notice only
+    expect(uiSource).not.toContain('waitDots()');
     const page = livePage();
     const pill = createPill(() => undefined, () => undefined);
     pill.render({ kind: 'waiting', label: 'Waiting for Sam', name: 'Sam', secs: 30 }, 'online');
@@ -139,35 +135,6 @@ describe('every waiting state reuses the one dots treatment', () => {
     expect(dotsIn(bolt)).toEqual([]);
     expect(uiSource).toMatch(/\.live-pill\[data-state='waiting'\] svg \{ animation:live-bolt-wait/);
   });
-});
-
-describe('the dead header circles are gone for good', () => {
-  it('the chip lamp and the clock dot nodes are deleted, not merely hidden', () => {
-    // The header session's e2e accepts either (its `circleGone` treats an absent node as gone), so
-    // deleting is the honest form: a node that is always hidden is dead weight.
-    expect(uiSource).not.toContain("el('span', 'lamp')");
-    expect(uiSource).not.toContain('live-clock-dot');
-    expect(uiSource).not.toContain('.live-chip .lamp');
-  });
-});
-
-// The lane's own stylesheet. A rule is only dead when the NODE it styles is gone, so the two rules
-// the deleted circles left behind were removed while the two live ones stayed.
-const cssSource = readFileSync(new URL('../src/online/online.css', import.meta.url), 'utf8');
-
-describe('the lane hides only nodes that still exist', () => {
-  it('no rule references the deleted clock dot', () => {
-    // The `live-clock-dot` node was deleted with the chip's lamp, so its rule was styling nothing.
-    expect(cssSource).not.toContain('live-clock-dot');
-  });
-
-  it('the chip rule stays: the chip NODE is still created for the go-live light', () => {
-    // `createHud` still builds the chip and prepends it into the lane, so this rule is the only
-    // thing keeping it out of the header — deleting it would paint a chip in the strip.
-    expect(uiSource).toContain("el('span', 'live-chip')");
-    expect(cssSource).toContain('#duel-hud .live-chip');
-  });
-
 });
 
 describe('the real-time bolt (owner, 2026-10-15): one icon, no words on screen', () => {

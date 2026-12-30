@@ -2,6 +2,7 @@
 // Small finite motions that give a flat beat a give and a settle. Transform / opacity only; the
 // callers skip every one of them under Reduce motion.
 import { PILE_THUD, PILE_THUD_MS } from './throw-boomerang.js';
+import { letGoWhenDone } from './loop-handback.js';
 
 /**
  * A pile receives a card: the pile itself takes a small impact (owner, 2026-11-20: "add a small
@@ -22,17 +23,17 @@ export const thudPile = (el: Element | null | undefined, f: number, motionOn: bo
   const target = body ?? (el as HTMLElement);
   if (typeof target.animate !== 'function') return;
   const ms = PILE_THUD_MS * Math.max(f, 0.1);
-  target.animate(PILE_THUD, { duration: ms, easing });
+  letGoWhenDone(target.animate(PILE_THUD, { duration: ms, easing }), 'none');
   if (!body) return; // no stack to carry the shade: the press alone is the whole beat
   const shade = document.createElement('span');
   shade.className = 'pile-impact';
   body.appendChild(shade);
   const done = () => shade.remove();
   if (typeof shade.animate === 'function') {
-    const a = shade.animate(
+    const a = letGoWhenDone(shade.animate(
       [{ opacity: 0 }, { opacity: 0.85, offset: 0.22 }, { opacity: 0 }],
       { duration: ms * 1.35, easing },
-    );
+    ), 'none');
     a.finished.then(done, done);
   } else setTimeout(done, ms * 1.35 + 60);
 };

@@ -5,6 +5,7 @@ import { calmOnRoute } from '../switches.js';
 import type { TerritoryId } from '../ui/forestAsh.js';
 import { feelGradientId, feelShapePath, paintFeelGradients, SKIN_FEEL } from '../ui/skin-feel.js';
 import { breathFrames, CALM, cloudOn, cloudPath, gustFrames, pick } from './plan.js';
+import { letGoWhenDone } from '../ui/loop-handback.js';
 
 const ON = typeof location !== 'undefined' && calmOnRoute();
 
@@ -28,11 +29,11 @@ export const mountCalm = (h: CalmHooks) => {
   const once = (node: Element, frames: Keyframe[], options: KeyframeAnimationOptions, done?: () => void): void => {
     const end = (): void => { node.remove(); done?.(); };
     h.wrap().append(node);
-    try { node.animate(frames, { ...options, fill: 'both' }).finished.then(end, end); } catch { end(); }
+    try { letGoWhenDone(node.animate(frames, { ...options, fill: 'both' }), 'both').finished.then(end, end); } catch { end(); }
   };
   const light = (): void => {
     document.querySelectorAll('#hand .card > .card-light').forEach((layer, i) => {
-      layer.animate?.([{ backgroundColor: 'rgb(13 14 15 / .52)' }, {}], { duration: CALM.lightMs, delay: Math.min(i, 9) * CALM.lightStepMs, fill: 'backwards', easing: 'ease-out' });
+      letGoWhenDone(layer.animate?.([{ backgroundColor: 'rgb(13 14 15 / .52)' }, {}], { duration: CALM.lightMs, delay: Math.min(i, 9) * CALM.lightStepMs, fill: 'backwards', easing: 'ease-out' }) ?? null, 'backwards');
     });
   };
   const cloud = (turn: number): void => {

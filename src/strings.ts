@@ -423,7 +423,7 @@ export const HEADER = Object.freeze({
 export type HeaderKey = keyof typeof HEADER;
 
 /** Highest priority first: the first source with something to say owns the lane. */
-export const HEADER_PRIORITY = Object.freeze(['danger', 'clock', 'turn', 'presence', 'idle'] as const);
+export const HEADER_PRIORITY = Object.freeze(['danger', 'turn', 'presence', 'idle'] as const);
 export type HeaderSource = (typeof HEADER_PRIORITY)[number];
 
 /** Which slot in `HEADER_PRIORITY` each header word belongs to. */
@@ -1237,9 +1237,9 @@ export const LIVE = Object.freeze({
   // ...plus the fuller explanation in the same glass window, never a wall of text.
   // Owner, 2026-10-15: the reconnect grace is never explained to players (it still exists).
   leaveWarningHelp: 'Running out of time ends your turn. Normal 24-hour games are unaffected.',
-  // The header strip's "the opponent has dropped" state. The animated dots are added by the UI (the
-  // shared `wait-dots` treatment), never baked into this string.
+  // The opponent has dropped: spoken once by a screen reader, while the dot display says the sign word.
   opponentReconnecting: 'Opponent reconnecting',
+  opponentAwaySign: 'OPP AWAY',
   endedTitle: 'Blitz ended',
   endedFinished: 'Match over',
   endedLeft: 'Back to 24-hour turns',

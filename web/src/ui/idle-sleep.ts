@@ -41,7 +41,6 @@ export const AWAKE_LOOPS: ReadonlySet<string> = new Set([
   // A wait in progress: if these stopped, the game would look stuck.
   'futasaku-wait-dot', 'tp-dot', 'dot', 'live-bolt-wait', 'world-working',
   // The live clock's last five seconds.
-  'live-vignette-breathe',
   // A recording in progress.
   'rp-rec',
   // The duel bar's scrolling lane (a script animation, by id).

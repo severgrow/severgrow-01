@@ -6,6 +6,7 @@
 // CSS animation on the card would replace it. A WAAPI `translate` animation runs beside it, on the
 // compositor, once, on the light's own ease-in-out, and `composite: 'add'` stacks it on a press instead of cancelling it.
 import type { TurnGlowPlan } from '../logic/turn-glow.js';
+import { letGoWhenDone } from '../ui/loop-handback.js';
 
 export const HAND_RISE = Object.freeze({ px: 3, peak: 0.4 });
 
@@ -30,6 +31,6 @@ export const risePlan = (playable: readonly boolean[], glow: TurnGlowPlan): Rise
 export function riseHand(hand: HTMLElement, glow: TurnGlowPlan): void {
   const cards = [...hand.querySelectorAll<HTMLElement>('.card')];
   for (const r of risePlan(cards.map((c) => c.classList.contains('playable')), glow)) {
-    cards[r.index]?.animate?.(riseFrames(), { duration: r.durationMs, delay: r.delayMs, easing: 'ease-in-out', composite: 'add' });
+    letGoWhenDone(cards[r.index]?.animate?.(riseFrames(), { duration: r.durationMs, delay: r.delayMs, easing: 'ease-in-out', composite: 'add' }) ?? null, 'none');
   }
 }

@@ -4,6 +4,7 @@ import { cornerPts, S } from '../ui/geom.js';
 import { mountAmbientLight } from '../ui/ambient-light.js';
 import { publishLight, restoreDisplayLight } from './light.js';
 import { onSurfaceEnter } from '../ui/interface-motion.js';
+import { letGoWhenDone } from '../ui/loop-handback.js';
 
 export const ATMOSPHERE_CSS = `
 /* THE ANALOGUE FILM GRAIN. This is the ONE grain in the app, and it goes on top of EVERYTHING,
@@ -178,10 +179,10 @@ export function mountAtmosphere(): OutcomeLight {
       // then hands back to whatever the display is showing. Two writes, never a per-frame loop.
       publishLight(tone === 'good' ? 'green' : 'red');
       const peak = Math.min(.82, Math.max(.22, strength * .75));
-      const beat = outcome.animate([
+      const beat = letGoWhenDone(outcome.animate([
         { opacity: 0, offset: 0 }, { opacity: peak, offset: .23 },
         { opacity: peak * .46, offset: .49 }, { opacity: 0, offset: 1 },
-      ], { duration: 880, easing: 'cubic-bezier(.2,.55,.4,1)' });
+      ], { duration: 880, easing: 'cubic-bezier(.2,.55,.4,1)' }), 'none');
       running = beat;
       const done = () => {
         if (running === beat) restoreDisplayLight();

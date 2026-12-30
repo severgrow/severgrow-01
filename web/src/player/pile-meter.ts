@@ -2,6 +2,7 @@
  * window mounted prevents unrelated board renders from restarting a turn.
  * The beat (DRUM) is shared with every other rolling number in the game (ui/counter-drum.ts). */
 import { DRUM } from '../ui/counter-drum.js';
+import { letGoWhenDone } from '../ui/loop-handback.js';
 const running = new WeakMap<HTMLElement, Animation>();
 const observed = new WeakSet<Document>();
 const observeVisibility = () => {
@@ -54,12 +55,12 @@ export function renderPileMeter(host: HTMLElement, count: number) {
     // needs no synchronous layout read after replacing the drum's children.
     const start = decreasing ? -50 : 0, end = decreasing ? 0 : -50;
     const delay = index === 0 ? DRUM.carryDelay : 0; // the carry catches the tens wheel a beat later
-    const animation = drum.animate([
+    const animation = letGoWhenDone(drum.animate([
       { transform: `translateY(${start}%)`, offset: 0 },
       { transform: `translateY(${start + (end - start) * .83}%)`, offset: .73 },
       { transform: `translateY(calc(${end}% ${decreasing ? '+' : '-'} .65px))`, offset: .93 },
       { transform: `translateY(${end}%)`, offset: 1 },
-    ], { duration: index === 0 ? DRUM.carryMs : DRUM.ms, delay, easing: DRUM.ease, fill: 'forwards' });
+    ], { duration: index === 0 ? DRUM.carryMs : DRUM.ms, delay, easing: DRUM.ease, fill: 'forwards' }), 'forwards');
     running.set(window, animation);
     void animation.finished.then(() => {
       if (running.get(window) !== animation) return;

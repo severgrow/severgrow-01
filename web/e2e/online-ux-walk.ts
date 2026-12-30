@@ -12,6 +12,7 @@ import { DEFAULT_SERVER_CONFIG } from '../../server/src/config.js';
 import { requireLocalOrRealProjectOptIn } from '../../server/scripts/real-project-guard.js';
 import { openMenuEntry, waitMenuEntry } from './helpers/menu-nav.js';
 import { expandYourMatches } from './helpers/lobby-matches.js';
+import { playedBefore } from './helpers/played-before.js';
 
 const BASE_URL = (process.env.BASE_URL ?? 'https://severgrow.github.io/severgrow-01/futa0.5/').replace(/\/?$/, '/');
 // The deployed site bakes the REAL Edge API into its bundle, so a non-loopback BASE_URL spends real
@@ -155,7 +156,7 @@ try {
   const B = await ctxB.newPage();
   watch(A, 'desktop');
   watch(B, 'phone');
-  for (const p of [A, B]) await p.addInitScript(() => localStorage.clear());
+  for (const p of [A, B]) { await p.addInitScript(() => localStorage.clear()); await playedBefore(p); }
 
   // --- menu ---
   await A.goto(BASE_URL, { waitUntil: 'domcontentloaded' });

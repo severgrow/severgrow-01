@@ -4,7 +4,7 @@
 //
 // The owner's rules (2026-10-14), all in real-time mode only:
 //   * the first drop EXTENDS the turn clock (it does not burn the turn) and the OPPONENT sees
-//     "Opponent reconnecting" with an animated ellipsis in the header strip;
+//     OPP AWAY on the dot display in place of WAIT (a screen reader hears "Opponent reconnecting");
 //   * still gone at the end of the grace → that ONE turn is auto-played (the existing autoplayer)
 //     and the match continues;
 //   * the next turn gets a shorter grace, and then the disconnected player LOSES (`timeout`) — the
@@ -16,6 +16,7 @@
 // The remaining player is driven through the real API for their own turns.
 import { mkdirSync } from 'node:fs';
 import type { Action, Player } from '../../src/engine/index.js';
+import { LIVE } from '../../src/strings.js';
 import type { LocalDuel, SeatSession } from './helpers/local-duel.js';
 import { openDuel, openSeat, sleep, startLocalDuel } from './helpers/local-duel.js';
 
@@ -24,10 +25,12 @@ const PORT = Number(process.env.PREVIEW_PORT ?? 4237);
 const SHOTS = process.env.SHOTS === '1';
 
 // Fast, deterministic numbers (the production defaults are 60 s / 10 s / 5 s / 60 s).
-const TURN_MS = 5_000;
+const TURN_MS = 9_000;
 const ENTRY_MS = 2_000;
 const REPLAY_MS = 1_000;
-const STALE_MS = 2_000;
+// (A page says it is here every 20 s, and its reads in a duel keep that fresh: any shorter and a player who
+// is looking at the board counts as away, so the invitation never pops up.)
+const STALE_MS = 6_000;
 const GRACE_MS = 1_500;
 const SHORT_MS = 1_000;
 
@@ -54,7 +57,6 @@ type LiveDebug = { status: null | { live: boolean; matchId: string; actor: 0 | 1
 const dbg = (s: SeatSession): Promise<LiveDebug | null> =>
   s.page.evaluate(() => (window as unknown as { __futasakuLive?: () => unknown }).__futasakuLive?.() ?? null).catch(() => null) as Promise<LiveDebug | null>;
 const vis = (s: SeatSession, sel: string) => s.page.locator(sel).first().isVisible().catch(() => false);
-const textOf = (s: SeatSession, sel: string) => s.page.locator(sel).first().textContent().then((t) => (t ?? '').trim()).catch(() => '');
 
 const duel: LocalDuel = await startLocalDuel({
   port: PORT,
@@ -100,12 +102,11 @@ try {
   await gone.context.setOffline(true);
   console.log('    the disconnected device is offline (its heartbeat cannot reach the server)');
 
-  // The remaining player must be TOLD, in the header strip, before anything else happens.
-  const noticed = await waitFor(() => vis(here, '[data-live="reconnect"]'), 25_000);
-  check('the opponent sees the reconnecting state in the strip', noticed);
+  // The remaining player must be TOLD, on the dot display, before anything else happens.
+  const sign = () => here.page.evaluate(() => document.getElementById('smart-led-text')?.textContent?.trim() ?? '');
+  const noticed = await waitFor(async () => (await sign()) === LIVE.opponentAwaySign, 25_000);
+  check('the dot display says OPP AWAY while the opponent is gone', noticed, await sign());
   if (noticed) {
-    check('the strip says "Opponent reconnecting"', (await textOf(here, '[data-live="reconnect"]')).startsWith('Opponent reconnecting'));
-    check('the reconnecting state carries the SHARED animated dots', (await here.page.locator('[data-live="reconnect"] .futasaku-wait-dots i').count()) === 3);
     if (SHOTS) await here.page.screenshot({ path: `${OUT}reconnect-notice.png` });
   }
 

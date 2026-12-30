@@ -272,9 +272,6 @@ export function mountSession(app: SessionHooks) {
     const main = document.getElementById('gm-main');
     if (main) {
       main.textContent = PAUSE.mainMenu;
-      // In a real-time duel "Main menu" would be a second, unexplained way to forfeit; the live
-      // module's own "Leave real time" carries that confirm. So the quiet key steps aside there.
-      main.hidden = document.documentElement.classList.contains('live-on');
     }
     // The two compact helpers and the lead are painted from the one strings module, so the i18n pass
     // changes them in one file (the markup carries the no-JS fallback, as every other key does).

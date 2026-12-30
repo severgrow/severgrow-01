@@ -5,7 +5,7 @@ import { LIVE } from '../../../../src/strings.js';
 import { glassBaseCss } from '../../player/glass-base.js';
 import type { ChallengeWire } from './api.js';
 import type { PopupPort } from './center.js';
-import { WAIT_DOTS_CSS, waitDots } from './wait-dots.js';
+import { WAIT_DOTS_CSS } from './wait-dots.js';
 import { enterSurface, exitSurface } from '../../ui/interface-motion.js';
 import { BACK_CLOSES } from '../../platform/back-closes-sheet.js';
 
@@ -56,7 +56,7 @@ const CSS = `
 ${glassBaseCss('.live-glass')}
 ${WAIT_DOTS_CSS}
 .live-glass { z-index:90; }
-.live-glass[hidden], .live-scrim[hidden], .live-ring[hidden], .live-vignette[hidden] { display:none !important; }
+.live-glass[hidden], .live-scrim[hidden] { display:none !important; }
 .live-scrim { position:fixed; inset:0; z-index:89; background:rgba(4,6,5,.34); touch-action:none; }
 .live-glass[data-mode='challenge'], .live-glass[data-mode='confirm'], .live-glass[data-mode='end'] { left:50%; top:var(--live-top,max(14px, env(safe-area-inset-top, 0px))); transform:translateX(-50%);
   width:min(360px, calc(100vw - 32px)); padding:14px 14px 12px; display:grid; grid-template-columns:28px 1fr; gap:6px 12px; align-items:center;
@@ -111,73 +111,24 @@ html.slim-hud .game > .hud > .live-pill { grid-column:2; grid-row:1; justify-sel
 @keyframes live-bolt-wait { 0%,100% { opacity:1; } 50% { opacity:.45; } }
 .live-pill:focus-visible { outline:2px solid ${CREAM}; outline-offset:-2px; }
 .live-pill .label { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap; }
-.live-on [data-duel-urgency][data-live-clock] { display:inline-flex !important; } /* the live clock owns this slot */
-.live-pill[hidden], .live-chip[hidden] { display:none; }
-.live-chip { order:-1; flex:0 0 auto; display:inline-flex; align-items:center; gap:6px; min-height:24px; padding:0 8px; border-radius:6px;
-  background:rgba(224,115,92,.14); border:1px solid rgba(224,115,92,.55); color:#f6d3c8;
-  font:800 11px/1 var(--font-ui,'Fragment Mono',ui-monospace,monospace); letter-spacing:.14em; font-variant-numeric:tabular-nums; white-space:nowrap; }
-.live-chip[data-urgent='1'] { background:rgba(224,115,92,.28); color:#f2ede4; }
-/* "Opponent reconnecting" in the strip: the words plus the SHARED animated dots. The order puts it
-   just before the live clock; it is its own node, so the header's model never overwrites it. */
-.live-reconnect { order:2; flex:0 0 auto; display:inline-flex; align-items:center; color:#e2d4b4;
-  font:600 12px/1 var(--font-ui,'Fragment Mono',ui-monospace,monospace); letter-spacing:.04em; white-space:nowrap; }
-.live-reconnect[hidden] { display:none; }
-.large-text .live-reconnect { font-size:15px; }
-.live-chip.lighting { animation:live-light 600ms ease-out 1; }
-/* The live clock in the duel strip (the header's own "invisible box" between the menu button and
-   the logo). Always visible during live play, slim, on the header's surface: no frame, no fill,
-   no border of its own — just the words, in the material of whose turn it is. Never colour alone
-   (the time is the words); the ambient screen reader line stays silent and the thresholds are
-   announced by the live module's own announcer. */
-.duel-hud [data-live-clock] { order:2; flex:0 0 auto; display:inline-flex; align-items:center; gap:5px;
-  font-variant-numeric:tabular-nums; letter-spacing:.04em; color:#8fbf6a; background:none; border:0; }
-.duel-hud [data-live-clock][data-side='opp'] { color:#e0735c; }
-.duel-hud [data-live-clock][data-urgent='1'] { color:#f6d3c8; }
-.duel-hud [data-live-clock][data-side='me'][data-urgent='1'] { color:#d9efc2; }
-.large-text .duel-hud [data-live-clock] { font-size:15px; }
+.live-pill[hidden] { display:none; }
 .live-ring { position:fixed; z-index:7; pointer-events:none; }
-/* The home timeout ring. IDENTICAL on both homes: the colour means TIME, never the side, and which
-   home carries it is what says whose turn is timed (owner's rule). It is fitted INSIDE the home
-   tile's hex (the arc's diameter is 86% of the tile's width, i.e. ~86% of the hex's incircle, so
-   even the stroke and its shadow stay inside the silhouette) and it never becomes a frame: no
-   radius, no fill, no border on the tile.
-   Three strokes, no frame:
-   - .sh is the small black under-stroke: a wider, soft dark arc beneath the coloured one, so the
-     ring reads over moss, lava, rock, snow or any future palette, light or dark.
-   - .bg is the faint remaining-time track (a hairline, dark, so it also survives a bright tile).
-   - .fg is the coloured arc: its LENGTH is the time left (a length cue, never colour alone) and its
-     colour travels green -> orange -> red across the turn. */
+/* The go-live pulse on the two homes, fitted INSIDE each home's hex (96% of its inner radius). */
 .live-ring circle { fill:none; }
 .live-ring .sh { stroke:rgba(0,0,0,.42); stroke-linecap:butt; }
 .live-ring .bg { stroke:rgba(0,0,0,.26); stroke-linecap:butt; }
 .live-ring .fg { stroke-linecap:butt; transform:rotate(-90deg); transform-origin:50% 50%; }
-.live-ring[data-urgent='1'] .sh { stroke:rgba(0,0,0,.5); }
 .live-ring.pulse { animation:live-pulse 600ms ease-out 1; }
-/* A WARM HALO behind the arc (owner, 2026-11-02: the timer "looks very plain"). A static radial
-   gradient whose OPACITY steps up with urgency: no filter, no per-frame work, and it sits behind the
-   home tile's own ink so the tile still reads. */
-.live-ring .halo { fill:url(#live-halo); opacity:.35; transition:opacity 400ms ease; }
-.live-ring[data-urgent='1'] .halo { opacity:.85; }
-/* THE EMBER: a small lit dot riding the arc's leading end, so the ring reads as a burning fuse
-   rather than a progress bar. Its angle comes from one CSS variable the frame already writes. */
-.live-ring .ember { fill:#ffe6b8; opacity:.9; transform:rotate(calc(var(--lap, 0) * 360deg)); transform-origin:50% 50%; transform-box:view-box; }
-.live-ring[data-urgent='1'] .ember { fill:#fff3d6; }
-.live-vignette { position:fixed; inset:0; z-index:6; pointer-events:none; box-shadow:inset 0 0 70px rgba(224,115,92,.0); transition:box-shadow .3s ease; }
-.live-vignette[data-on='1'] { box-shadow:inset 0 0 70px rgba(224,115,92,.22); animation:live-vignette-breathe 2.4s ease-in-out infinite; }
-/* A slow breath, opacity-ish only (box-shadow spread is constant per keyframe, so no per-frame cost):
-   it says "hurry" without flashing, and Reduce motion turns it off. */
-@keyframes live-vignette-breathe { 0%,100% { box-shadow:inset 0 0 70px rgba(224,115,92,.14); } 50% { box-shadow:inset 0 0 84px rgba(224,115,92,.30); } }
-.reduce-motion .live-vignette[data-on='1'] { animation:none; }
+/* A warm halo behind it: a static radial gradient, no filter. */
+.live-ring .halo { fill:url(#live-halo); opacity:.35; }
+.live-ring .ember { fill:#ffe6b8; opacity:.9; }
 .live-sr { position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap; }
 .live-setting small { display:block; opacity:.7; font-size:.8em; }
-@keyframes live-breathe { 0%,100% { opacity:1 } 50% { opacity:.35 } }
-@keyframes live-light { 0% { box-shadow:0 0 0 rgba(224,115,92,0); transform:scale(.9); } 40% { box-shadow:0 0 18px rgba(224,115,92,.7); transform:scale(1.06); } 100% { box-shadow:0 0 0 rgba(224,115,92,0); transform:scale(1); } }
 @keyframes live-pulse { 0% { transform:scale(1); opacity:1 } 50% { transform:scale(1.35); opacity:.6 } 100% { transform:scale(1); opacity:1 } }
 .large-text .live-glass .lg-name { font-size:19px; }
 .large-text .live-glass .lg-actions button { font-size:15px; }
-.large-text .live-chip { font-size:13px; }
-.reduce-motion .live-chip.lighting, .reduce-motion .live-ring.pulse, .reduce-motion .live-pill[data-state='waiting'] svg { animation:none !important; }
-@media (prefers-reduced-motion: reduce) { .live-chip.lighting, .live-ring.pulse, .live-pill[data-state='waiting'] svg { animation:none !important; } }
+.reduce-motion .live-ring.pulse, .reduce-motion .live-pill[data-state='waiting'] svg { animation:none !important; }
+@media (prefers-reduced-motion: reduce) { .live-ring.pulse, .live-pill[data-state='waiting'] svg { animation:none !important; } }
 `;
 
 export const injectLiveStyles = (): void => {
@@ -198,7 +149,7 @@ const el = <K extends keyof HTMLElementTagNameMap>(tag: K, cls = '', text = ''):
 const SVGNS = 'http://www.w3.org/2000/svg';
 
 /**
- * The home timeout ring's geometry.
+ * The home pulse's geometry.
  *
  * The tile is a hexagon, so the bound that can never leak is its INNER radius, and for a regular
  * hexagon that is `min(width, height) / 2` whichever way the board is turned (flat-top: the width is
@@ -268,25 +219,6 @@ const ringSvg = (cls: string, outerPx: number, strokes: { fg: number; track: num
 export const ringStrokes = (tilePx: number): { fg: number; track: number; shadow: number } => {
   const fg = Math.max(1.4, Math.min(2.4, (RING_STROKE_PX * tilePx) / 60));
   return { fg, track: Math.max(1, fg - 0.6), shadow: fg + 2 };
-};
-
-/**
- * The ring's colour, interpolated over the turn: green at the start, orange at the half, red at the
- * end (owner's rule: the ring's colour means TIME only, identically on both homes).
- * Exact stops: t=0 `#8fbf6a` (FUTASAKU moss-green), t=0.5 `#e0a35c` (amber-orange), t=1 `#e0735c`
- * (FUTASAKU lava-red) — a linear sRGB ramp between each pair, so the journey is green -> orange ->
- * red and never passes through a colour outside that family.
- */
-export const RING_GREEN = [143, 191, 106] as const;
-export const RING_ORANGE = [224, 163, 92] as const;
-export const RING_RED = [224, 115, 92] as const;
-
-export const ringColour = (fracLeft: number): string => {
-  const t = Math.min(1, Math.max(0, 1 - fracLeft));
-  const mix = (a: readonly [number, number, number], b: readonly [number, number, number], k: number): string =>
-    `rgb(${Math.round(a[0] + (b[0] - a[0]) * k)},${Math.round(a[1] + (b[1] - a[1]) * k)},${Math.round(a[2] + (b[2] - a[2]) * k)})`;
-  if (t <= 0.5) return mix(RING_GREEN, RING_ORANGE, t / 0.5);
-  return mix(RING_ORANGE, RING_RED, (t - 0.5) / 0.5);
 };
 
 /** A screen-reader line (polite). Only ever written at thresholds. */
@@ -609,230 +541,23 @@ export const createPill = (onTap: () => void, onCancel: () => void) => {
   };
 };
 
-export type HudModel = {
-  live: boolean;
-  limitMs: number;
-  /** Local-clock ms when the active player's clock runs out (null = no clock). */
-  deadline: number | null;
-  /** Which home: my own (moss, bottom) or the opponent's (lava, top). */
-  side: 'me' | 'opp';
-  homeKey: string | null;
-  /** The opponent's heartbeat has gone stale while the duel is live: they are reconnecting. */
-  opponentReconnecting: boolean;
-  reduceMotion: boolean;
-};
-
-/** The live HUD: the live chip in the status strip, the draining home ring, the vignette. */
-export const createHud = () => {
-  const chip = el('span', 'live-chip');
-  chip.hidden = true;
-  chip.dataset.live = 'chip';
-  const text = el('span', 'text');
-  chip.append(text);
-  // Sized to the HOME TILE's inner radius at run time (see `place`), so this starting box is only a
-  // placeholder that is replaced before the ring is ever shown.
-  const { svg: ring, fg, sh } = ringSvg('live-ring', 14, { fg: 2, track: 1.4, shadow: 4 });
-  const track = ring.querySelector<SVGCircleElement>('.bg')!;
-  let ringLength = 0;
-  ring.setAttribute('hidden', '');
-  ring.dataset.live = 'ring';
-  const vignette = el('div', 'live-vignette');
-  vignette.hidden = true;
-  // "Opponent reconnecting" + the shared animated dots, written into the strip next to the clock.
-  // The node is created and owned HERE (not written into one of `fillDuelHud`'s slots), so the
-  // header's own model can never overwrite it mid-grace.
-  const reconnecting = el('span', 'live-reconnect');
-  reconnecting.dataset.live = 'reconnect';
-  reconnecting.setAttribute('role', 'status');
-  reconnecting.hidden = true;
-  reconnecting.append(el('span', '', LIVE.opponentReconnecting), waitDots());
-  let reconnectShown: boolean | null = null;
-  document.body.append(ring, vignette);
-  let model: HudModel | null = null;
-  let raf = 0;
-
-  /** The header's own "invisible box": the live clock is written into the strip's time slot. */
-  const clockEl = (): HTMLElement | null =>
-    document.querySelector<HTMLElement>('#duel-hud [data-duel-urgency]');
-  // Only the words: the small circle that used to sit beside them is gone (owner's cleanup), and the
-  // header hides any such node anyway.
-  const clockWords = el('span', 'live-clock-words');
-
-  const attach = () => {
-    const hud = document.getElementById('duel-hud');
-    if (!hud) return;
-    if (chip.parentElement !== hud) hud.prepend(chip);
-    if (reconnecting.parentElement !== hud) hud.append(reconnecting);
-  };
-
-  const place = (): boolean => {
-    if (!model?.homeKey) return false;
-    // Exposed so the ring can be measured against the exact tile it belongs to (the e2e does this).
-    ring.dataset.homeKey = model.homeKey;
-    const hex = document.querySelector<SVGGElement>(`#board .hex-cell[data-key="${model.homeKey}"]`);
-    const game = document.getElementById('game');
-    if (!hex || !game || game.hidden) return false;
+/**
+ * The 600 ms go-live moment: both homes pulse once (`homeKeys`: mine first). From then on the cockpit
+ * tells a Blitz duel's story: the LED stopwatch counts the turn, the dot display says whose it is.
+ */
+export const lightHomes = (homeKeys: readonly string[], reduceMotion: boolean): void => {
+  if (reduceMotion) return;
+  for (const key of homeKeys) {
+    const hex = document.querySelector<SVGGElement>(`#board .hex-cell[data-key="${key}"]`);
+    if (!hex) continue;
     const r = hex.getBoundingClientRect();
-    if (r.width === 0) return false;
-    // The tile's inner radius, taken from the hexagon that is actually DRAWN (a cell's bounding box
-    // includes its stroke and its corners, so a box-based guess overshoots and crosses the flats).
-    // A regular hexagon's side length IS its circumradius, so `pathLength / 6` gives R and the inner
-    // radius is R·cos 30°. The whole ring — the black under-stroke included — is fitted inside 96%
-    // of that, so no part of it can cross the tile's borders.
-    const path = hex.querySelector<SVGPathElement>('path.hex');
-    const drawnR = path && path.getTotalLength() > 0 ? path.getTotalLength() / 6 : Math.min(r.width, r.height) / 2;
-    const innerR = drawnR * Math.cos(Math.PI / 6);
-    const tilePx = innerR * 2;
-    const outerPx = innerR * RING_FIT;
-    if (Math.abs(Number(ring.dataset.outer ?? 0) - outerPx) > 0.5) {
-      ring.dataset.outer = String(outerPx);
-      ring.dataset.size = String(tilePx);
-      const strokes = ringStrokes(tilePx);
-      for (const node of [sh, track, fg]) {
-        const w = node === sh ? strokes.shadow : node === track ? strokes.track : strokes.fg;
-        node.setAttribute('stroke-width', String(w));
-        node.setAttribute('r', String(Math.max(1, outerPx - w / 2)));
-      }
-      const size = outerPx * 2;
-      ring.setAttribute('viewBox', `0 0 ${size} ${size}`);
-      for (const node of [sh, track, fg]) {
-        node.setAttribute('cx', String(size / 2));
-        node.setAttribute('cy', String(size / 2));
-      }
-      ringLength = 2 * Math.PI * Number(fg.getAttribute('r'));
-      for (const node of [sh, track, fg]) node.style.strokeDasharray = `${ringLength}`;
-    }
-    const size = outerPx * 2;
-    ring.style.left = `${r.left + r.width / 2 - size / 2}px`;
-    ring.style.top = `${r.top + r.height / 2 - size / 2}px`;
-    ring.style.width = ring.style.height = `${size}px`;
-    return true;
-  };
-
-  /** mm:ss of the remaining time — the words, so the clock is never colour alone. */
-  const clockText = (left: number): string => {
-    const secs = Math.max(0, Math.ceil(left / 1000));
-    return `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}`;
-  };
-
-  const frame = () => {
-    raf = 0;
-    if (!model || !model.live) return;
-    const left = model.deadline === null ? model.limitMs : Math.max(0, model.deadline - Date.now());
-    const frac = Math.min(1, left / model.limitMs);
-    // The ARC's length is the time left (a length cue), the COLOUR is the same journey on both
-    // homes: green -> orange -> red. Nothing on this ring says whose turn it is; the home it sits
-    // on already does (owner's rule).
-    fg.style.strokeDashoffset = `${ringLength * (1 - frac)}`;
-    // The ember rides the arc's leading end: one CSS variable, no layout, no filter.
-    ring.style.setProperty('--lap', String(frac));
-    fg.style.stroke = ringColour(frac);
-    const secs = Math.ceil(left / 1000);
-    const urgent = model.deadline !== null && left <= 10_000;
-    // A late emphasis, kept as a secondary readable cue (it survives Reduce motion): the arc gains a
-    // little weight and full opacity as the turn runs out.
-    const emphasis = urgent ? 1 : 0;
-    fg.setAttribute('opacity', emphasis ? '1' : '0.94');
-    // The late emphasis: the arc gains a little weight without ever reaching past the tile's edge
-    // (its outer bound is fixed by `place`, so a heavier centre line only moves its inner side).
-    const strokes = ringStrokes(Number(ring.dataset.size ?? 60));
-    const outerPx = Number(ring.dataset.outer ?? 0);
-    const fgWidth = strokes.fg + emphasis * 0.4;
-    fg.setAttribute('stroke-width', String(fgWidth));
-    // The heavier arc grows INWARD: its outer edge stays on the bound `place` set, so the late
-    // emphasis can never poke past the tile either.
-    if (outerPx > 0) fg.setAttribute('r', String(Math.max(1, outerPx - fgWidth / 2)));
-    ringLength = 2 * Math.PI * Number(fg.getAttribute('r'));
-    fg.style.strokeDasharray = `${ringLength}`;
-    chip.dataset.urgent = urgent ? '1' : '0';
-    ring.dataset.urgent = urgent ? '1' : '0';
-    text.textContent = urgent ? `${LIVE.live.toUpperCase()} ${secs}s` : LIVE.chip(Math.round(model.limitMs / 1000));
-    // The strip clock, written only when the words change (not once per frame).
-    const clock = clockEl();
-    if (clock) {
-      if (clock.dataset.liveClock !== '1') {
-        clock.dataset.liveClock = '1';
-        // Not a live region: the words change every second and must never be announced each time.
-        // The live module's own announcer keeps the threshold lines (10, 8, 6, 4, 2, time's up).
-        clock.removeAttribute('role');
-        clock.setAttribute('aria-live', 'off');
-        clock.replaceChildren(clockWords);
-      }
-      const label = clockText(left);
-      if (clockWords.textContent !== label) clockWords.textContent = label;
-      clock.dataset.side = model.side;
-      clock.dataset.urgent = urgent ? '1' : '0';
-      clock.hidden = false;
-    }
-    if (place()) ring.removeAttribute('hidden');
-    else ring.setAttribute('hidden', '');
-    vignette.hidden = model.reduceMotion;
-    vignette.dataset.on = !model.reduceMotion && model.deadline !== null && left <= 5_000 && left > 0 ? '1' : '0';
-    raf = requestAnimationFrame(frame);
-  };
-
-  return {
-    chip,
-    ring,
-    render(m: HudModel | null) {
-      attach();
-      model = m;
-      const on = !!m?.live;
-      chip.hidden = !on;
-      document.documentElement.classList.toggle('live-on', on);
-      if (!on) {
-        ring.setAttribute('hidden', '');
-        vignette.hidden = true;
-        reconnecting.hidden = true;
-        reconnectShown = null;
-        // No leftover arc: a go-live pulse that is still on screen when the session ends goes too.
-        document.querySelectorAll('.live-ring[data-live="pulse"]').forEach((node) => node.remove());
-        // Leaving live: hand the strip's time slot back to the 24-hour urgency rule.
-        const clock = clockEl();
-        if (clock && clock.dataset.liveClock === '1') {
-          delete clock.dataset.liveClock;
-          delete clock.dataset.side;
-          delete clock.dataset.urgent;
-          clock.replaceChildren();
-          clock.textContent = '';
-          clock.hidden = true;
-          clock.setAttribute('role', 'status');
-          clock.removeAttribute('aria-live');
-        }
-        cancelAnimationFrame(raf);
-        raf = 0;
-        return;
-      }
-      ring.dataset.side = m!.side;
-      chip.setAttribute('aria-label', LIVE.chipAria(Math.round(m!.limitMs / 1000)));
-      // The words do not tick, so only rewrite when the state actually flips (the dots animate).
-      if (reconnectShown !== m!.opponentReconnecting) {
-        reconnectShown = m!.opponentReconnecting;
-        reconnecting.hidden = !m!.opponentReconnecting;
-      }
-      if (!raf) raf = requestAnimationFrame(frame);
-    },
-    /** The 600 ms go-live moment: the chip lights up, both homes pulse. */
-    lightUp(homeKeys: string[], reduceMotion: boolean) {
-      if (reduceMotion) return;
-      chip.classList.remove('lighting');
-      void chip.getBoundingClientRect();
-      chip.classList.add('lighting');
-      for (const key of homeKeys) {
-        const hex = document.querySelector<SVGGElement>(`#board .hex-cell[data-key="${key}"]`);
-        if (!hex) continue;
-        const r = hex.getBoundingClientRect();
-        const size = ((Math.min(r.width, r.height) / 2) * RING_FIT) * 2;
-        const { svg } = ringSvg('live-ring pulse', size / 2, ringStrokes(size));
-        svg.dataset.live = 'pulse';
-        Object.assign(svg.style, { left: `${r.left + r.width / 2 - size / 2}px`, top: `${r.top + r.height / 2 - size / 2}px`, width: `${size}px`, height: `${size}px` });
-        svg.dataset.side = key === homeKeys[0] ? 'me' : 'opp';
-        document.body.append(svg);
-        window.setTimeout(() => svg.remove(), 650);
-      }
-      window.setTimeout(() => chip.classList.remove('lighting'), 650);
-    },
-  };
+    const size = Math.min(r.width, r.height) * RING_FIT;
+    const { svg } = ringSvg('live-ring pulse', size / 2, ringStrokes(size));
+    svg.dataset.live = 'pulse';
+    Object.assign(svg.style, { left: `${r.left + r.width / 2 - size / 2}px`, top: `${r.top + r.height / 2 - size / 2}px`, width: `${size}px`, height: `${size}px` });
+    document.body.append(svg);
+    window.setTimeout(() => svg.remove(), 650);
+  }
 };
 
 /** The end-of-live window: Back to <what I was doing> · Rematch · Close. */

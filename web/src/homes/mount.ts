@@ -17,6 +17,7 @@ import { ensureFeelStyle, paintFeelGradients } from '../ui/skin-feel.js';
 import { liesFlat, natureOfVoice, poseOf, poseTransform, proud, sigh, smoulder, startle } from './character.js';
 import type { Beat, Nature, Spirit } from './character.js';
 import './homes.css';
+import { letGoWhenDone } from '../ui/loop-handback.js';
 
 export type HomeView = { key: string; spirit: Spirit; side: number };
 export type HomesHooks = {
@@ -47,11 +48,11 @@ export const mountHomes = (h: HomesHooks) => {
     const node = h.home(p)?.querySelector('.hm-beat');
     if (!node || !(h.motion() > 0)) return;
     running.get(node)?.cancel();
-    try { running.set(node, node.animate(b.frames, { duration: b.ms * h.timeScale(), delay })); } catch { /* it stays as it stands */ }
+    try { running.set(node, letGoWhenDone(node.animate(b.frames, { duration: b.ms * h.timeScale(), delay }), 'none')); } catch { /* it stays as it stands */ }
   };
   const fly = (node: Element, frames: Keyframe[], options: KeyframeAnimationOptions): void => {
     const end = () => { node.remove(); h.budget.free(1); };
-    try { node.animate(frames, { ...options, fill: 'both' }).finished.then(end, end); } catch { end(); }
+    try { letGoWhenDone(node.animate(frames, { ...options, fill: 'both' }), 'both').finished.then(end, end); } catch { end(); }
   };
   const define = (fx: Element): void => {
     const svg = (fx as SVGElement).ownerSVGElement;

@@ -20,6 +20,8 @@ import { DEFAULT_SERVER_CONFIG } from '../../server/src/config.js';
 import { preview } from 'vite';
 import { openMenuEntry } from './helpers/menu-nav.js';
 import { buildPage } from './helpers/build-page.js';
+import { playedBefore } from './helpers/played-before.js';
+import { expandYourMatches } from './helpers/lobby-matches.js';
 
 const API_PORT = 4301;
 const PREVIEW_PORT = 4208;
@@ -91,6 +93,7 @@ const contexts: BrowserContext[] = [];
 const newPage = async (viewport: { width: number; height: number }) => {
   const ctx = await browser.newContext({ viewport, deviceScaleFactor: 2 });
   contexts.push(ctx);
+  await playedBefore(ctx);
   const page = await ctx.newPage();
   await page.goto(baseUrl, { waitUntil: 'domcontentloaded' });
   return page;
@@ -191,31 +194,26 @@ try {
   check('the parked searcher is pulled into the duel too', (await visible(a, 'game')) === true);
   check('the duel HUD is present for both', (await visible(a, 'duel-hud')) && (await visible(b, 'duel-hud')));
 
-  // REPEAT FIND MUST RESUME, NEVER DUPLICATE (owner, 2026-11-12). A page that lost its search
-  // state — a reload here, a second device in the field — used to start a brand-new empty search
-  // and strand the two devices in different games. It must land in the SAME active duel at once.
+  // ---- a reload, then Find again: a new opponent, and the running duel stays in Your matches ----
+  // A fresh Find looks for somebody new (2026-11-13); only a page that is still searching is handed
+  // the game its own search became. So: one active duel, still shared by both, and one open search.
   await a.reload({ waitUntil: 'domcontentloaded' });
-  const tResume = Date.now();
-  await openFind(a); // opens the hub and taps Find; either the waiting screen or the duel
-  await a.waitForSelector('#game:not([hidden])', { timeout: 15_000 });
-  check('a repeat Find after a reload reopens the active duel', (await visible(a, 'duel-hud')) === true);
-  console.log(`repeat Find reopened the duel in ${Date.now() - tResume} ms (includes the reload)`);
+  await openFind(a);
+  await a.waitForSelector('#online-waiting:not([hidden])', { timeout: 15_000 });
   const openGames = async (page: Page) => {
     const id = await page.evaluate(() => JSON.parse(localStorage.getItem('severgrow.duel.identity.v1')!).playerId as string);
     return (await storage.matchesOfPlayer(id)).filter((m) => m.status !== 'finished');
   };
   const aOpen = await openGames(a);
   const bOpen = await openGames(b);
-  check(
-    'repeat Find left exactly one open game (active), never a second search',
-    aOpen.length === 1 && aOpen[0]!.status === 'active',
-    aOpen.map((m) => m.status).join(','),
-  );
-  check(
-    'both devices are in that same game',
-    bOpen.length === 1 && bOpen[0]!.id === aOpen[0]!.id && bOpen[0]!.status === 'active',
-    bOpen.map((m) => m.status).join(','),
-  );
+  const running = aOpen.filter((m) => m.status === 'active');
+  check('a fresh Find searches once and keeps the running duel', running.length === 1 && aOpen.length === 2, aOpen.map((m) => m.status).join(','));
+  check('both devices are still in that same duel', bOpen.length === 1 && bOpen[0]!.id === running[0]?.id, bOpen.map((m) => m.status).join(','));
+  await a.click('#online-waiting-back');
+  await a.waitForSelector('#online-hub:not([hidden])', { timeout: 15_000 });
+  await expandYourMatches(a);
+  await a.waitForSelector(`#online-matches li[data-match-id="${running[0]!.id}"]`, { timeout: 15_000 });
+  check('Your matches still offers it', true);
 
   // ---- A plays the computer while searching; B arrives -> "Opponent found" --------------------
   const c = await newPage(vp);

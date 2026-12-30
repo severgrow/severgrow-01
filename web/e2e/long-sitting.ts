@@ -27,7 +27,7 @@ const processes = () => execFileSync('ps', ['-axo', 'pid=,rss=,command='], { enc
   .map((l) => /^\s*(\d+)\s+(\d+)\s+(.*)$/.exec(l)).filter((m) => !!m && /WebProcess|WebContent|--type=renderer/.test(m[3]!))
   .map((m) => ({ pid: m![1]!, mb: Math.round(Number(m![2]) / 1024) }));
 const before = new Set(processes().map((p) => p.pid));
-const page = await browser.newPage({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 3, hasTouch: true });
+const page = await browser.newPage({ viewport: { width: 390, height: 844 }, deviceScaleFactor: Number(process.env.DPR ?? 3), hasTouch: true });
 const mine = () => processes().filter((p) => !before.has(p.pid)).sort((a, b) => b.mb - a.mb)[0];
 const held = () => mine()?.mb ?? 0;
 /** What the memory is made of (a Mac only; a report, never a reason to fail): the biggest kinds in the
@@ -86,7 +86,12 @@ try {
     await page.waitForTimeout(2500);
     kept.push(held());
     console.log(`  ok  game ${game}: ${end}, the card is up; ${kept.at(-1)} MB (${Math.round((Date.now() - started) / 1000)} s)`);
-    if (game === 2 || game === GAMES) madeOf(`game ${game}`);
+    if (game === 2 || game === GAMES) {
+      madeOf(`game ${game}`);
+      // What the page has let go of but the browser has not swept yet is not a leak: sweep, then read again.
+      await page.requestGC(); await page.waitForTimeout(1500);
+      console.log(`      game ${game}, swept: ${held()} MB`); madeOf(`game ${game}, swept`);
+    }
     if (game === GAMES) break;
     // (The "add to Home Screen" card comes up after a few games: closed as a player would.)
     if (await page.locator('.install-prompt-scrim').isVisible()) { await page.touchscreen.tap(195, 40); await page.waitForSelector('.install-prompt-scrim', { state: 'hidden' }); }

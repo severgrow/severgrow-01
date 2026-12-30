@@ -53,8 +53,6 @@ for (const text of sources) {
  * waiting board (web/e2e/tap-budget.ts counts that).
  */
 const PAGE_DRAWN: Record<string, string> = {
-  // Online: the last five seconds of a live clock (short, and the page is busy then anyway).
-  'live-vignette-breathe': 'box-shadow',
   // The Planet's lamps and glints: the Planet has its own rest (45 s) and its own measurements.
   'world-lamp': 'box-shadow',
   'world-glint': 'filter',

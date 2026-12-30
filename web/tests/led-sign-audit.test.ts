@@ -31,7 +31,7 @@ const SIGN_MESSAGES: readonly (readonly [text: string, source: string])[] = [
   ['THROW!', 'smart-cockpit signPhaseWord'], ['THROW', 'display-machine stepPersonality'],
   ['BLOOM!', 'smart-cockpit signPhaseWord'], ['BLOOM', 'display-machine stepPersonality'],
   ['SKIP?', 'smart-cockpit signPhaseWord'], ['PASS', 'smart-cockpit signPhaseWord'],
-  ['WAIT', 'smart-cockpit sync setAmbient'], ['FUTASAKU', 'smart-cockpit signPhaseWord'],
+  ['WAIT', 'opponent-away waitingWord'], ['OPP AWAY', 'opponent-away waitingWord'], ['FUTASAKU', 'smart-cockpit signPhaseWord'],
   // hints and held-move words
   ['CLEAR', 'smart-cockpit sync'], ['FLIP', 'smart-cockpit sync'], ['CANCEL', 'smart-cockpit heldMoveHint'],
   ['BLAST', 'main onCardTap / drag'], ['NO ROOM', 'main onCardTap'], ['UNDONE', 'main undo'],

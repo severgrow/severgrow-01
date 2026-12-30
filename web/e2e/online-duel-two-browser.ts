@@ -11,6 +11,7 @@ import { createHttpServer } from '../../server/src/http.js';
 import { MatchService } from '../../server/src/service.js';
 import { MemoryStorage } from '../../server/src/storage/memory.js';
 import { buildPage } from './helpers/build-page.js';
+import { playedBefore } from './helpers/played-before.js';
 
 const CHROME =
   process.env.PW_CHROMIUM ??
@@ -64,6 +65,7 @@ const openPlayer = async (browser: Browser, origin: string, label: string): Prom
   });
   const page = await context.newPage();
   await page.addInitScript(settingsInit);
+  await playedBefore(page);
   await page.goto(origin);
   await waitVisible(page, '#menu');
   // Lobby mounts async after menu; wait until the menu (and Play online behind the PLAY doorway)

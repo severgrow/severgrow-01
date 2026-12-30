@@ -17,6 +17,7 @@ import { MemoryFeedbackStore, createFeedbackRouter } from '../../server/src/feed
 import { CHROME } from './helpers/local-duel.js';
 import { FEEDBACK } from '../../src/strings.js';
 import { buildPage } from './helpers/build-page.js';
+import { playedBefore } from './helpers/played-before.js';
 
 const PORT = 4241;
 const SHOTS = process.env.SHOTS === '1';
@@ -61,6 +62,7 @@ const rows = () => store.rows;
 try {
   for (const [w, h] of [[390, 844], [360, 640]] as const) {
     const context = await browser.newContext({ viewport: { width: w, height: h }, hasTouch: true, isMobile: true });
+    await playedBefore(context);
     const page = await context.newPage();
     const label = `${w}x${h}`;
     // 0. The beta line on the main menu: between the wordmark and the buttons; its link opens the form.
