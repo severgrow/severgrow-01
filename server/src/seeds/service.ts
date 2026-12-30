@@ -92,12 +92,41 @@ const countDuel = (mySeat: Player, moves: readonly MoveRecord[]) => {
   }
   return { myCuts, myBlooms, myOtherGrows, throwDraws, megaBomb };
 };
+type DuelCount = ReturnType<typeof countDuel>;
 const duelKey = (row: MatchListRow): string => `${row.match.id}:${row.mySeat}`;
 /** Counted duels kept in memory (five small numbers each). */
 const COUNTED_DUELS_KEPT = 20_000;
 
+/** One finished duel reduced to the facts the pure matcher reads, from its final board and its counted moves. */
+const duelFacts = (row: MatchListRow, counted: DuelCount): DuelView => {
+  const match = row.match;
+  const result = match.result!;
+  // The root's six sides, from the final authoritative board: every one held by the opponent.
+  const root = homeCoord(row.mySeat, match.config);
+  const home = match.state.board[coordKey(root)];
+  const rootSurrounded = !!home?.root && home.owner === row.mySeat &&
+    allNeighbors(root).every((side) => {
+      const tile = match.state.board[coordKey(side)];
+      return !!tile && tile.owner !== row.mySeat;
+    });
+  return {
+    opponentId: row.opponentId,
+    kind: match.kind ?? 'duel',
+    openQueue: match.openQueue,
+    live: match.liveManaged === true,
+    finishedAt: match.finishedAt ?? match.updatedAt,
+    won: result.winner !== null && result.winner === row.mySeat,
+    draw: result.winner === null,
+    undercut: result.undercut === true,
+    reason: result.reason,
+    ...counted,
+    rootSurrounded,
+    creator: row.mySeat === 0 && !match.openQueue && (match.kind ?? 'duel') === 'duel',
+  };
+};
+
 export class WorldEconomyService {
-  private readonly countedDuels = new Map<string, ReturnType<typeof countDuel>>();
+  private readonly countedDuels = new Map<string, DuelCount>();
 
   constructor(
     readonly store: WorldEconomyStore,
@@ -453,7 +482,13 @@ export class WorldEconomyService {
     // counts, so the cross-match order of this aggregate is irrelevant.
     // A finished duel never changes, so its moves are counted once for as long as this server runs: a visitor's
     // look at a profile does not read hundreds of games again (2026-12-30).
-    const unread = finished.filter((row) => !this.countedDuels.has(duelKey(row)));
+    // (Held here before the read: another request may empty the shared map while this one waits.)
+    const counted = new Map<string, DuelCount>();
+    for (const row of finished) {
+      const known = this.countedDuels.get(duelKey(row));
+      if (known) counted.set(row.match.id, known);
+    }
+    const unread = finished.filter((row) => !counted.has(row.match.id));
     const moves = unread.length ? await this.matches.movesOfMatches(unread.map((row) => row.match.id)) : [];
     const movesByMatch = new Map<string, MoveRecord[]>();
     for (const move of moves) {
@@ -461,8 +496,13 @@ export class WorldEconomyService {
       if (list) list.push(move);
       else movesByMatch.set(move.matchId, [move]);
     }
-    const duels = finished.map((row) => this.duelFacts(row, movesByMatch.get(row.match.id) ?? []));
     if (this.countedDuels.size > COUNTED_DUELS_KEPT) this.countedDuels.clear();
+    for (const row of unread) {
+      const fresh = countDuel(row.mySeat, movesByMatch.get(row.match.id) ?? []);
+      counted.set(row.match.id, fresh);
+      this.countedDuels.set(duelKey(row), fresh);
+    }
+    const duels = finished.map((row) => duelFacts(row, counted.get(row.match.id)!));
 
     // ONE grouped read for every opponent's campaign level; never one query per opponent. Only the
     // "higher branch" achievement reads it, so a failure here must not take the whole page down
@@ -493,36 +533,6 @@ export class WorldEconomyService {
         opponentLevels,
       },
       claimed,
-    };
-  }
-
-  /** One finished duel reduced to the facts the pure matcher reads, from its own stored moves. */
-  private duelFacts(row: MatchListRow, moves: readonly MoveRecord[]): DuelView {
-    const match = row.match;
-    const result = match.result!;
-    let counted = this.countedDuels.get(duelKey(row));
-    if (!counted) this.countedDuels.set(duelKey(row), counted = countDuel(row.mySeat, moves));
-    // The root's six sides, from the final authoritative board: every one held by the opponent.
-    const root = homeCoord(row.mySeat, match.config);
-    const home = match.state.board[coordKey(root)];
-    const rootSurrounded = !!home?.root && home.owner === row.mySeat &&
-      allNeighbors(root).every((side) => {
-        const tile = match.state.board[coordKey(side)];
-        return !!tile && tile.owner !== row.mySeat;
-      });
-    return {
-      opponentId: row.opponentId,
-      kind: match.kind ?? 'duel',
-      openQueue: match.openQueue,
-      live: match.liveManaged === true,
-      finishedAt: match.finishedAt ?? match.updatedAt,
-      won: result.winner !== null && result.winner === row.mySeat,
-      draw: result.winner === null,
-      undercut: result.undercut === true,
-      reason: result.reason,
-      ...counted,
-      rootSurrounded,
-      creator: row.mySeat === 0 && !match.openQueue && (match.kind ?? 'duel') === 'duel',
     };
   }
 

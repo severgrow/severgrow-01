@@ -65,6 +65,22 @@ describe('a long history costs what is shown of it', () => {
     expect(read).toHaveBeenCalledTimes(1);
   });
 
+  it('nor lost when another visitor empties the shared counts in the middle of a look', async () => {
+    const { h, a, b, open } = await history(3);
+    const economy = new WorldEconomyService(new MemoryWorldEconomyStore(h.memory), h.memory, h.now);
+    await economy.achievements(a);
+    await h.service.resign(b, open); // one more finished duel: the next look reads only this one
+    const whole = await new WorldEconomyService(new MemoryWorldEconomyStore(h.memory), h.memory, h.now).achievements(a);
+    const real = h.memory.movesOfMatches.bind(h.memory);
+    vi.spyOn(h.memory, 'movesOfMatches').mockImplementationOnce(async (ids) => {
+      const moves = await real(ids);
+      (economy as unknown as { countedDuels: Map<string, unknown> }).countedDuels.clear();
+      return moves;
+    });
+    expect(await economy.achievements(a)).toEqual(whole);
+    expect(await economy.achievements(a)).toEqual(whole);
+  });
+
   it('nobody reads other players\' sheets by the thousand', async () => {
     const h = makeLiveHarness();
     const me = await h.guest(), them = await h.guest();

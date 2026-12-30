@@ -1,4 +1,5 @@
 import { connectedCount } from '../territory-ranking.js';
+import { againIfDeadlocked } from '../storage/deadlock.js';
 import type { PgClient, PgPool } from '../storage/postgres.js';
 import { newId } from '../ids.js';
 import { canGrowOn, parseWorldCell, worldNeighbours } from '../world.js';
@@ -44,7 +45,7 @@ const lockedWallet = async (client: PgClient, playerId: string): Promise<SeedWal
   const { rows } = await client.query('select * from seed_wallets where player_id = $1 for update', [playerId]);
   return walletFromRow(rows[0]!);
 };
-const transaction = async <T>(pool: PgPool, work: (client: PgClient) => Promise<T>): Promise<T> => {
+const transaction = <T>(pool: PgPool, work: (client: PgClient) => Promise<T>): Promise<T> => againIfDeadlocked(async () => {
   const client = await pool.connect();
   try {
     await client.query('begin');
@@ -57,7 +58,7 @@ const transaction = async <T>(pool: PgPool, work: (client: PgClient) => Promise<
   } finally {
     client.release?.();
   }
-};
+});
 
 const challengeFromRow = (r: Record<string, unknown>): WorldChallenge => ({
   id: String(r.id),
@@ -813,15 +814,14 @@ export const postgresWorldEconomyStore = (pool: PgPool): WorldEconomyStore => {
         [now, WORLD_CHALLENGE_STALE_MS],
       );
       let changed = 0;
+      let moved = 0;
       for (const row of due.rows) {
         const c = challengeFromRow(row);
         if (c.status === 'pending') {
           // Unanswered past this row's expires_at: the owner's decision is a forfeit. The challenger takes the
           // contested tile; their own staked tile was never escrowed, so it stays theirs. The
           // defender is never charged. (A legacy Seed row still gets its recorded stake back.)
-          if (await takeCell(client, c.cellId, c.defenderId, c.challengerId, now)) {
-            await client.query('update world_meta set revision=revision+1 where version=1', []);
-          }
+          if (await takeCell(client, c.cellId, c.defenderId, c.challengerId, now)) moved += 1;
           if (c.stakeCellId === null && c.stake > 0) {
             await creditWallet(client, c.challengerId, c.stake, `world-challenge:${c.id}:payout`, now);
           }
@@ -838,6 +838,8 @@ export const postgresWorldEconomyStore = (pool: PgPool): WorldEconomyStore => {
         }
         changed += 1;
       }
+      // The map last, after every tile: the one order a settled duel and a sale use too.
+      if (moved > 0) await client.query('update world_meta set revision=revision+$1 where version=1', [moved]);
       return changed;
     });
   },

@@ -1005,12 +1005,13 @@ export const installOnlineLobby = (hooks: LobbyUiHooks): OnlineLobbyController =
    * page, which owns the player.
    */
   const openReplay = async (matchId: string) => {
+    const mine = ++visit;
     const id = await ensureIdentity();
     if (!id) return;
     try {
       const res = await client.replay(id.token, matchId);
       serverOffset = res.serverNow - now();
-      hooks.openReplay?.(res.replay);
+      if (mine === visit) hooks.openReplay?.(res.replay);
     } catch {
       notice('online-hub-notice', REPLAY.unavailable);
     }
@@ -1089,6 +1090,7 @@ export const installOnlineLobby = (hooks: LobbyUiHooks): OnlineLobbyController =
    */
   const rematch = async (finishedMatchId: string | null = null): Promise<void> => {
     if (finishedMatchId) {
+      const mine = ++visit;
       const out = await guard.run('create', async (): Promise<'done' | 'failed' | 'older-server'> => {
         const id = await ensureIdentity();
         if (!id) return 'failed';
@@ -1096,6 +1098,7 @@ export const installOnlineLobby = (hooks: LobbyUiHooks): OnlineLobbyController =
           const res = await client.rematch(id.token, finishedMatchId);
           if (!lobbyActionStillCurrent(guard, 'create')) return 'failed';
           serverOffset = res.serverNow - now();
+          if (mine !== visit) return 'done'; // the player went on to something else: it waits in Your matches
           if (res.player.status === 'active') {
             launchDuel(id.token, res.player, true);
             return 'done';
@@ -1113,7 +1116,7 @@ export const installOnlineLobby = (hooks: LobbyUiHooks): OnlineLobbyController =
       if (!out.started) return;
       if (!out.timedOut && out.value === 'done') return;
       if (out.timedOut || out.value === 'failed') {
-        await openHub();
+        if (mine === visit) await openHub();
         return;
       }
     }

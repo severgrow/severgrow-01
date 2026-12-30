@@ -1739,6 +1739,8 @@ export const PRACTICE_ASK = Object.freeze({
   start: (next: string): string => `New ${next} game`,
   blitz: 'Blitz',
   faceDown: 'Face Down',
+  /** A saved game with no tier of its own (the one offered while an opponent is looked for). */
+  practice: 'Practice',
 });
 
 /**

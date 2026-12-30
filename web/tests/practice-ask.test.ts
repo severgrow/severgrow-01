@@ -37,9 +37,12 @@ describe('the game a tap would throw away', () => {
     expect(unfinishedGame(null)).toBeNull();
     expect(unfinishedGame('rubbish')).toBeNull();
   });
-  it('leaves the tutorial and games outside Practice alone', () => {
+  it('a game with no tier of its own (offered while an opponent is looked for) is asked about too', () => {
+    expect(unfinishedGame(save({}))).toEqual({ kind: 'practice', name: 'Practice' });
+    expect(unfinishedGame(save({ difficulty: 'a tier that is gone' }))).toEqual({ kind: 'practice', name: 'Practice' });
+  });
+  it('leaves the tutorial alone', () => {
     expect(unfinishedGame(save({ difficulty: 'hard', coach: { tutorial: { version: 3, chapter: 1 } } }))).toBeNull();
-    expect(unfinishedGame(save({}))).toBeNull();
   });
 });
 

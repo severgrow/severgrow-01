@@ -57,8 +57,19 @@ describe('the server stopping between two writes never leaves two players stuck'
     const service = new MatchService({ storage: failingOnce(h.memory, 'activateMatch'), config: serverTestConfig(), now: h.now });
     const made = await service.createMatch(a.player);
     expect(await codeOf(service.joinMatch(b.player, made.match.inviteCode!))).not.toBe('OK');
-    expect((await service.getMatch(b.player, made.match.matchId)).status).toBe('waiting');
     expect((await service.joinMatch(b.player, made.match.inviteCode!)).match.status).toBe('active');
+  });
+
+  it('and so does the host who only waits: their screen asks for the match, and it starts', async () => {
+    for (const ask of ['viewPayload', 'getMatch'] as const) {
+      const h = makeLiveHarness();
+      const a = await h.guest(), b = await h.guest();
+      const service = new MatchService({ storage: failingOnce(h.memory, 'activateMatch'), config: serverTestConfig(), now: h.now });
+      const made = await service.createMatch(a.player);
+      expect((await service[ask](a.player, made.match.matchId)).status).toBe('waiting'); // alone: nothing to start
+      expect(await codeOf(service.joinMatch(b.player, made.match.inviteCode!))).not.toBe('OK');
+      expect((await service[ask](a.player, made.match.matchId)).status, ask).toBe('active');
+    }
   });
 
   it('the same for a rematch, whoever presses again', async () => {

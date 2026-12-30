@@ -23,6 +23,7 @@
 // just before this runs (forfeit.ts: the opponent wins at once). Copies of chat
 // lines OTHER players reported stay with their report until the 12-month sweep (moderation).
 import { creditWallet } from '../seeds/postgres.js';
+import { againIfDeadlocked } from '../storage/deadlock.js';
 import type { PgClient, PgPool } from '../storage/postgres.js';
 import { ERASED_PLAYER_NAME } from './erase-name.js';
 
@@ -59,7 +60,7 @@ export const ERASED_PLAYER_TABLES: readonly string[] = Object.freeze([
 
 export type EraseSummary = { tiles: number };
 
-export const erasePlayerData = async (pool: PgPool, input: { playerId: string; now: number }): Promise<EraseSummary | null> => {
+const erasePlayerDataOnce = async (pool: PgPool, input: { playerId: string; now: number }): Promise<EraseSummary | null> => {
   const { playerId: id, now } = input;
   const c: PgClient = await pool.connect();
   const q = (text: string, values: unknown[] = []) => c.query(text, values);
@@ -124,3 +125,5 @@ export const erasePlayerData = async (pool: PgPool, input: { playerId: string; n
     c.release?.();
   }
 };
+
+export const erasePlayerData: typeof erasePlayerDataOnce = (pool, input) => againIfDeadlocked(() => erasePlayerDataOnce(pool, input));

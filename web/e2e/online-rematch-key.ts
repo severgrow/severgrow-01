@@ -48,6 +48,33 @@ try {
   const rowBox = (await row(a).boundingBox())!;
   assert(rowBox.height <= 48.5, `one-line row (${rowBox.height}px)`);
   assert.match((await row(a).locator('.online-row-status').innerText()).trim(), /^(Won|Lost|Draw)$/);
+  // A LATE ANSWER NEVER PULLS THE PLAYER BACK (2026-12-30): the answer of a tapped key arrives after they left.
+  const leaveBeforeAnswer = async (what: RegExp, tap: () => Promise<void>): Promise<void> => {
+    let answered = false;
+    await a.route(what, async (route) => {
+      const response = await route.fetch();
+      await new Promise((done) => setTimeout(done, 1500));
+      answered = true;
+      await route.fulfill({ response });
+    });
+    await tap();
+    await a.click('#online-back');
+    await a.waitForSelector('#menu:not([hidden])', { timeout: 5_000 });
+    const until = Date.now() + 15_000;
+    while (!answered && Date.now() < until) await a.waitForTimeout(100);
+    assert(answered, `${what} was asked for`);
+    await a.waitForTimeout(1200);
+    assert(await a.locator('#menu').isVisible(), `still on the menu after the late answer of ${what}`);
+    for (const id of ['game', 'online-waiting', 'online-hub']) assert(!(await a.locator(`#${id}`).isVisible()), `#${id} did not open by itself`);
+    await a.unroute(what);
+  };
+  await leaveBeforeAnswer(/\/replay$/, () => row(a).locator('.online-row-replay').click());
+  await openMenuEntry(a, 'menu-online', { timeout: 40_000 });
+  await a.waitForSelector('#online-hub:not([hidden])', { timeout: 25_000 });
+  if (await a.locator('#online-matches-panel').isHidden().catch(() => false)) await a.click('#online-matches-toggle');
+  await keyA.waitFor({ state: 'visible', timeout: 25_000 });
+  await a.waitForTimeout(600);
+
   // The swords ask first (owner, 2026-11-10): "Not now" sends nothing.
   await keyA.click();
   const dialog = a.locator('.rematch-glass');
@@ -60,8 +87,10 @@ try {
   assert.equal((await duel.api.listMatches(match.guests[0].token)).matches.find((m) => m.matchId === match.matchId)?.rematch, undefined, '"Not now" sends nothing');
   await keyA.click();
   await dialog.waitFor({ state: 'visible', timeout: 5_000 });
-  await dialog.locator('[data-rematch="yes"]').click();
-  await a.waitForFunction(() => document.querySelector('.rematch-glass')?.hasAttribute('hidden'), undefined, { timeout: 5_000 });
+  await leaveBeforeAnswer(/\/rematch$/, async () => {
+    await dialog.locator('[data-rematch="yes"]').click();
+    await a.waitForFunction(() => document.querySelector('.rematch-glass')?.hasAttribute('hidden'), undefined, { timeout: 5_000 });
+  });
   const firstPress = await duel.api.listMatches(match.guests[0].token);
   const pending = firstPress.matches.find((m) => m.matchId === match.matchId);
   assert.equal(pending?.rematch, 'mine', 'the first press is waiting on the other player');

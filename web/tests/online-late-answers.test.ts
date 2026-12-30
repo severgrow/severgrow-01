@@ -160,6 +160,7 @@ describe('a request that never comes back lets go', () => {
     ['your matches', () => client().listMatches('t')],
     ['one match', () => client().getMatch('t', 'm1')],
     ['the picture of a match', () => client().openView('t', 'm1')],
+    ['a finished game to watch again', () => client().replay('t', 'm1')],
     ['growing a tile', () => client().claimWorld('t', 'c', 'r')],
     ['selling a tile', () => client().sellWorld('t', 'c', 'r')],
     ['a world message', () => client().territoryChatSend('t', 'hi', 'r')],

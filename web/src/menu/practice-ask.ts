@@ -22,8 +22,7 @@ export const unfinishedGame = (raw: string | null): UnfinishedGame | null => {
   if (!saved || saved.state.phase === 'GAME_OVER' || saved.coach?.tutorial) return null;
   if (!(saved.state.history ?? []).some((e) => 'player' in e && e.player === HUMAN)) return null;
   if (isFaceDown(saved.state)) return { kind: 'facedown', name: PRACTICE_ASK.faceDown };
-  const name = tierName(saved.blitz ? 'pro' : saved.difficulty);
-  return name ? { kind: 'practice', name } : null;
+  return { kind: 'practice', name: tierName(saved.blitz ? 'pro' : saved.difficulty) ?? PRACTICE_ASK.practice };
 };
 
 /** Face Down's own key goes straight back into its own game (face-down/index.ts). */

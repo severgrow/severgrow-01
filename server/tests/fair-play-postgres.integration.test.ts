@@ -4,6 +4,7 @@
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { Action } from '../../src/engine/index.js';
+import { erasePlayerData } from '../src/accounts/erase.js';
 import { postgresWorldEconomyStore } from '../src/seeds/postgres.js';
 import { MatchService } from '../src/service.js';
 import { poolFromUrl } from '../src/storage/pg-pool.js';
@@ -30,6 +31,7 @@ describe.skipIf(!enabled)('fair play on real Postgres', () => {
     await pool.query('delete from world_claims where owner_id = any($1::uuid[])', [made]);
     await pool.query('delete from world_challenges where challenger_id = any($1::uuid[]) or defender_id = any($1::uuid[])', [made]);
     await pool.query('delete from matches where id in (select match_id from match_participants where player_id = any($1::uuid[]))', [made]);
+    await pool.query('delete from seed_ledger where player_id = any($1::uuid[])', [made]);
     await pool.query('delete from players where id = any($1::uuid[])', [made]);
     await pool.query('delete from rate_limits where window_start >= $1', [Math.floor(START / 3_600_000) * 3_600_000 - DAY]);
     await pool.end?.();
@@ -99,6 +101,48 @@ describe.skipIf(!enabled)('fair play on real Postgres', () => {
     const row = (await pool.query('select revision, status, (select count(*)::int from match_moves where match_id = $1) as moves from matches where id = $1', [id])).rows[0]!;
     expect(Number(row.revision)).toBe(Number(row.moves));
     expect(row.status).toBe('active');
+  });
+
+  it('a sale and an edit or an erase of the same tile that lock each other out both finish', async () => {
+    const free = await freeCells();
+    for (const other of ['edit', 'erase'] as const) {
+      const a = await guest();
+      const cell = [...free][0]!;
+      free.delete(cell);
+      await postgresWorldEconomyStore(pool).wallet(a.id);
+      await hold(cell, a);
+      let go!: () => void, tries = 0;
+      const wait = new Promise<void>((done) => { go = done; });
+      let held!: () => void;
+      const reached = new Promise<void>((done) => { held = done; });
+      /** The sale stands still holding the tile, before it asks for the map. */
+      const slow: PgPool = {
+        ...pool,
+        query: (sql: string, params?: unknown[]) => pool.query(sql, params as never),
+        connect: async () => {
+          const client = await pool.connect();
+          return {
+            query: async (sql: string, params?: unknown[]) => {
+              const r = await client.query(sql, params as never);
+              if (/from world_claims where cell_id=\$1 for update/.test(sql)) { tries++; held(); await wait; }
+              return r;
+            },
+            release: () => client.release?.(),
+          } as PgClient;
+        },
+      } as PgPool;
+      const sale = postgresWorldEconomyStore(slow).sell(a.id, cell, `sale-${randomUUID()}`, clock);
+      await reached;
+      const second = other === 'edit'
+        ? postgresWorldEconomyStore(pool).adminSetCell({ cellId: cell, ownerId: null, actorId: a.id, reason: 'test', now: clock } as never)
+        : erasePlayerData(pool, { playerId: a.id, now: clock });
+      setTimeout(go, 300);
+      const [sold, done] = await Promise.all([sale.then((r) => r.ok || r.code, (e: { code?: string }) => e.code), second.then(() => 'done', (e: { code?: string }) => e.code)]);
+      expect([true, 'NOT_OWNED'], other).toContain(sold);
+      expect(done, other).toBe('done');
+      expect(tries).toBeGreaterThan(0);
+      expect((await pool.query('select 1 from world_claims where cell_id = $1', [cell])).rows).toEqual([]);
+    }
   });
 
   it('a tile cannot be sold while it is being put at stake, by either side', async () => {

@@ -668,7 +668,7 @@ export class MatchService {
   // ---- reading a match ----
 
   async getMatch(player: PlayerRecord, matchId: string): Promise<MatchSummary> {
-    const match = await this.requireParticipantFresh(player, matchId);
+    const match = await this.finishSeating(await this.requireParticipantFresh(player, matchId));
     return this.summary(match);
   }
 
@@ -723,7 +723,8 @@ export class MatchService {
    * removed by the engine's single rule (`hidePrivateEvents`).
    */
   async viewPayload(player: PlayerRecord, matchId: string, sinceRevision = 0): Promise<MatchViewPayload> {
-    const { match, seat } = await this.requireSeatFresh(player, matchId);
+    const { match: fresh, seat } = await this.requireSeatFresh(player, matchId);
+    const match = await this.finishSeating(fresh); // the host's waiting screen asks here
     // A finished match settles on every view (idempotent): the retry is what makes a transient
     // economy failure self-heal. Its report is this player's own award, or nothing.
     const settled = match.status === 'finished' ? await this.safeSettleOnline(match) : null;

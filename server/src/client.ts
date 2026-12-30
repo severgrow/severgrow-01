@@ -365,7 +365,7 @@ export class DuelClient {
    * ordered action log. The client rebuilds every position with the deterministic engine.
    */
   replay(token: string, matchId: string): Promise<ReplayResponse> {
-    return this.request<ReplayResponse>('GET', `/v1/matches/${encodeURIComponent(matchId)}/replay`, { token });
+    return this.requestWithDeadline<ReplayResponse>('GET', `/v1/matches/${encodeURIComponent(matchId)}/replay`, { token }, 'Replay read');
   }
 
   /** Reconnect after a reload: same view, plus everything since the last revision seen. */
