@@ -8,6 +8,8 @@ import { difficultyById } from '../logic/difficulty.js';
 import { SAVE_KEY, decodeSave } from '../logic/persist.js';
 
 const HUMAN = 0;
+/** The second tap of a double tap can land on "New … game" (a computer, a phone held sideways): too soon to be an answer. */
+const SECOND_TAP_MS = 450;
 export type UnfinishedGame = { readonly kind: 'practice' | 'facedown'; readonly name: string };
 
 /** A tier as it is written in a sentence. `pro` is the Blitz key's own id (blitz/practice.ts). */
@@ -38,7 +40,7 @@ export type PracticeAskHooks = {
 
 export const mountPracticeAsk = (hooks: PracticeAskHooks): void => {
   const $ = (id: string) => document.getElementById(id)!;
-  let tapped: HTMLElement | null = null, sure = false;
+  let tapped: HTMLElement | null = null, sure = false, askedAt = 0;
   // Before the key's own handler: the question comes first, and "start" is that same tap let through.
   document.addEventListener('click', (e) => {
     const key = (e.target as Element | null)?.closest?.<HTMLElement>('#level-grid .difficulty-tile, #menu-face-down');
@@ -48,6 +50,7 @@ export const mountPracticeAsk = (hooks: PracticeAskHooks): void => {
     e.preventDefault();
     e.stopImmediatePropagation();
     tapped = key;
+    askedAt = e.timeStamp;
     $('psa-title').textContent = PRACTICE_ASK.title(saved!.name);
     $('psa-body').textContent = PRACTICE_ASK.body;
     $('psa-resume').textContent = PRACTICE_ASK.resume(saved!.name);
@@ -56,7 +59,8 @@ export const mountPracticeAsk = (hooks: PracticeAskHooks): void => {
     $('psa-resume').focus();
   }, true);
   $('psa-resume').addEventListener('click', () => { hooks.sheet(null); hooks.resume(); });
-  $('psa-start').addEventListener('click', () => {
+  $('psa-start').addEventListener('click', (e) => {
+    if (e.timeStamp - askedAt < SECOND_TAP_MS) return;
     hooks.sheet(null);
     sure = true;
     try { tapped?.click(); } finally { sure = false; }

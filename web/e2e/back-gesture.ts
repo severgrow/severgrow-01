@@ -123,7 +123,7 @@ try {
     check('menu: Settings opens', await until(() => shown(page, '#sheet-settings')));
     await wait(500);
     await back(page);
-    check('menu: Back closes Settings', !(await shown(page, '#sheet-settings')));
+    check('menu: Back closes Settings', await until(async () => !(await shown(page, '#sheet-settings')), 3000));
     check('menu: …and the game stays (the menu is on show)', inGame(page) && (await shown(page, '#menu')), page.url());
     await back(page);
     check('menu: the next Back leaves the game', await left(page), page.url());
@@ -168,7 +168,7 @@ try {
     check('match: the pause sheet opens', await until(() => shown(page, '#sheet-menu')));
     await wait(400);
     await back(page);
-    check('match: Back closes the pause sheet', !(await shown(page, '#sheet-menu')));
+    check('match: Back closes the pause sheet', await until(async () => !(await shown(page, '#sheet-menu')), 3000));
     check('match: …and the match is still on', inGame(page) && (await shown(page, '#hud-menu')), page.url());
 
     await page.click('#hud-menu');
@@ -197,7 +197,7 @@ try {
     await page.click('#acct-privacy h3');
     await wait(500);
     await back(page);
-    check('#privacy: Back closes the policy', !(await shown(page, '#acct-privacy')));
+    check('#privacy: Back closes the policy', await until(async () => !(await shown(page, '#acct-privacy')), 3000));
     await wait(500);
     check('#privacy: it does not open again', !(await shown(page, '#acct-privacy')));
     check('#privacy: the address loses #privacy', inGame(page) && !page.url().includes('#privacy'), page.url());
@@ -219,7 +219,7 @@ try {
     if (paused) {
       await wait(400);
       await back(page);
-      check('lesson: Back closes the pause sheet', !(await shown(page, '#sheet-menu')));
+      check('lesson: Back closes the pause sheet', await until(async () => !(await shown(page, '#sheet-menu')), 3000));
       check('lesson: …and the lesson goes on', await lesson());
     }
     await back(page);

@@ -377,7 +377,12 @@ try {
     await p.waitForFunction('(() => !!window.__severgrow.state())()', undefined, { timeout: WAIT });
     assert.deepEqual(await deal(), left, 'the same game comes back, card for card');
     await back();
-    await p.click('.difficulty-tile[data-difficulty="hard"]');
+    // A double click whose second half lands on "New Hard game" is not an answer: the game is still there.
+    await p.setViewportSize({ width: 1440, height: 900 });
+    await p.waitForTimeout(400);
+    await p.dblclick('.difficulty-tile[data-difficulty="hard"]');
+    await p.waitForTimeout(700);
+    assert(await p.locator('#sheet-practice-ask').isVisible(), 'a double click still leaves the question open');
     await p.click('#psa-start');
     await p.waitForFunction(`(() => { const s = window.__severgrow.state(); return !!s && s.seed !== ${left.seed}; })()`, undefined, { timeout: WAIT });
     // Read from the device: a reload would seed this suite's own numbers again.

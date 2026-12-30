@@ -65,7 +65,7 @@ try {
     assert(answered, `${what} was asked for`);
     await a.waitForTimeout(1200);
     assert(await a.locator('#menu').isVisible(), `still on the menu after the late answer of ${what}`);
-    for (const id of ['game', 'online-waiting', 'online-hub']) assert(!(await a.locator(`#${id}`).isVisible()), `#${id} did not open by itself`);
+    for (const id of ['game', 'replay', 'online-waiting', 'online-hub']) assert(!(await a.locator(`#${id}`).isVisible()), `#${id} did not open by itself`);
     await a.unroute(what);
   };
   await leaveBeforeAnswer(/\/replay$/, () => row(a).locator('.online-row-replay').click());
