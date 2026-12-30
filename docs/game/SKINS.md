@@ -397,5 +397,5 @@ npx vitest run web/tests/skin-sets.test.ts web/tests/skin-catalogue.test.ts \
 CHANNEL=futa04 npm run web:build && CHANNEL=futa04 node scripts/check-channel-assets.mjs
 ```
 
-Browser proof: `node --import tsx web/e2e/futa04-skins-picker.ts`, `web/e2e/planet-skins.ts` and
+Browser proof: `node --import tsx web/e2e/futa04-skins-picker.ts` (retired; in git history), `web/e2e/planet-skins.ts` and
 `web/e2e/live-leak.ts`.

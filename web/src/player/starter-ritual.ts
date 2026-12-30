@@ -17,6 +17,7 @@
 //   * `playStarterRitual` has one idempotent resolution: skip, cancel, visibility loss and a new
 //     match can never leave a half-shown overlay or a locked game behind;
 //   * the overlay is static markup, so there is no first-frame creation flicker or layout shift.
+import { letGoWhenDone } from '../ui/loop-handback.js';
 import { OPP } from '../../../src/strings.js';
 import { SUIT_NAMES } from '../../../src/engine/index.js';
 import type { Card } from '../../../src/engine/index.js';
@@ -1171,7 +1172,7 @@ class StarterRitual {
   private animate(el: Element, frames: Keyframe[], options: KeyframeAnimationOptions): Animation | null {
     if (this.cancelled || this.finished) return null;
     try {
-      const animation = el.animate(frames, { fill: 'both', ...options });
+      const animation = letGoWhenDone(el.animate(frames, { fill: 'both', ...options }), options.fill ?? 'both');
       this.animations.push(animation);
       return animation;
     } catch {

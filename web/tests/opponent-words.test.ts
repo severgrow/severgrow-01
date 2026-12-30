@@ -3,7 +3,7 @@
 // strings file, the page's HTML (text, aria-labels, alt and title text, the description),
 // and every message the game builds while real games are played: the move log, the board
 // captions, the highlights, move descriptions, warnings, previews, the coach and the tips.
-// (The browser test also scans the live page in every state: web/e2e/smoke.ts.)
+// (The browser test also scans the live page in every state: the retired browser suite `smoke`.)
 import { readFileSync } from 'node:fs';
 import { describe as group, expect, it } from 'vitest';
 import { OPP, OPPONENT_LABEL } from '../../src/strings.js';

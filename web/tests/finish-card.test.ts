@@ -148,7 +148,7 @@ describe('the card is one screen: the result leads, the rest waits behind RESULT
 
   it('the detail lines and the extra actions are behind it, hidden by default', () => {
     // `go-board` is deliberately NOT here: it is how a player looks at the final position, and the
-    // documented way for a suite to put the card away (`web/e2e/smoke.ts` uses `#go-board:visible`).
+    // documented way for a suite to put the card away (the retired browser suite `smoke` uses `#go-board:visible`).
     for (const id of ['go-break', 'go-highlights', 'go-stats', 'go-share', 'go-cut']) {
       expect(goCard, `${id} is a detail line or an extra action`).toMatch(new RegExp(`id="${id}"[^>]*data-go-extra`));
       expect(goCard, `${id} starts hidden`).toMatch(new RegExp(`id="${id}"[^>]*data-go-extra[^>]*hidden|id="${id}"[^>]*hidden[^>]*data-go-extra`));

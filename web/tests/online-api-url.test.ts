@@ -9,7 +9,7 @@ import { duelApiUrlFrom } from '../src/online/config.js';
  *
  * The deployed production bundle was also read directly (`assets/config-*.js` carries the Edge URL),
  * and the browser suite asserts the built chunk carries the configured base — see
- * `web/e2e/seeds-campaign-33.ts`.
+ * the retired browser suite `seeds-campaign-33`.
  */
 const LIVE = 'https://wbfrbeedlvjercrukngn.supabase.co/functions/v1/duel';
 

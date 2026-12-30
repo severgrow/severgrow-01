@@ -9,7 +9,7 @@
 //      that belongs to a previous identity;
 //   3. the MARKUP/CSS keep the label centred with both read-outs hidden, and the menu-show read is
 //      a single wallet + single map fetch (no poll, no per-render request).
-// The live DOM is measured by web/e2e/menu-territory.ts (real values, failure states, symmetry).
+// The live DOM was measured by the retired browser suite `menu-territory` (real values, failure states, symmetry).
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { afterEach, describe, expect, it, vi } from 'vitest';

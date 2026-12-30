@@ -123,7 +123,7 @@ rules).
 
 ## 4. Measurements
 
-Captured with `web/e2e/futa04-display-glow.ts` (Vite dev server, animations frozen
+Captured with `web/e2e/futa04-display-glow.ts` (retired; in git history) (Vite dev server, animations frozen
 mid-frame, `deviceScaleFactor: 2`). Region luminance, panel-local, phone cockpit
 (44 px keys). The important number is the **idle → alarm delta**: how much the keys
 change when the display blinks.

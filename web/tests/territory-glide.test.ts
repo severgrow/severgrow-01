@@ -12,7 +12,7 @@
 // speed, and is exactly half-way at half-time. This file holds the curve itself (numbers, not a
 // comment), so a future "optimisation" back to a snapping curve fails `npm run check`.
 //
-// The built page is measured by web/e2e/territory-prep.ts (duration, landing point, per-frame cost
+// The built page was measured by the retired browser suite `territory-prep` (duration, landing point, per-frame cost
 // against a pan, a mid-flight re-target that must not jump).
 import { describe, expect, it } from 'vitest';
 import { GLIDE_MS, glideProgress } from '../src/online/world-view.js';

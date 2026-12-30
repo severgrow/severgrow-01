@@ -163,6 +163,9 @@ try {
           await sleep(300);
         }
       }
+      const tilesBefore = Object.values(
+        (await duel.api.getState(match.guests[actorSeat]!.token, match.matchId)).player.view.board as Record<string, unknown>,
+      ).filter(Boolean).length;
       const hadDraft = await hasDraftNow(actor);
       check('a local Grow can be drafted', hadDraft, sp ? 'sprout offered' : 'no sprout offered');
 
@@ -191,8 +194,8 @@ try {
       const recovered = (await hook(actor))?.connection;
       check('coming back online restores the link', recovered === 'online', String(recovered));
       const draftStillThere = await hasDraftNow(actor);
-      // What matters to the player is the PAINTED grow, not the storage key: with an unsent draft
-      // the page must still show one more tile than the server has.
+      // What matters to the player is the PAINTED grow, not the storage key: it must still be on the
+      // board, either unsent (one tile more than the server) or sent by the Throw made offline.
       const pageTiles = (await actor.page.evaluate(
         "Array.prototype.map.call(document.querySelectorAll('.l-tiles .tile[data-key]'), function (e) { return e.dataset.key; }).filter(Boolean).length",
       )) as number;
@@ -200,8 +203,8 @@ try {
         (await duel.api.getState(match.guests[actorSeat]!.token, match.matchId)).player.view.board as Record<string, unknown>,
       ).filter(Boolean).length;
       check(
-        'the unsent draft survives the offline window (still painted on the board)',
-        pageTiles > apiTiles,
+        'the grow made before the outage is still on the board',
+        pageTiles === tilesBefore + 1 && apiTiles <= pageTiles,
         `page ${pageTiles} tiles vs server ${apiTiles} (sessionStorage key ${draftStillThere ? 'kept' : 'gone'})`,
       );
       // The turn can still be completed once online.
@@ -303,12 +306,13 @@ for (const [engineName, executablePath] of [['chromium', CHROME], ['webkit', und
     const noise: string[] = [];
     page.on('pageerror', (e) => noise.push(`pageerror: ${e.message}`));
     page.on('console', (m) => {
-      if (m.type() === 'error' || m.type() === 'warning') noise.push(`${m.type()}: ${m.text().slice(0, 160)}`);
+      if (m.type() === 'error' || m.type() === 'warning') noise.push(`${m.type()}: ${m.text().slice(0, 160)} ${m.location().url}`);
     });
     await ctx.addInitScript(
       ({ ik, identity }) => {
         try {
           localStorage.clear();
+          localStorage.setItem('futa05:severgrow.unlocks.v1', 'all');
           localStorage.setItem(ik, JSON.stringify(identity));
           localStorage.setItem('futa05:severgrow.duel.firstCard.v1', '1');
           localStorage.setItem('futa05:severgrow.settings.v1', JSON.stringify({ sound: false, soundOn: false, soundChosenAt: 4102444800000, music: false, coach: false, speed: 'fast', reduceMotion: false, eyeCandy: false, autoSkip: false }));
@@ -353,7 +357,8 @@ for (const [engineName, executablePath] of [['chromium', CHROME], ['webkit', und
     const harnessNoise = noise.filter((n) => n.includes('127.0.0.1:9'));
     const blockedPorts = noise.filter((n) => n.includes('port 9 blocked'));
     const preloadNotices = noise.filter((n) => n.includes('preloaded using link preload but not used'));
-    const real = noise.filter((n) => !n.includes('127.0.0.1:9') && !n.includes('port 9 blocked') && !n.includes('preloaded using link preload but not used'));
+    const real = noise.filter((n) => !n.includes('127.0.0.1:9') && !n.includes('port 9 blocked') && !n.includes('preloaded using link preload but not used') && !/software WebGL|GL Driver Message/.test(n) // a machine without a graphics card
+      && !(n.includes('404') && /\/v1\//.test(n))); // this suite's small server has only the duel routes: no world, Seeds or chat
     if (harnessNoise.length || blockedPorts.length) console.log(`    (${harnessNoise.length + blockedPorts.length} harness-caused Realtime connection log(s) ignored on ${engineName})`);
     if (preloadNotices.length) console.log(`    (${preloadNotices.length} pre-existing font-preload notice(s) ignored on ${engineName} — see docs/history/ONLINE-POLISH.md)`);
     check(`a whole turn on ${engineName} logs no console error or warning (beyond the harness's own Realtime host)`, real.length === 0, real.slice(0, 4).join(' | '));

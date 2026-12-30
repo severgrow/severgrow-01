@@ -165,9 +165,6 @@ const CLASSIFIED: Record<string, Protection> = {
   'web/e2e/online-live-smoothness.ts': 'guard',
   'web/e2e/online-live-proof.ts': 'guard',
   'web/e2e/online-lobby-overlay.ts': 'guard',
-  'web/e2e/online-ux-walk.ts': 'guard',
-  // Pinned local: points its own target (BASE_URL) at loopback before importing the walk.
-  'web/e2e/online-ux-local.ts': 'local-default',
   // Explicit command only: needs DATABASE_URL (and exits non-zero without it) or the `--live` flag;
   // not reachable from any default npm script (checked below).
   'server/scripts/migrate.ts': 'explicit-command',

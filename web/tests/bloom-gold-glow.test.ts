@@ -10,7 +10,7 @@
 //
 // Owner, 2026-11-01: keep these glow colours, remove the contour frame. The cream
 // now comes only from the soft inner glow, never a hard border or spread-only rim.
-// This pins the colour algebra; web/e2e/throw-pile-presentation.ts proves the painted pixels behave the
+// This pins the colour algebra; the retired browser suite `throw-pile-presentation` proves the painted pixels behave the
 // same way (peak lightness at the core, peak saturation in the falloff).
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';

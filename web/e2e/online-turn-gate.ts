@@ -428,10 +428,11 @@ try {
       const before = await drawnTiles(watcher);
       const beforeCsv = before.join(',');
 
-      // Count the watcher's OWN action submissions: a stray tap must never send one.
-      let posted = 0;
+      // The watcher's OWN action submissions, and when. A tap on the Draw pile during the replay is kept
+      // and played once the turn opens ("never lose a tap"); nothing may leave while the gate is shut.
+      const posts: number[] = [];
       const onRequest = (request: { url: () => string; method: () => string }): void => {
-        if (request.method() === 'POST' && /\/actions(\?|$)/.test(request.url())) posted++;
+        if (request.method() === 'POST' && /\/actions(\?|$)/.test(request.url())) posts.push(Date.now());
       };
       watcher.page.on('request', onRequest as never);
 
@@ -528,9 +529,9 @@ try {
       check(`${options.name}: the reveal opens the watcher's turn`, opened && finalCsv === authorCsv, `seen=${final.length} server=${authoritative.length}`);
       watcher.page.off('request', onRequest as never);
       check(
-        `${options.name}: no move was submitted while a stray tap hit the live board`,
-        posted === 0,
-        `${posted} action POST(s)`,
+        `${options.name}: no move was submitted while the enemy turn was playing`,
+        posts.every((at) => (samples.find((s) => s.myTurn)?.t ?? Infinity) <= at + 25) && posts.length <= (options.strayTaps ? 1 : 0),
+        `${posts.length} action POST(s), ${posts.map((at) => at - (samples.find((s) => s.myTurn)?.t ?? 0)).join(', ')} ms after the turn opened`,
       );
       if (options.strayTaps) {
         check(

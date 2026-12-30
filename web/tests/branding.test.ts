@@ -4,7 +4,7 @@
 //   HEX    → app icon + card back (SVG → PNG/WebP offline)
 //   FAVICON tree-hex → favicon + tiny marks (tree-only PNG; HEX has kanji)
 //
-// `web/e2e/branding-surfaces.ts` measures the built page. This file locks the source invariants
+// The retired browser suite `branding-surfaces` measures the built page. This file locks the source invariants
 // that make that possible, so a future surface cannot quietly grow a second, drifting logo.
 import { readFileSync, readdirSync, statSync, existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';

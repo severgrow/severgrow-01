@@ -196,7 +196,7 @@ describe('thumb layout: cards are at least the 44pt touch minimum', () => {
     });
   }
   it('360x640 is above the minimum on its own (the relaxed pass never touches it)', () => {
-    // The real page measures 56px here (web/e2e/polish-3.ts pins before/after); this asserts the
+    // The real page measures 56px here (the retired browser suite `polish-3` pins before/after); this asserts the
     // one thing the change promises everywhere: no phone ships a card under 44pt.
     expect(computeLayout({ w: 360, h: 640 }, 3, MAX_HAND, 'right').thumb!.card.w).toBeGreaterThanOrEqual(44);
   });

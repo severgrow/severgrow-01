@@ -4,7 +4,7 @@
 //    bigger after player selects a card to throw."
 //
 // Two contracts, both pinned here as CSS source shape (the same way the repo's other CSS tests
-// pin it), then proved in a real browser by web/e2e/throw-pile-presentation.ts:
+// pin it), then proved in a real browser by the retired browser suite `throw-pile-presentation`:
 //
 //   1. NO CONTOUR IN THE THROW STEP. The contour was the hard, zero-blur ring in the pile's
 //      `.gd-halo` box-shadow (`0 0 0 1px` / `0 0 0 1.5px`) — a rounded rectangle drawn just

@@ -40,7 +40,7 @@ const server = createServer((req, res) => {
   res.end(readFileSync(file));
 });
 await new Promise<void>((r) => server.listen(0, '127.0.0.1', r));
-const URL3 = `http://127.0.0.1:${(server.address() as AddressInfo).port}/3/`;
+const PAGE = `http://127.0.0.1:${(server.address() as AddressInfo).port}/`;
 if (SHOTS) mkdirSync(SHOTS, { recursive: true });
 
 const browser = await chromium.launch({
@@ -170,11 +170,12 @@ const openPanel = async (page: Page, largeText: boolean, palette: string) => {
       sound: false, soundOn: false, soundChosenAt: 4102444800000, music: false, coach: false, speed: 'normal', eyeCandy: false,
       reduceMotion: false, largeText: !!cfg.largeText, palette: cfg.palette,
     });
+    for (const k of ['futa05:', 'main2:']) localStorage.setItem(`${k}severgrow.unlocks.v1`, 'all'); // a returning player
     // The futa05 build prefixes every key with "futa05:", older channels do not. Write both.
     for (const k of ['severgrow.settings.v1', 'futa05:severgrow.settings.v1']) localStorage.setItem(k, settings);
     for (const k of ['severgrow.seen', 'futa05:severgrow.seen']) localStorage.setItem(k, '1');
   }, { largeText, palette });
-  await page.goto(URL3, { waitUntil: 'networkidle' });
+  await page.goto(PAGE, { waitUntil: 'networkidle' });
   await page.waitForSelector('#menu:not([hidden])', { timeout: 20_000 });
   await page.waitForTimeout(500);
   await page.click('#menu-play');
@@ -293,6 +294,7 @@ for (const c of CASES) {
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
   await page.addInitScript(() => {
+    localStorage.setItem('futa05:severgrow.unlocks.v1', 'all');
     localStorage.setItem('severgrow.seen', '1');
     // Speed skip: the point is the finished state, not the animation. The ritual still plays.
     localStorage.setItem('severgrow.settings.v1', JSON.stringify({
@@ -302,7 +304,7 @@ for (const c of CASES) {
     // define it (the same shim the other suites use).
     (window as unknown as { __name: (f: unknown) => unknown }).__name = (f: unknown) => f;
   });
-  await page.goto(URL3, { waitUntil: 'networkidle' });
+  await page.goto(PAGE, { waitUntil: 'networkidle' });
   await page.waitForSelector('#menu:not([hidden])', { timeout: 20_000 });
   await page.waitForTimeout(400);
   await page.click('#menu-play');

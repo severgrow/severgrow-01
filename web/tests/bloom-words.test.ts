@@ -2,7 +2,7 @@
 // "line of") nor the generic "root"/"roots" (it is "home", "your tree", "opponent's volcano").
 // Scanned: the strings file, the page's HTML (text, aria-labels, alt, title), and every message
 // built while real games are played. The browser test scans the live page in every state too
-// (web/e2e/smoke.ts). "Numbers in a row" is fine. No allowlist.
+// (the retired browser suite `smoke`). "Numbers in a row" is fine. No allowlist.
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import * as STRINGS from '../../src/strings.js';

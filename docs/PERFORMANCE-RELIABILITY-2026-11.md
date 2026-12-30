@@ -4088,6 +4088,18 @@ after the sixth and this one keeps about 70 MB a game. The first row compares wh
 not grow (elements, listeners, heap and canvases are level after each game: about 4,000 elements here, 3,400 live; 161 MB of screen layers against 216), so
 the engine holds it, on a Mac with memory to spare. **Open: what it holds.** No page was lost in any sitting.
 
+**Half of it named and released (2026-12-30).** Two holders were ours to fix:
+- *Every browser:* a new card's tap listener was made inside the hand's redraw, so it kept that redraw's list of the cards it replaced, whose listeners
+  kept theirs: nine thrown cards a game, for good. Cards are made outside the redraw now (`newCard`, `app/hand.ts`).
+- *Apple's engine:* it keeps every script animation ever played while it belongs to the page's timeline, about 12 KB each (an empty page, 2,400
+  animations: 118 to 227 MB; with the timeline taken away: level at 100). A game plays 1,640. Finished ones leave the timeline a little later
+  (`letGoWhenDone`, `ui/loop-handback.ts`; the newest 32 to 64 stay readable). Use it for any `element.animate` that repeats. CSS animations and
+  transitions do not have the fault.
+- Objects still alive after a forced clean-up fell from about 1,800 a game to 350. On GitHub's Mac, nine games: **877 MB** with the fix, 938 before
+  it, 912 for the live game in the same run (menu 356 / 356 / 336).
+- What is left, about 50 MB a game in WebKit's own heap, the live game has too. Ruled out by switching each off for five games (Linux): the bot's
+  worker, blur/filters/masks and all CSS motion, canvas drawing, Reduce motion, screen density. **Still open.**
+
 **Linux's WebKit does lose a page** near 1.5 GB (once at the card of game 6, once at game 7; game 2 alone, 13 runs, never). It is the same trap in the
 library as before, in a drawing library Apple does not use. Kept as a known fault of that test browser; the gate for a release is the Mac.
 

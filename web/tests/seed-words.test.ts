@@ -2,7 +2,7 @@
 // or "planted": not in the strings file, the page's HTML (text, aria-labels, alt and title
 // text), nor any message built while real games are played. The game's random number (the
 // "seed" of the deal) shows only on the hidden ?debug=1 page: that page is the one allowlisted
-// place. (The browser test scans the live page in every state too: web/e2e/smoke.ts.)
+// place. (The browser test scans the live page in every state too: the retired browser suite `smoke`.)
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import * as STRINGS from '../../src/strings.js';

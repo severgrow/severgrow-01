@@ -212,7 +212,7 @@ Everything below describes the build that followed.
 - `server/tests/territory-challenges.test.ts` + `web/tests/territory-challenges.test.ts`: **21/21**.
 - `web/e2e/territory-challenges.ts`: **84 checks, 0 failures, 0 page errors** on a clean rebuild at
   320×568, 360×640 and 390×844.
-- `web/e2e/world-pan.ts` 56 and `web/e2e/world-map-header.ts` 175, both clean.
+- `web/e2e/world-pan.ts` 56 and `web/e2e/world-map-header.ts` (retired; in git history) 175, both clean.
 
 ## What is still NOT proven — read before deploying
 

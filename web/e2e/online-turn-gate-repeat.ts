@@ -322,7 +322,8 @@ try {
         // miss is reported here and only fails the run if NO heavy reveal was ever exercised.
         if (offered > 0 && !grew) console.log(`    turn ${turn}: WARNING — could not paint the offered Bloom`);
         if (grew) heavy = true;
-        if (!grew) await cancelPaint(acting);
+        // Only when something was being painted: with nothing to step back from, Escape opens the pause menu.
+        if (!grew && offered > 0) await cancelPaint(acting);
       }
       if (heavy) heavyReveals++;
       const ended = await endTurnViaPage(acting, 25_000);

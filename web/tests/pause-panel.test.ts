@@ -82,7 +82,7 @@ describe('the pause panel: dark glass, one lead, one pair, one tool row', () => 
     // The two-key rows derive their columns from what is VISIBLE (owner, 2026-10-29: "no orphaned
     // single button that's half the width of regular button"). A fixed `1fr 1fr` is exactly what
     // left a lone key at half width when its neighbour was `[hidden]`; `web/tests/half-width-rows`
-    // holds the rule and `web/e2e/territory-prep.ts` measures it.
+    // holds the rule and the retired browser suite `territory-prep` measures it.
     expect(bodyFor('.gm-pair')).toContain('grid-auto-flow: column');
     expect(bodyFor('.gm-pair')).toContain('grid-auto-columns: 1fr');
     expect(bodyFor('.gm-pair')).not.toContain('grid-template-columns');

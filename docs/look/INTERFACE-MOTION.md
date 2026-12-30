@@ -223,7 +223,7 @@ Reduce motion on, after the pre-game ritual has handed the board over): `before/
 plate's vertical balance was measured, not eyeballed — at 390x844 the plate went 492 → 453px and
 its lockup's centre 54% → 58% of the frame; at 1280x800, 489 → 450px and 51% → 56%. The two quiet
 ways out now share one row, which is where the height came from, so the plate covers LESS board
-than before and still never scrolls. The doorway itself is pinned by `web/e2e/play-menu.ts`, which
+than before and still never scrolls. The doorway itself is pinned by `web/e2e/play-menu.ts` (retired; in git history), which
 waits for `data-ix-state="open"` rather than for "not hidden".
 
 ## Files
@@ -234,7 +234,7 @@ waits for `data-ix-state="open"` rather than for "not hidden".
 - `web/src/online/living-territory.ts` / `-css.ts` — the menu ↔ Territory handoff and its skin.
 - `web/tests/interface-motion.test.ts`, `web/tests/screen-motion.test.ts` — the contract.
 - `web/src/main.ts` — `arriveScreen`, `openSheetNow`, `openPlayMenu`, `showScreen`, `presentResult`.
-- `web/e2e/play-menu.ts` — the doorway measured as a settled surface at 360x640 and 390x844.
+- `web/e2e/play-menu.ts` (retired; in git history) — the doorway measured as a settled surface at 360x640 and 390x844.
 - `web/e2e/screen-motion.ts` — every screen change, its direction, its stagger, and Reduce motion.
 - `web/e2e/living-territory.ts` — the no-jump frame, the return, and the camera rule.
 - `web/e2e/motion-strip.ts` — the filmstrip in `docs/screens/motion/`.

@@ -7,7 +7,7 @@
 //      or the match ends.
 //
 // The decisions are pure here, with no DOM and no timers: the entry's paint path is measured in
-// `web/e2e/menu-territory.ts` against a real page at 390x844. The clock is driven by an injected
+// The retired browser suite `menu-territory` against a real page at 390x844. The clock is driven by an injected
 // `now`, so the interval's start / stop and its change-only writes are asserted without waiting.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { MatchListEntry } from '../../server/src/protocol.js';

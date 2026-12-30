@@ -271,7 +271,8 @@ docs/online/WORLD-MAP.md: the key stays hidden until the endpoint answers).
   settings-visual, accounts-email, pwa-viewport-layout, and (2026-12-13) menu-profile: the profile
   sheet at eight sizes. It was run by hand only, and had gone out of date without anyone noticing
   (it still expected six lines after the Skin line made seven, while the sheet had started to scroll
-  on the smallest phones).
+  on the smallest phones). Since 2026-12-30 also seven two-player suites that were run by hand only: online-invite-flow,
+  online-find-opponent-states, online-finish-parity, online-turn-gate, online-turn-gate-repeat, online-polish-edge, live-reconnect.
 
 ### A push that changes only Content Studio files runs only the studio's checks (owner, 2026-12-03)
 
@@ -347,7 +348,14 @@ workflow (it re-checked and re-built the same commit and nobody used its artifac
 `npm run check` of the locked `futa0.4` branch inside every deploy (~9 minutes, re-testing an unchanged
 commit). Stale browser suites written for removed UI were deleted (territory-growth,
 territory-resilience, territory-challenge-tap, world-pan); timing probes that are too noisy to gate a
-deploy stay as hand-run tools (territory-fog, territory-keys, territory-prep, territory-smooth).
+deploy stay as hand-run tools (territory-smooth). On 2026-12-30 every by-hand suite was run: the ones still
+about today's game were repaired, and 47 written for screens or rules since changed were removed (they are
+in git history).
+
+**The by-hand suites worth running** when you touch their subject: `menu-fit` (every menu size), `pause-panel`,
+`replay-offline`, `sound-bank` (0.4 build), `territory-smooth`, `long-sitting` (memory; `DPR=`, `GAMES=`).
+The online ones (`online-invite-flow`, `online-find-opponent-states`, `online-finish-parity`,
+`online-turn-gate`, `online-turn-gate-repeat`, `online-polish-edge`, `live-reconnect`) run in Extra.
 
 ## Launch checks against the real site (2026-11-23, by hand)
 

@@ -11,7 +11,7 @@
 //   2. THE VIEW WAS NULL. `open()` drops the view so a fresh visit re-frames; the re-frame only
 //      happened inside `paint()`, and `paint()` is SKIPPED when the world has not changed. Second
 //      visit: `this.box === null`, and `set`/`zoom`/`toggleZoom`/the pan all guard on it — wheel and
-//      double-tap dead, the map still showing yesterday's viewBox (see web/e2e/territory-zoom.ts).
+//      double-tap dead, the map still showing yesterday's viewBox (see the retired browser suite `territory-zoom`).
 //
 // These are the pure decisions the gesture code makes, so they are tested as numbers: the anchor of
 // a zoom, one zoom step, the clamp, and which tracked pointers a new event proves are gone. The

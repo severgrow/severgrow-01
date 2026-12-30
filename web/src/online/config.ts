@@ -9,7 +9,7 @@ const buildEnv = (): Record<string, string | undefined> | undefined =>
 
 /**
  * The deployed duel API base, resolved from a build's env bag. Pure, so the resolution itself can be
- * pinned by a unit test (the built-bundle half is checked by `web/e2e/seeds-campaign-33.ts`).
+ * pinned by a unit test (the built-bundle half is checked by the retired browser suite `seeds-campaign-33`).
  */
 export const duelApiUrlFrom = (env: Record<string, string | undefined> | undefined): string | null => {
   const raw = env?.VITE_DUEL_API_URL?.trim();

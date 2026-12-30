@@ -436,9 +436,8 @@ when you ask for it, by name.**
 - e2e scripts whose **default** target is the deployed `/futa0.5/` site (whose bundle bakes the real
   Edge API) stop with `SKIPPED … (exit 3)` unless the target is loopback or the opt-in is set:
   `web/e2e/online-live-ping-latency.ts`, `online-live-smoothness.ts`, `online-device-matrix.ts`,
-  `offline-vs-online-audit.ts`, `online-live-proof.ts`, `online-ux-walk.ts`,
-  `online-lobby-overlay.ts`. (`online-ux-local.ts` sets `BASE_URL=http://127.0.0.1:…` first, so the
-  local walk stays free.)
+  `offline-vs-online-audit.ts`, `online-live-proof.ts`,
+  `online-lobby-overlay.ts`.
 - `server/scripts/online-soak.ts` and `server/scripts/load-test.ts` are guarded the same way;
   `server/scripts/online-simulation.ts` already needs `--live`.
 - `server/scripts/hosting-spike.ts` and every `src/sim/*` script are pure local CPU.

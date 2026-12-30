@@ -7,7 +7,7 @@
 // The result plate may cover the board ONLY once the board has applied and settled the move that
 // decided the match. That decision is a pure function (`boardHasSettled`), so it is pinned here
 // without a browser; the browser proof (a real two-seat duel, ordering asserted) is
-// `web/e2e/final-move-before-card.ts`.
+// the retired browser suite `final-move-before-card`.
 import { describe, expect, it } from 'vitest';
 import { newGame, viewFor } from '../../src/engine/index.js';
 import type { Event } from '../../src/engine/index.js';

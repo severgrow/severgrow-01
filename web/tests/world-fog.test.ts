@@ -5,7 +5,7 @@
 // overlay. These tests guard the pieces that make that work, and the two rules that keep it
 // harmless: it is paused while the map moves, and Reduce motion gets the settled map instantly.
 //
-// `web/e2e/territory-fog.ts` measures the same thing in a real browser, mid-transition.
+// The retired browser suite `territory-fog` measures the same thing in a real browser, mid-transition.
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';

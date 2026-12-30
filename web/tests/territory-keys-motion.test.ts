@@ -21,7 +21,7 @@
 //      screen, is pre-promoted with `will-change`, and `setKeys` only writes attributes and one
 //      class. No forced layout, no rAF, no timer before the first animated frame.
 //
-// The built page is measured by web/e2e/territory-keys.ts (per-frame opacity, press delays,
+// The built page was measured by the retired browser suite `territory-keys` (per-frame opacity, press delays,
 // repeat runs, reduce motion, a filmstrip). This file guards the source so a rename or a stray
 // override fails `npm run check` instead of the next visual pass.
 import { readFileSync } from 'node:fs';

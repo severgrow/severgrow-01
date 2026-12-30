@@ -34,7 +34,7 @@
  * 393x852 (iPhone 15 Pro, cockpit BELOW the board).
  *
  *   CHANNEL=futa04 npm run web:build && npx tsx web/e2e/room-light.ts
- *   ROOM_WEBKIT=1 npx tsx web/e2e/room-light-ios.ts      (the same checks in WebKit)
+ *   ROOM_WEBKIT=1 npx tsx web/e2e/room-light.ts          (the same checks in WebKit)
  *
  * Screenshots land in docs/screens/room-light/ for the owner.
  */

@@ -13,7 +13,7 @@
 // fills the row, two split it, three split it in three — and no selector has to know the count.
 //
 // This file guards the SHAPE in the source, so a later "tidy" back to `1fr 1fr` fails `npm run
-// check` instead of the next visual pass. `web/e2e/territory-prep.ts` measures the built rows at
+// check` instead of the next visual pass. The retired browser suite `territory-prep` measures the built rows at
 // 320x568, 390x844 and 1280x800 in every state the app can actually put them in.
 import { describe, expect, it } from 'vitest';
 import { styleSource } from './helpers/style-source.js';

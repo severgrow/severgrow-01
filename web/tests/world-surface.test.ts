@@ -16,7 +16,7 @@
 // inside it could only ever rise above the background, never above the app.
 // `tests/grain-on-top.test.ts` owns the layering rule; this file owns the surface.
 //
-// `web/e2e/world-map-header.ts` measures the built page, pixels included. This test guards the CSS
+// The retired browser suite `world-map-header` measures the built page, pixels included. This test guards the CSS
 // that produces it, so a rename or a stray override fails `npm run check` immediately instead of
 // waiting for the next visual pass.
 import { readFileSync } from 'node:fs';

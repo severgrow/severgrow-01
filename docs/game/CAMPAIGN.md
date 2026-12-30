@@ -362,7 +362,7 @@ Second clarity pass (2026-10-17, after the objective landed):
 
 Tests: `web/tests/onboarding.test.ts` pins the curve and the silence; `web/e2e/onboarding.ts` drives
 Level 1 on a 390×844 phone and a 1280×800 desktop (window content, level kicker, board padding, lit
-hexes, quieted controls, no lottery); `web/e2e/campaign-levels.ts` plays 1-10 through the menu and
+hexes, quieted controls, no lottery); `web/e2e/campaign-levels.ts` (retired; in git history) plays 1-10 through the menu and
 checks the recap after each win.
 
 **Where the Fruit/Strengthen "first tip" went.** The dock tip stays inside the Help sheet, as it
@@ -373,7 +373,7 @@ lesson. The sheet's "Learn to play" page still carries the long explanations.
 
 #### Played end to end, and what that exposed (2026-10-17)
 
-`web/e2e/campaign-levels.ts` plays **levels 1-10 through the real menu**, one after another, with the
+`web/e2e/campaign-levels.ts` (retired; in git history) plays **levels 1-10 through the real menu**, one after another, with the
 engine's own strongest chooser on the player's side: every level opens, every level finishes with a
 win, the finish card offers "Next level", and **level 11 carries on the 37-hex board with no guidance**.
 That is the whole onboarding journey, proved on the product channel and on `/2`.
@@ -963,5 +963,5 @@ Reading:
 | `web/tests/campaign-save.test.ts` | progress saves/restores; an unfinished campaign match resumes as its level; existing classic (and legacy) saves still decode |
 | `web/tests/campaign-flow.test.ts` | a replay never moves the place; the entry ignores a replay save; the Tutorial is the campaign's own levels 1-9 by reference and leaves progress byte-identical; the entry/sheet/save wiring |
 | `web/tests/finish-card.test.ts` | which action leads the finish card in every mode, including a replay (Back to levels) and a tutorial (Back to Tutorial) |
-| `web/e2e/campaign-shots.ts` | the browser flow at 360x640 and 390x844: menu → campaign → level on its own seed and board → resume on reload → win unlocks the next → tile states, reading sizes, no clipping, screenshots |
-| `web/e2e/level-flow.ts` | the browser flow of the return path: finish level 23, open the list on the place, replay level 1, keep the place, refuse to resume the replay save, and the Settings → Tutorial round trip (screenshots in `/tmp/levelflow`) |
+| `web/e2e/campaign-shots.ts` (retired; in git history) | the browser flow at 360x640 and 390x844: menu → campaign → level on its own seed and board → resume on reload → win unlocks the next → tile states, reading sizes, no clipping, screenshots |
+| `web/e2e/level-flow.ts` (retired; in git history) | the browser flow of the return path: finish level 23, open the list on the place, replay level 1, keep the place, refuse to resume the replay save, and the Settings → Tutorial round trip (screenshots in `/tmp/levelflow`) |

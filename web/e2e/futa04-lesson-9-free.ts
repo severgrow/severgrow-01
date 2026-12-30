@@ -97,7 +97,7 @@ const open = async (browser: Browser): Promise<{ page: Page; errors: string[] }>
     // `const fn = () => …`) with its `__name(fn, "fn")` helper. When such a function is handed to
     // `page.evaluate` it is injected as SOURCE, so the helper must exist on the page or the observer
     // below dies with "ReferenceError: __name is not defined". Same workaround as
-    // web/e2e/ritual-from-level-10.ts. The assignment itself is an inline arrow argument, which the
+    // the retired browser suite `ritual-from-level-10`. The assignment itself is an inline arrow argument, which the
     // transform never wraps — so it cannot recurse.
     (window as unknown as { __name?: (f: unknown) => unknown }).__name = (f) => f;
     localStorage.setItem(`${prefix}severgrow.settings.v1`, s);

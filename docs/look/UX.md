@@ -483,7 +483,7 @@ plain bold text, never shaped like buttons.
   highlights, taps and the game session.
 - `web/src/ui/` drawing and effects: board (SVG), icons, sound, the bot worker client.
 - `web/src/main.ts` ties it together; `web/src/style.css` holds the looks.
-- `web/e2e/smoke.ts` plays the page in a real browser and saves the
+- `web/e2e/smoke.ts` (retired; in git history) plays the page in a real browser and saves the
   screenshots in `docs/screens/`.
 
 ## UX pass (after the Seed A/B test)
@@ -623,7 +623,7 @@ same sequence slower.
 - **Reduce motion:** one plain fade. **Effects Low:** no shake, flash or zoom.
 - Photosensitivity: the old cut "flash" (a full-strength ring for half a second) is gone; the
   remaining soft rings are at most 35% and at most 3 a second.
-- Frames: `npx tsx web/e2e/cut-filmstrip.ts` saves frames at 0, 100, 220, 400, 700, 1000, 1400
+- Frames: `npx tsx web/e2e/cut-filmstrip.ts` (retired; in git history) saves frames at 0, 100, 220, 400, 700, 1000, 1400
   and 1800ms with a contact sheet per tier and variant (`docs/screens/overhaul/cut/`).
 
 ## UI overhaul, Part 3: eye candy
@@ -667,7 +667,7 @@ piece stops with Reduce motion. Decisions are pure and tested (`web/src/logic/ca
   A throw never asks for a confirmation (only throwing your last card can). Undo stays until the throw.
 - The opponent's empty turn is quick: about **400ms** at Normal speed (measured 343-422ms on the
   test phone size), scaled by the Speed setting. Logic: `web/src/logic/emptyturn.ts`; browser
-  check: `web/e2e/emptyturn.ts`.
+  check: `web/e2e/emptyturn.ts` (retired; in git history).
 
 ## Seed removal and Fruit cards (v0.6), Step 4: Fruit cards on the page
 
@@ -692,7 +692,7 @@ piece stops with Reduce motion. Decisions are pure and tested (`web/src/logic/ca
   is respected (Speed, Reduce motion, Effects, sound, vibration). The opponent's is calmer: no
   banner, a caption "Opponent used a Fruit card on your 9"; taking one from the throw pile says
   "Opponent took the Fruit card".
-- Checked by `web/tests/fruitcard.test.ts` and the browser test `web/e2e/fruitcards.ts`
+- Checked by `web/tests/fruitcard.test.ts` and the browser test `web/e2e/fruitcards.ts` (retired; in git history)
   (27 checks, touch and mouse, including a whole game and a full hand at 360px with no sideways scroll); screenshots in
   `docs/screens/fruit-cards/`.
 
