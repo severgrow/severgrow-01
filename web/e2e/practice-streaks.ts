@@ -347,6 +347,50 @@ try {
     await p.close();
   }
 
+  {
+    // An unfinished game is asked about, never thrown away (menu/practice-ask.ts): the page dies mid-game, the player
+    // comes back, and the key offers that same game; only "New" ends it and its streak.
+    const p = await browser.newPage({ viewport: { width: 390, height: 844 }, hasTouch: true });
+    await prepare(p, true);
+    const mine = "(() => { const s = window.__severgrow?.state?.(); return !!s && !window.__severgrow.busy() && s.turnPlayer === 0 && s.phase === 'DRAW'; })()";
+    const deal = async () => JSON.parse(await p.evaluate("(() => { const s = window.__severgrow.state(); return JSON.stringify({ seed: s.seed, hands: s.hands, moves: s.history.length }); })()") as string) as { seed: number; hands: unknown; moves: number };
+    const back = async () => { await p.reload({ waitUntil: 'domcontentloaded' }); await openPractice(p); };
+    await openPractice(p);
+    await p.click('.difficulty-tile[data-difficulty="hard"]');
+    await p.waitForFunction(mine, undefined, { timeout: WAIT });
+    await p.evaluate("(() => { const h = window.__severgrow; h.playFor(h.legal()[0], 0); })()");
+    await p.waitForFunction("(() => !window.__severgrow.busy())()", undefined, { timeout: WAIT });
+    const left = await deal();
+    await back();
+    const streak = async () => (await measure(p)).find((k) => k.tier === 'hard')!.current;
+    const before = await streak();
+    await p.click('.difficulty-tile[data-difficulty="medium"]');
+    await p.waitForSelector('#sheet-practice-ask:not([hidden])');
+    assert.deepEqual(await p.locator('#sheet-practice-ask').evaluate((el) => ['psa-title', 'psa-body', 'psa-resume', 'psa-start'].map((id) => el.querySelector(`#${id}`)!.textContent)),
+      ['Your Hard game is unfinished.', 'A new game ends it.', 'Continue Hard', 'New Medium game']);
+    await p.waitForTimeout(500);
+    await p.screenshot({ path: `${out}/ask-${ios ? 'webkit' : 'chromium'}.png` });
+    await p.click('#sheet-practice-ask [data-close]');
+    assert.equal(await streak(), before, 'closing the question changes nothing');
+    await p.click('.difficulty-tile[data-difficulty="hard"]');
+    await p.click('#psa-resume');
+    await p.waitForFunction('(() => !!window.__severgrow.state())()', undefined, { timeout: WAIT });
+    assert.deepEqual(await deal(), left, 'the same game comes back, card for card');
+    await back();
+    await p.click('.difficulty-tile[data-difficulty="hard"]');
+    await p.click('#psa-start');
+    await p.waitForFunction(`(() => { const s = window.__severgrow.state(); return !!s && s.seed !== ${left.seed}; })()`, undefined, { timeout: WAIT });
+    // Read from the device: a reload would seed this suite's own numbers again.
+    const kept = JSON.parse(await p.evaluate("(() => Object.values(localStorage).find((v) => v.startsWith('{\"v\":1,\"players\"')) ?? 'null')()") as string) as { players: Record<string, { tiers: { hard: { current: number } } }> };
+    assert.equal(kept.players[PLAYER]!.tiers.hard.current, 0, 'a new game ends the old one and its streak');
+    await back();
+    await p.click('.difficulty-tile[data-difficulty="easy"]'); // the new game has no move of the player's yet: nothing to ask
+    await p.waitForFunction('(() => !!window.__severgrow.state())()', undefined, { timeout: WAIT });
+    assert(!(await p.locator('#sheet-practice-ask').isVisible()), 'an untouched game is not asked about');
+    console.log('PASS', ios ? 'webkit' : 'chromium', 'an unfinished game is asked about, continued card for card, and ended only by "New"');
+    await p.close();
+  }
+
   // The signed-in profile: Blitz streak as the online row's key tile, and Achievements x/x.
   const p = await browser.newPage({ viewport: { width: 390, height: 844 }, hasTouch: true });
   await prepare(p, true);

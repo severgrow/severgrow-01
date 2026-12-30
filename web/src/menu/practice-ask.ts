@@ -10,15 +10,20 @@ import { SAVE_KEY, decodeSave } from '../logic/persist.js';
 const HUMAN = 0;
 export type UnfinishedGame = { readonly kind: 'practice' | 'facedown'; readonly name: string };
 
+/** A tier as it is written in a sentence. `pro` is the Blitz key's own id (blitz/practice.ts). */
+export const tierName = (id: string | undefined): string | null => {
+  const label = id === 'pro' ? PRACTICE_ASK.blitz : id ? difficultyById(id)?.label : undefined;
+  return label ? label.charAt(0) + label.slice(1).toLowerCase() : null;
+};
+
 /** The unfinished game in the save, once the player has made a move in it. */
 export const unfinishedGame = (raw: string | null): UnfinishedGame | null => {
   const saved = decodeSave<{ tutorial?: unknown }>(raw);
   if (!saved || saved.state.phase === 'GAME_OVER' || saved.coach?.tutorial) return null;
   if (!(saved.state.history ?? []).some((e) => 'player' in e && e.player === HUMAN)) return null;
   if (isFaceDown(saved.state)) return { kind: 'facedown', name: PRACTICE_ASK.faceDown };
-  if (saved.blitz) return { kind: 'practice', name: PRACTICE_ASK.blitz };
-  const label = saved.difficulty && difficultyById(saved.difficulty)?.label;
-  return label ? { kind: 'practice', name: label.charAt(0) + label.slice(1).toLowerCase() } : null;
+  const name = tierName(saved.blitz ? 'pro' : saved.difficulty);
+  return name ? { kind: 'practice', name } : null;
 };
 
 /** Face Down's own key goes straight back into its own game (face-down/index.ts). */
@@ -44,11 +49,10 @@ export const mountPracticeAsk = (hooks: PracticeAskHooks): void => {
     e.preventDefault();
     e.stopImmediatePropagation();
     tapped = key;
-    const next = (key.textContent ?? '').trim();
     $('psa-title').textContent = PRACTICE_ASK.title(saved!.name);
     $('psa-body').textContent = PRACTICE_ASK.body;
     $('psa-resume').textContent = PRACTICE_ASK.resume(saved!.name);
-    $('psa-start').textContent = PRACTICE_ASK.start(next.charAt(0) + next.slice(1).toLowerCase());
+    $('psa-start').textContent = PRACTICE_ASK.start(tierName(key.dataset.difficulty) ?? PRACTICE_ASK.faceDown);
     hooks.sheet('sheet-practice-ask');
     $('psa-resume').focus();
   }, true);

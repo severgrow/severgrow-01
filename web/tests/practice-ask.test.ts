@@ -6,7 +6,7 @@ import { apply, legalActions, legalActionsForState, newGame } from '../../src/en
 import type { Action, State } from '../../src/engine/index.js';
 import { applyFace, openFaceDown, viewFace } from '../../src/facedown/index.js';
 import { encodeSave } from '../src/logic/persist.js';
-import { asksFor, unfinishedGame } from '../src/menu/practice-ask.js';
+import { asksFor, tierName, unfinishedGame } from '../src/menu/practice-ask.js';
 
 /** `n` first-legal moves of a game (the same player opens every seed the same way). */
 const played = (seed: number, n: number): Action[] => {
@@ -51,5 +51,8 @@ describe('which keys ask', () => {
     expect(asksFor('facedown', practice)).toBe(true);
     expect(asksFor('facedown', down)).toBe(false);
     expect(asksFor('practice', null)).toBe(false);
+  });
+  it('names the game by its tier, never by the numbers painted on its key', () => {
+    expect(['easy', 'medium', 'hard', 'pro', undefined].map(tierName)).toEqual(['Easy', 'Medium', 'Hard', 'Blitz', null]);
   });
 });

@@ -4,7 +4,7 @@ import {extname,resolve,sep} from 'node:path';
 import type {AddressInfo} from 'node:net';
 /** Serve the same built product at its real route boundaries, with no remote service. */
 export const productFixture=async(options:{offlineApiPort?:number}={})=>{
-  const root=resolve(process.env.FUTA_DIST??'web/dist');
+  const root=resolve(process.env.FUTA_DIST??process.env.FUTA_OUT??'web/dist');
   const types:Record<string,string>={'.html':'text/html','.js':'text/javascript','.css':'text/css','.json':'application/json',
     '.png':'image/png','.webp':'image/webp','.svg':'image/svg+xml','.woff2':'font/woff2','.webmanifest':'application/manifest+json'};
   let documents:Promise<void>|null=null;
