@@ -11,6 +11,8 @@
 //   6. The module never moves history by itself (release gate, 2026-12-04): a page load that starts
 //      just as a sheet closes by its own key is never cancelled, and a reload with a sheet open loads
 //      the page once (it used to step back to drop its guard, which did both).
+//   7. The page refreshed while it is still starting: the next one opens (2026-12-30: on the iPhone's
+//      engine it froze for good, about one time in five; web/build/no-paused-module.ts).
 //
 // It serves web/dist as built (CI hands it the futa05-sphere build). To build one first:
 //   FUTA_BUILD=1 node --import tsx web/e2e/back-gesture.ts      (back-gesture-ios.ts for the iPhone engine)
@@ -275,8 +277,30 @@ try {
     check('no history move: no page errors', errors.length === 0, errors.join(' | '));
     await close();
   }
+
+  // ---- 7. a refresh in the middle of the start ----
+  {
+    let opened = 0; const rounds = 24, why: string[] = [];
+    for (let tab = 0; tab < 4; tab++) {
+      const context = await browser.newContext({ viewport: { width: 390, height: 844 } });
+      await playedBefore(context);
+      const page = await context.newPage();
+      const ready = () => page.waitForFunction('!!window.__severgrow?.ready?.()', undefined, { timeout: 15_000 });
+      try {
+        await page.goto(`${origin}/`, { waitUntil: 'domcontentloaded' }); await ready();
+        for (let i = 0; i < rounds / 4; i++) {
+          // A load cut short by the next one is reported as an error now and then; what counts is that the game opens.
+          await page.reload({ waitUntil: 'domcontentloaded', timeout: 15_000 }).catch(() => undefined);
+          await page.goto(`${origin}/`, { waitUntil: 'domcontentloaded', timeout: 15_000 }).catch(() => undefined); await ready();
+          opened++;
+        }
+      } catch (e) { why.push(`${page.url()}: ${String(e).split('\n')[0]}`); /* this tab opens nothing more */ }
+      await Promise.race([context.close(), wait(5_000)]);
+    }
+    check('refreshed twice in a row, the page opens every time', opened === rounds, `${opened} of ${rounds}${why.length ? `; ${why.join(' | ')}` : ''}`);
+  }
 } finally {
-  await browser.close();
+  await Promise.race([browser.close(), wait(5_000)]);
   server.close();
 }
 

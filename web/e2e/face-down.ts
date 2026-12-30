@@ -210,6 +210,10 @@ const parts: Record<string, () => Promise<void>> = {
     await q.locator('#levels .btn:visible').first().waitFor();
     await q.waitForTimeout(500);
     await q.locator('#levels .btn:visible').first().click();
+    // The Face Down match is unfinished, so the key asks first (menu/practice-ask.ts, 2026-12-30).
+    check('a Practice key asks before it ends an unfinished Face Down match', await q.locator('#psa-title').innerText({ timeout: 10_000 }) === 'Your Face Down game is unfinished.');
+    await q.waitForTimeout(500);
+    await q.click('#psa-start');
     await settled(q);
     const plain = await state(q);
     check('an ordinary Practice match afterwards is ordinary', !!plain && !('faceDown' in plain));

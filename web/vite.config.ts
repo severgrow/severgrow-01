@@ -8,6 +8,7 @@ import { writeDeleteAccountPage, writePrivacyPage, writeTermsPage } from './buil
 import { inlineCss } from './build/inline-css.js';
 import { entryFile, inlineStarter, launchPreloads } from './build/launch-preload.js';
 import { inlineAsset } from './build/inline-assets.js';
+import { noPausedModule } from './build/no-paused-module.js';
 import { offlineList } from './build/offline-list.js';
 import { contentVersion, versionHeadAssets, versionManifestIcons } from './build-asset-versions.js';
 import { duelApiUrlFrom, duelRegionFrom } from './src/online/config.js';
@@ -52,7 +53,7 @@ export default defineConfig({
   define: { __CHANNEL__: JSON.stringify(buildChannel()) },
   // Feature stylesheets (`import css from './x.css?inline'`): exact text in dev, minified with their
   // vendor prefixes as written in the build (web/build/inline-css.ts).
-  plugins: [inlineCss(), { name: 'futasaku-preview-icons', transformIndexHtml: { order: 'pre', handler(html) {
+  plugins: [inlineCss(), noPausedModule(), { name: 'futasaku-preview-icons', transformIndexHtml: { order: 'pre', handler(html) {
     const modern = process.env.CHANNEL === 'futa04' || process.env.CHANNEL === 'futa-test'
       || process.env.CHANNEL === 'futa05' || !process.env.CHANNEL;
     // The product menu is now usable before the module runs (see the "FIRST PAINT" block in

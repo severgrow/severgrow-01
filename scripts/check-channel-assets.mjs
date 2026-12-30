@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { readdirSync, readFileSync, existsSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { runInNewContext } from 'node:vm';
+import { parseAst } from 'rolldown/parseAst';
 const channel = process.env.CHANNEL ?? 'futa04';
 const dir = process.env.BUILD_DIR ?? 'web/dist';
 const names = readdirSync(`${dir}/assets`);
@@ -126,6 +127,17 @@ if (channel === 'futa04' || channel === 'futa05') {
   const entry = sandbox.__entryOf(html);
   assert(entry, 'the offline worker cannot find this build\'s entry script in index.html');
   assert(existsSync(`${dir}/${entry}`), `the entry the offline worker reads (${entry}) is not in the build`);
+}
+
+// NO FILE PAUSES HALF WAY (2026-12-30, web/build/no-paused-module.ts): a page refreshed while its main file waited
+// in the middle froze the next page for good on the iPhone's engine. No script may wait outside a function.
+{
+  const waits = (n) => !!n && typeof n === 'object' && (Array.isArray(n) ? n.some(waits)
+    : !/Function|MethodDefinition|PropertyDefinition|StaticBlock/.test(n.type ?? '') && (n.type === 'AwaitExpression' || Object.values(n).some(waits)));
+  for (const file of names.filter(n => n.endsWith('.js'))) {
+    const code = readFileSync(`${dir}/assets/${file}`, 'utf8');
+    assert(!/\bawait\b/.test(code) || !waits(parseAst(code).body), `${file} waits outside every function: a refresh at that moment freezes the next page on an iPhone`);
+  }
 }
 
 // WHAT THE PAGE ASKS FOR EARLY IS REAL CODE, AND ALL OF IT (2026-12-13). The page asks early for the
