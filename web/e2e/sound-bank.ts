@@ -14,6 +14,7 @@ import type { Page } from 'playwright-core';
 import { servePreview } from './helpers/preview-port.js';
 import { assertDistChannel } from './helpers/dist-channel.js';
 import { openMenuEntry } from './helpers/menu-nav.js';
+import { playedBefore } from './helpers/played-before.js';
 
 const { server, url: BASE } = await servePreview(4197, { logLevel: 'silent' });
 const browser = await chromium.launch({ ...(process.env.PW_CHROMIUM ? { executablePath: process.env.PW_CHROMIUM } : {}), args: ['--no-sandbox'] });
@@ -72,6 +73,7 @@ const seeded = (sound: boolean) => async (page: Page) => {
     // awake on purpose).
     for (const prefix of ['', 'main2:', 'futa04:', 'futa05:']) localStorage.setItem(`${prefix}music.on`, '0');
   }, { sound, soundOn: sound, soundChosenAt: 4102444800000, music: false, coach: false, autoSkip: false, reduceMotion: false, speed: 'normal', vibration: false } as const);
+  await playedBefore(page); // after the clear above: a new player's PLAY has no Practice yet
 };
 
 const counters = (page: Page): Promise<Counters> => page.evaluate(() => ({ ...(window as unknown as { __sb: Counters }).__sb }));
@@ -196,8 +198,9 @@ try {
     Object.defineProperty(document, 'hidden', { configurable: true, value: true });
     document.dispatchEvent(new Event('visibilitychange'));
   });
-  await page.waitForTimeout(80);
-  assert.equal((await bank(page))?.state, 'suspended', 'a hidden document suspends the AudioContext');
+  // The sound fades for HIDE_FADE_MS + 40 ms (100) first: a wave cut on the spot is a click (owner, 2026-12-24).
+  await page.waitForFunction(() => (window as any).__severgrow.soundBank()?.state === 'suspended', undefined, { timeout: 1_000, polling: 20 })
+    .catch(() => assert.fail('a hidden document suspends the AudioContext within a second'));
   await page.evaluate(() => {
     Object.defineProperty(document, 'hidden', { configurable: true, value: false });
     document.dispatchEvent(new Event('visibilitychange'));

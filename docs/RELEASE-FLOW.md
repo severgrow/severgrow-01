@@ -307,7 +307,7 @@ Wire them once those are reliable; never by loosening the checks.
 their own workflow (`.github/workflows/slow-checks.yml`), on every push to `futa0.5-online` and to a
 `release/**` branch: the result card's fit (`finish-fit`, campaign and classic), the result card's
 Planet (`endgame-planet`), `performance-lifecycle`, `performance-offline-soak` (six games), `motion-cost`
-and `screen-motion`. They take up to an hour, so they do **not** hold /test back: Publish still waits
+`screen-motion`, and (2026-12-30) `sound-bank`. They take up to an hour, so they do **not** hold /test back: Publish still waits
 for CI alone. Read them before a promote: a red Slow check on the release commit is looked into
 first, and the measurements they upload (`slow-*` artifacts: the lifecycle, soak and effect-cost
 numbers) are what gets compared with `docs/PERFORMANCE-RELIABILITY-2026-11.md`. GitHub's machines
@@ -353,7 +353,7 @@ about today's game were repaired, and 47 written for screens or rules since chan
 in git history).
 
 **The by-hand suites worth running** when you touch their subject: `menu-fit` (every menu size), `pause-panel`,
-`replay-offline`, `sound-bank` (0.4 build), `territory-smooth`, `long-sitting` (memory; `DPR=`, `GAMES=`).
+`replay-offline`, `territory-smooth`, `long-sitting` (memory; `DPR=`, `GAMES=`).
 The online ones (`online-invite-flow`, `online-find-opponent-states`, `online-finish-parity`,
 `online-turn-gate`, `online-turn-gate-repeat`, `online-polish-edge`, `live-reconnect`) run in Extra.
 

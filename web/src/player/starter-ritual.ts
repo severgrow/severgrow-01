@@ -17,7 +17,6 @@
 //   * `playStarterRitual` has one idempotent resolution: skip, cancel, visibility loss and a new
 //     match can never leave a half-shown overlay or a locked game behind;
 //   * the overlay is static markup, so there is no first-frame creation flicker or layout shift.
-import { letGoWhenDone } from '../ui/loop-handback.js';
 import { OPP } from '../../../src/strings.js';
 import { SUIT_NAMES } from '../../../src/engine/index.js';
 import type { Card } from '../../../src/engine/index.js';
@@ -30,6 +29,7 @@ import { WORDMARK_URL as plainMarkUrl } from './branding.js';
 import backFrameUrl from '../assets/cards/back-frame.webp?url';
 import { createStillness } from './focus-rest.js';
 import { RING_LOCK_AT, emblemParts, ringFitScale, ringReturnFrames, ringRippleFrames, ringTurnFrames } from './ritual-emblem.js';
+import { movementsEnd } from './ritual-wait.js';
 
 /** How long the middle tile must hold still before the deck stops following it. */
 const FOLLOW_STILL_MS = 8 * (1000 / 60);
@@ -1172,7 +1172,7 @@ class StarterRitual {
   private animate(el: Element, frames: Keyframe[], options: KeyframeAnimationOptions): Animation | null {
     if (this.cancelled || this.finished) return null;
     try {
-      const animation = letGoWhenDone(el.animate(frames, { fill: 'both', ...options }), options.fill ?? 'both');
+      const animation = el.animate(frames, { fill: 'both', ...options });
       this.animations.push(animation);
       return animation;
     } catch {
@@ -1181,7 +1181,7 @@ class StarterRitual {
   }
 
   private async playAnimations(animations: (Animation | null)[]): Promise<void> {
-    await Promise.all(animations.map((a) => (a ? a.finished.catch(() => undefined) : Promise.resolve(undefined))));
+    await movementsEnd(animations, (ms) => this.sleep(ms));
   }
 
   private sleep(ms: number): Promise<void> {

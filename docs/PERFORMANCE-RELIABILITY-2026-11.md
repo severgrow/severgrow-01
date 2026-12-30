@@ -4100,6 +4100,20 @@ the engine holds it, on a Mac with memory to spare. **Open: what it holds.** No 
 - What is left, about 50 MB a game in WebKit's own heap, the live game has too. Ruled out by switching each off for five games (Linux): the bot's
   worker, blur/filters/masks and all CSS motion, canvas drawing, Reduce motion, screen density. **Still open.**
 
+**Three reds on b6b0ccc8 (2026-12-30), each in one of that commit's two CI runs and green in the other.**
+- `wander`, walk 3: the opening ritual lay over a Face Down match for 30 s. The ritual waited for `Animation.finished` with no limit, and a
+  browser can leave that open for good (`interface-motion.ts` bounds its windows for that reason). Every movement now has a deadline, its own
+  length and 400 ms (`player/ritual-wait.ts`). Proved with a page whose animations never report: stuck before, 7 to 8 s after; the normal
+  ritual keeps its 4.6 to 5.3 s. **What left the promise open that once is not known**; it did not come back in 30 more walks and 50 rituals.
+- `rotation`, ritual turned at 2.8 s: the dock 3 px to the left of where it should be. Not seen again in 14 runs. **Open.**
+- `win-scene-ios`: the page was closed under the eleventh board of the suite: Linux's WebKit losing a page, below. Two local runs passed.
+The commit had also let go of the ritual's animations. A build that exaggerated it passed all of the above, so it was not the cause, but it had
+no measured gain either and is out again.
+
+**The moves and the rest, 2026-12-30** (against d9d72fbb, turn about, `/`; longest task in ms, two runs each): Blast 154/266 against 137/212, Bomb
+115/143 against 103/170, Huge Cut 119/120 against 135/117, Bloom 93/100 against 104/157, finish 192/249 against 214/183: level. At rest: 0 frames and
+0 uploads on the Planet (also with 3,000 tiles), the board, the sleeping menu and the hidden page.
+
 **Linux's WebKit does lose a page** near 1.5 GB (once at the card of game 6, once at game 7; game 2 alone, 13 runs, never). It is the same trap in the
 library as before, in a drawing library Apple does not use. Kept as a known fault of that test browser; the gate for a release is the Mac.
 

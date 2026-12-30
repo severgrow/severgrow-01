@@ -36,6 +36,7 @@ jobs:
           - { name: six-game-soak, suite: performance-offline-soak, build: sphere, minutes: 45, set: 'OUT=/tmp/slow/offline-soak.json LABEL=ci' }
           - { name: effect-cost, suite: motion-cost, build: futa04, minutes: 30, set: 'MOTION_OUT=/tmp/slow/motion-cost.json LABEL=ci' }
           - { name: screen-motion, suite: screen-motion, build: futa04, minutes: 30, set: '' }
+          - { name: sound-bank, suite: sound-bank, build: futa04, minutes: 20, set: '' }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
