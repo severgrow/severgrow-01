@@ -70,4 +70,10 @@ describe.skipIf(!enabled)('the match list on real Postgres', () => {
     expect(list.find((m) => m.matchId === finished[0])!.rematch).toBe('theirs');
     expect(list.map((m) => m.matchId)).toHaveLength(10);
   });
+
+  it('a seat in a match cancelled in the same instant is a taken seat, not a broken server', async () => {
+    const a = await guest();
+    expect(await storage.addParticipant({ matchId: '00000000-0000-4000-8000-00000000dead', playerId: a.id, seat: 1, joinedAt: clock, lastSeenAt: clock }))
+      .toMatchObject({ ok: false, code: 'SEAT_TAKEN' });
+  });
 });

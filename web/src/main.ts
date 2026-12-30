@@ -195,6 +195,7 @@ import { mountTestHook } from './app/test-hook.js';
 import { mountTimingReadout } from './app/timing-readout.js';
 import { mountTurnGate } from './app/turn-gate.js';
 import { mountEnhancements } from './app/enhancements.js';
+import { mountPracticeAsk } from './menu/practice-ask.js';
 import { askForNewerWorker, serviceWorkerAllowed } from './platform/platform.js';
 import { isAppShell } from './platform/platform.js';
 import { onTestRoute, handWindowOnRoute } from './switches.js';
@@ -884,6 +885,8 @@ const { continueCampaignMatch, continueGame, continueClassic, savedClassic } = m
   get tutorialReplay() { return tutorialReplay; }, set tutorialReplay(v) { tutorialReplay = v; },
   get watching() { return watching; }, set watching(v) { watching = v; },
 });
+// An unfinished Practice, Blitz or Face Down game is asked about before a new one takes its place (menu/practice-ask.ts).
+mountPracticeAsk({ store, sheet: (id) => sheet(id), resume: () => { closePlayMenu(); continueClassic(); } });
 
 /** The last nudge, tied to the exact position it was computed for (the next move clears it). */
 let undoNudgeShown: (UndoNudge & { state: State }) | null = null;

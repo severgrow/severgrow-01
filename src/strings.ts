@@ -1731,6 +1731,16 @@ export const DELETE_ACCOUNT = Object.freeze({
   ]),
 });
 
+/** Practice, Blitz or Face Down tapped while another of those games is unfinished (web/src/menu/practice-ask.ts). */
+export const PRACTICE_ASK = Object.freeze({
+  title: (saved: string): string => `Your ${saved} game is unfinished.`,
+  body: 'A new game ends it.',
+  resume: (saved: string): string => `Continue ${saved}`,
+  start: (next: string): string => `New ${next} game`,
+  blitz: 'Blitz',
+  faceDown: 'Face Down',
+});
+
 /**
  * Campaign mode. Every word a player reads on the campaign surfaces lives here; the ten level
  * NAMES are level data (`src/campaign/levels.ts`), exactly as the tutorial's lesson lines are.

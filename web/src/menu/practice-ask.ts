@@ -1,0 +1,61 @@
+// AN UNFINISHED GAME IS NEVER THROWN AWAY UNASKED (2026-12-30; the owner's 2026-10-19 rule for levels, now for
+// Practice, Blitz and Face Down, which share one save). A phone that drops the page mid-game leaves the save on the
+// device; before this there was no way back to it, and the next Practice key quietly ended it and its streak.
+// The key asks: continue that game, or start the one tapped. With nothing unfinished a key starts at once.
+import { isFaceDown } from '../../../src/facedown/index.js';
+import { PRACTICE_ASK } from '../../../src/strings.js';
+import { difficultyById } from '../logic/difficulty.js';
+import { SAVE_KEY, decodeSave } from '../logic/persist.js';
+
+const HUMAN = 0;
+export type UnfinishedGame = { readonly kind: 'practice' | 'facedown'; readonly name: string };
+
+/** The unfinished game in the save, once the player has made a move in it. */
+export const unfinishedGame = (raw: string | null): UnfinishedGame | null => {
+  const saved = decodeSave<{ tutorial?: unknown }>(raw);
+  if (!saved || saved.state.phase === 'GAME_OVER' || saved.coach?.tutorial) return null;
+  if (!(saved.state.history ?? []).some((e) => 'player' in e && e.player === HUMAN)) return null;
+  if (isFaceDown(saved.state)) return { kind: 'facedown', name: PRACTICE_ASK.faceDown };
+  if (saved.blitz) return { kind: 'practice', name: PRACTICE_ASK.blitz };
+  const label = saved.difficulty && difficultyById(saved.difficulty)?.label;
+  return label ? { kind: 'practice', name: label.charAt(0) + label.slice(1).toLowerCase() } : null;
+};
+
+/** Face Down's own key goes straight back into its own game (face-down/index.ts). */
+export const asksFor = (key: UnfinishedGame['kind'], saved: UnfinishedGame | null): boolean =>
+  saved !== null && !(key === 'facedown' && saved.kind === 'facedown');
+
+export type PracticeAskHooks = {
+  readonly store: { get: (key: string) => string | null };
+  readonly sheet: (id: string | null) => void;
+  /** Back into the saved game. */
+  readonly resume: () => void;
+};
+
+export const mountPracticeAsk = (hooks: PracticeAskHooks): void => {
+  const $ = (id: string) => document.getElementById(id)!;
+  let tapped: HTMLElement | null = null, sure = false;
+  // Before the key's own handler: the question comes first, and "start" is that same tap let through.
+  document.addEventListener('click', (e) => {
+    const key = (e.target as Element | null)?.closest?.<HTMLElement>('#level-grid .difficulty-tile, #menu-face-down');
+    if (!key || sure) return;
+    const saved = unfinishedGame(hooks.store.get(SAVE_KEY));
+    if (!asksFor(key.id === 'menu-face-down' ? 'facedown' : 'practice', saved)) return;
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    tapped = key;
+    const next = (key.textContent ?? '').trim();
+    $('psa-title').textContent = PRACTICE_ASK.title(saved!.name);
+    $('psa-body').textContent = PRACTICE_ASK.body;
+    $('psa-resume').textContent = PRACTICE_ASK.resume(saved!.name);
+    $('psa-start').textContent = PRACTICE_ASK.start(next.charAt(0) + next.slice(1).toLowerCase());
+    hooks.sheet('sheet-practice-ask');
+    $('psa-resume').focus();
+  }, true);
+  $('psa-resume').addEventListener('click', () => { hooks.sheet(null); hooks.resume(); });
+  $('psa-start').addEventListener('click', () => {
+    hooks.sheet(null);
+    sure = true;
+    try { tapped?.click(); } finally { sure = false; }
+  });
+};

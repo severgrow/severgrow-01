@@ -160,6 +160,9 @@ const rowToMove = (row: PgRow): MoveRecord => ({
 
 const isUniqueViolation = (error: unknown): boolean =>
   typeof error === 'object' && error !== null && (error as { code?: unknown }).code === '23505';
+/** The row this one points at is gone (the host cancelled in the same instant). */
+const isMissingParent = (error: unknown): boolean =>
+  typeof error === 'object' && error !== null && (error as { code?: unknown }).code === '23503';
 
 // ---- replay retention (server/src/retention.ts owns the rule; these are only its two queries) ----
 
@@ -1075,7 +1078,7 @@ export const postgresStorage = (pool: PgPool): Storage => ({
       );
       return { ok: true };
     } catch (error) {
-      if (isUniqueViolation(error)) return { ok: false, code: 'SEAT_TAKEN', reason: 'That seat is taken.' };
+      if (isUniqueViolation(error) || isMissingParent(error)) return { ok: false, code: 'SEAT_TAKEN', reason: 'That seat is taken.' };
       throw error;
     }
   },
