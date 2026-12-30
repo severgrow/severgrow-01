@@ -499,12 +499,14 @@ export const postgresWorldEconomyStore = (pool: PgPool): WorldEconomyStore => {
         const meta = await client.query('select revision from world_meta where version=1');
         return { ok: true, cellId, revision: number(meta.rows[0]?.revision), wallet, replayed: true };
       }
-      // The same serialization point every claim takes.
+      // The tile's own lock comes first: a challenge being sent holds it, so the "busy" question below is
+      // asked after that challenge is saved, never beside it (2026-12-30). Then the map's, as every claim takes
+      // it. A settled duel takes the two in this same order.
+      const held = await client.query('select owner_id from world_claims where cell_id=$1 for update', [cellId]);
       const meta = await client.query('select revision from world_meta where version=1 for update');
       const revision = number(meta.rows[0]?.revision);
       const fail = (code: 'NOT_OWNED' | 'CELL_BUSY' | 'INVALID_CELL'): SellResult => ({ ok: false, code, revision, wallet });
       if (!parseWorldCell(cellId)) return fail('INVALID_CELL');
-      const held = await client.query('select owner_id from world_claims where cell_id=$1', [cellId]);
       if (String(held.rows[0]?.owner_id ?? '') !== playerId) return fail('NOT_OWNED');
       const busySql = (await hasStakeColumn())
         ? "select 1 from world_challenges where (cell_id=$1 or stake_cell_id=$1) and status in ('pending','accepted')"
@@ -625,8 +627,13 @@ export const postgresWorldEconomyStore = (pool: PgPool): WorldEconomyStore => {
           throw Object.assign(new Error('Apply server/migrations/0019_challenge_tile_stake.sql before challenging.'), { code: 'STAKE_COLUMN_MISSING' });
         }
         // `for update` serialises one player's sends: two at once could otherwise both pick the same
-        // free tile as their stake (2026-10-29 abuse pass).
-        const own = await client.query('select cell_id from world_claims where owner_id=$1 order by cell_id for update', [input.challengerId]);
+        // free tile as their stake (2026-10-29 abuse pass). The contested tile is locked with them, all in one
+        // order, so neither side can sell a tile out from under the challenge (2026-12-30).
+        const ground = await client.query(
+          'select cell_id, owner_id from world_claims where owner_id=$1 or cell_id=$2 order by cell_id for update', [input.challengerId, input.cellId]);
+        const contested = ground.rows.find((row) => String(row.cell_id) === input.cellId);
+        if (String(contested?.owner_id ?? '') !== defenderId) return fail('NOT_OWNED');
+        const own = { rows: ground.rows.filter((row) => String(row.owner_id) === input.challengerId) };
         // THE STAKE IS A TILE, NOT SEEDS (owner, 2026-10-29). The nearest own tile, deterministic on
         // ties; no wallet lock, no debit, no ledger row. A tile already staked in an open challenge,
         // or contested by one, backs nothing new (stake.ts).
@@ -743,7 +750,8 @@ export const postgresWorldEconomyStore = (pool: PgPool): WorldEconomyStore => {
 
   async challengesAwaitingSettlement() {
     const { rows } = await pool.query(
-      "select * from world_challenges where status='accepted' and match_id is not null order by created_at asc limit 50",
+      `select c.* from world_challenges c join matches m on m.id = c.match_id
+        where c.status='accepted' and m.status='finished' order by c.created_at asc limit 50`,
     );
     return rows.map(challengeFromRow);
   },

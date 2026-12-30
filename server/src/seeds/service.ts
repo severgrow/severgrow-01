@@ -897,7 +897,11 @@ export class WorldEconomyService {
     if (existing.status !== 'pending') throw new ApiError('CHALLENGE_CLOSED', 'That challenge has closed.');
 
     const matchId = accept ? (await this.createTerritoryMatch(existing.challengerId, player.id, now)).id : null;
-    const result = await this.store.respondChallenge({ id, defenderId: player.id, accept, matchId, now });
+    let linked: string | null = null;
+    const result = await this.store.respondChallenge({ id, defenderId: player.id, accept, matchId, now })
+      .then((r) => { linked = r.ok ? r.challenge.matchId : null; return r; })
+      // The same answer from two devices makes two games and links one: the other was never anyone's.
+      .finally(() => (matchId !== null && linked !== matchId ? this.matches.discardUnplayed(matchId).catch(() => undefined) : undefined));
     if (!result.ok) {
       if (result.code === 'CHALLENGE_NOT_FOUND') throw new ApiError('CHALLENGE_NOT_FOUND', 'That challenge is not yours.');
       throw new ApiError('CHALLENGE_CLOSED', 'That challenge has closed.');

@@ -76,6 +76,9 @@ describe('on the device', () => {
     expect(readVeteran(kv({ 'severgrow.seen': '1' }), 0)).toBe(true);
     expect(readVeteran(kv(), 4)).toBe(true);
     expect(readVeteran(kv({ 'severgrow.online.met.v1': '1' }), 0)).toBe(true);
+    // someone who only ever played friends through their links, before this existed: no level, no game of their own,
+    // no mark of the new kind; only the player the server gave this device (found rehearsing the release, 2026-12-30)
+    expect(readVeteran(kv({ 'severgrow.duel.identity.v1': '{"token":"t","playerId":"p","kind":"guest"}' }), 0)).toBe(true);
   });
   it('blocked storage opens everything: a player is never shut out by a browser setting', () => {
     expect(readVeteran(null, 0)).toBe(true);

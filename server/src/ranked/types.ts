@@ -4,6 +4,7 @@ import { RANKED, afterMatch, pickOpponent } from '../../../src/ranked/rating.js'
 import type { Rated, Searcher } from '../../../src/ranked/rating.js';
 import type { Player } from '../../../src/engine/index.js';
 import type { OnlineGameResult } from '../protocol.js';
+import { SERVER_TURN_ID } from '../ids.js';
 import type { MatchRecord } from '../storage/types.js';
 
 /** One player's record before and after one ranked match. */
@@ -51,7 +52,7 @@ export interface RankedStore {
 }
 
 /** The request id of a turn the server played for somebody who was away (live/service.ts autoplay). */
-export const playedByServer = (requestId: string): boolean => requestId.startsWith('live-auto-');
+export const playedByServer = (requestId: string): boolean => requestId.startsWith(SERVER_TURN_ID);
 
 /** Does a finished ranked match count? */
 export const counts = (r: Pick<OnlineGameResult, 'reason'>, loserPlayed: boolean, ratedToday: number): boolean =>

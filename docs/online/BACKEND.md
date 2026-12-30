@@ -106,7 +106,6 @@ All responses are JSON. Authenticated routes require `Authorization: Bearer <tok
 | --- | --- | --- |
 | GET | `/v1/health` | liveness + the pinned rules version |
 | POST | `/v1/guests` | create a guest identity → `{ player, token }` (token shown once) |
-| POST | `/v1/players/me/upgrade` | upgrade a guest to a permanent account (keeps the id) |
 | GET | `/v1/players/:id/profile` | another player's PUBLIC profile (signed in): `{ displayName, tag, level, tiles, colourId, online: { games, wins, longestStreak } }` (the client resolves `colourId` to the shared palette) |
 | POST | `/v1/matches` | create a match → `{ match: { inviteCode, … }, player: view }` |
 | POST | `/v1/matches/join` | join by `{ inviteCode }` → `{ match, player }` |
@@ -324,6 +323,13 @@ The server only ever sends projections:
 
 Tests fail if any of the seed, the deck order, either hand, `fruitKnown` or an internal history
 field appears in a payload, and if any card id the viewer may not know is present.
+
+**Known limit (2026-12-30).** The deal is made from a 32-bit seed, so there are about four billion
+possible deals. A programmer who knows the (public) shuffle and has seen enough of their own cards could
+try them all on their own computer and learn the whole deck. Nothing in the API gives it away, and it
+does not matter for casual games; it would for prizes. The cure is a secret 128-bit deal made on the
+server, which changes how matches are stored and replayed: an owner decision, wanted before any
+competition with something at stake.
 
 ## Database and RLS
 

@@ -15,7 +15,7 @@ import type { Player } from '../../../src/engine/index.js';
 import { safePublish } from '../broadcast.js';
 import type { MatchBroadcaster } from '../broadcast.js';
 import type { ServerConfig } from '../config.js';
-import { newId, newInviteCode, newSeed } from '../ids.js';
+import { SERVER_TURN_ID, newId, newInviteCode, newSeed } from '../ids.js';
 import type { OnlineGameResult } from '../protocol.js';
 import type { PlayerRecord, MatchRecord, Storage } from '../storage/types.js';
 import { autoDecision, autoPlayTurn, drawnCardFrom } from './autoplay.js';
@@ -364,6 +364,10 @@ export class LiveService {
       const done = { ...ok, newMatchId: created.id };
       await tx.saveChallenge(done);
       return done;
+    }).catch(async (error: unknown) => {
+      // Somebody else's answer won (two devices, a repeated tap): this game was never anyone's.
+      await this.storage.discardUnplayed(created.id).catch(() => undefined);
+      throw error;
     });
     await this.ping(accepted.fromPlayer, { challengeId: c.id, fromName: player.displayName, kind: 'rematch' });
     return { challenge: await this.wire(accepted, player.id, this.now()), liveMatchId: created.id };
@@ -776,7 +780,7 @@ export class LiveService {
           matchId,
           playerId: who.playerId,
           expectedRevision: plan.rev,
-          requestId: `live-auto-${plan.rev}`,
+          requestId: `${SERVER_TURN_ID}${plan.rev}`,
           // "At the deadline": the next deadline is measured from it, so a late check never gifts time.
           now: plan.deadline,
           actions,

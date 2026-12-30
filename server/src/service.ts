@@ -23,7 +23,7 @@ import type { ServerConfig } from './config.js';
 import { assertDisplayName } from './display-name.js';
 import { ApiError, engineCodeToApi } from './errors.js';
 import { playerTag } from '../../src/player-tag.js';
-import { hashToken, newId, newInviteCode, newSeed, newToken, normalizeInviteCode } from './ids.js';
+import { REQUEST_ID, SERVER_TURN_ID, hashToken, newId, newInviteCode, newSeed, newToken, normalizeInviteCode } from './ids.js';
 import { natureName } from './nature-names.js';
 import type {
   MatchListEntry,
@@ -303,21 +303,6 @@ export class MatchService {
     return playerSummary(updated);
   }
 
-  /** The upgrade path: a guest becomes a permanent account without losing its id or its matches. */
-  async upgradePlayer(player: PlayerRecord, displayName: string): Promise<PlayerSummary> {
-    if (typeof displayName !== 'string' || displayName.trim().length < 1 || displayName.length > 40) {
-      throw new ApiError('INVALID_REQUEST', 'Pick a display name of 1 to 40 characters.');
-    }
-    const upgraded: PlayerRecord = {
-      ...player,
-      kind: 'account',
-      displayName: natureName(`${player.id}:${displayName.trim()}`),
-      upgradedAt: this.now(),
-    };
-    await this.storage.updatePlayer(upgraded);
-    return playerSummary(upgraded);
-  }
-
   /** Resolves a bearer token to its player. Never accepts a player id from the client. */
   async authenticate(token: string | null): Promise<PlayerRecord> {
     if (typeof token !== 'string' || token.length < 16) throw new ApiError('UNAUTHORIZED', 'A valid token is required.');
@@ -571,7 +556,8 @@ export class MatchService {
 
     const existing = await this.storage.participantOf(current.id, player.id);
     if (existing) {
-      return { match: await this.summary(current), player: await this.payload(current, existing.seat, []) };
+      const open = await this.finishSeating(current);
+      return { match: await this.summary(open), player: await this.payload(open, existing.seat, []) };
     }
 
     const participants = await this.storage.participantsOf(current.id);
@@ -646,7 +632,19 @@ export class MatchService {
   private async openMatchBetween(playerId: string, otherId: string, except: string): Promise<{ match: MatchRecord; seat: Player } | null> {
     const rows = await this.storage.listMatchesForPlayer(playerId);
     const row = rows.find((r) => r.match.id !== except && r.match.status !== 'finished' && r.opponentId === otherId);
-    return row ? { match: row.match, seat: row.mySeat } : null;
+    return row ? { match: await this.finishSeating(row.match), seat: row.mySeat } : null;
+  }
+
+  /**
+   * A seat was taken but the match never started (the server stopped between the two writes): both players
+   * would wait for each other for good, and one-game-per-pair would send them back here every time. The next
+   * request about it, from either of them, starts it (2026-12-30).
+   */
+  private async finishSeating(match: MatchRecord): Promise<MatchRecord> {
+    if (match.status !== 'waiting' || (await this.storage.participantsOf(match.id)).length < 2) return match;
+    const started = (await this.storage.activateMatch(match.id, this.now(), this.config.turnTimeoutMs)) ?? match;
+    await safePublish(this.broadcaster, started.id, { revision: started.revision, status: started.status });
+    return started;
   }
 
   /** The second press of a rematch: the player's own seat if they have one, otherwise seat 1. */
@@ -654,7 +652,10 @@ export class MatchService {
     const now = this.now();
     const current = (await this.storage.applyExpiry(match.id, now)) ?? match;
     const mine = await this.storage.participantOf(current.id, player.id);
-    if (mine) return { match: await this.summary(current), player: await this.payload(current, mine.seat, []) };
+    if (mine) {
+      const open = await this.finishSeating(current);
+      return { match: await this.summary(open), player: await this.payload(open, mine.seat, []) };
+    }
     if (current.status !== 'waiting') throw new ApiError('MATCH_EXPIRED', 'That rematch is no longer open.');
     const added = await this.storage.addParticipant({ matchId: current.id, playerId: player.id, seat: 1, joinedAt: now, lastSeenAt: now });
     if (!added.ok && added.code !== 'ALREADY_JOINED') throw new ApiError('MATCH_FULL', 'That rematch already has two players.');
@@ -865,6 +866,9 @@ export class MatchService {
     if (typeof requestId !== 'string' || requestId.length < 1 || requestId.length > MAX_REQUEST_ID) {
       throw new ApiError('INVALID_REQUEST', `requestId must be a string of 1 to ${MAX_REQUEST_ID} characters.`);
     }
+    if (!REQUEST_ID.test(requestId) || requestId.startsWith(SERVER_TURN_ID)) {
+      throw new ApiError('INVALID_REQUEST', 'requestId may hold only letters, digits, ".", "_" and "-".');
+    }
 
     const { actions, asBatch } = this.normalizeActions(request);
     if (seated.status === 'rejected') throw seated.reason;
@@ -917,7 +921,7 @@ export class MatchService {
     if (result.match.status === 'finished') await this.safeSettleOnline(result.match);
 
     const events = result.moves.flatMap((m) => m.events);
-    const [view] = await Promise.all([this.payload(result.match, result.move.seat, events, null, opponent), pinged]);
+    const [view] = await Promise.all([this.payload(result.match, seated.value.seat, events, null, opponent), pinged]);
     return {
       ok: true,
       replayed: result.replayed,

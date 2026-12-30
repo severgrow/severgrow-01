@@ -340,13 +340,6 @@ export const createFetchApp = (deps: FetchAppDeps): ((req: Request) => Promise<R
       return { status: 200, body: { ok: true, offline: await service.putOfflineStats(player, body), serverNow: service.serverNow() } };
     }
 
-    if (method === 'POST' && path === '/v1/players/me/upgrade') {
-      const player = await service.authenticate(bearer(req.headers.get('authorization')));
-      const body = asRecord(await readJson(req, config.maxBodyBytes));
-      const upgraded = await service.upgradePlayer(player, requireString(body.displayName, 'displayName'));
-      return { status: 200, body: { ok: true, player: upgraded, serverNow: service.serverNow() } };
-    }
-
     if (method === 'POST' && path === '/v1/players/me/link-code') {
       const player = await service.authenticate(bearer(req.headers.get('authorization')));
       await readJson(req, config.maxBodyBytes);

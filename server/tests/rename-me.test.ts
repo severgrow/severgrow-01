@@ -33,7 +33,7 @@ const setup = () => {
   /** A guest upgraded in place to an account (same id and token), exactly as Google sign-in does. */
   const account = async (): Promise<{ token: string; record: PlayerRecord }> => {
     const g = await guest();
-    await service.upgradePlayer(g.record, 'anything');
+    await storage.updatePlayer({ ...g.record, kind: 'account', upgradedAt: 1 });
     return { token: g.token, record: await service.authenticate(g.token) };
   };
   return { service, call, guest, account, storage };

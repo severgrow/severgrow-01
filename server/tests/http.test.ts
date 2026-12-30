@@ -121,7 +121,7 @@ describe('HTTP surface', () => {
       ['GET', '/v1/matches/abc/view'],
       ['POST', '/v1/matches/abc/reconnect'],
       ['POST', '/v1/matches/abc/actions'],
-      ['POST', '/v1/players/me/upgrade'],
+      ['POST', '/v1/players/me/link-code'],
     ] as const) {
       const response = await request(method, path, { body: '{}' });
       expect(response.status, `${method} ${path}`).toBe(401);

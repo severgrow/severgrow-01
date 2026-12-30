@@ -77,16 +77,6 @@ describe('identity', () => {
     await expectCode(service.authenticate('short'), 'UNAUTHORIZED');
     await expectCode(service.authenticate('a'.repeat(40)), 'UNAUTHORIZED');
   });
-
-  it('upgrades a guest to an account without changing its id', async () => {
-    const { service } = makeHarness();
-    const { token } = await service.createGuest();
-    const guest = await service.authenticate(token);
-    const upgraded = await service.upgradePlayer(guest, 'Real Name');
-    expect(upgraded.kind).toBe('account');
-    expect(upgraded.id).toBe(guest.id);
-    expect((await service.authenticate(token)).kind).toBe('account');
-  });
 });
 
 describe('match creation and joining', () => {

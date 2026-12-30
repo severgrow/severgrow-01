@@ -234,7 +234,6 @@ export type SubmitActionResponse = {
 export type GetViewResponse = { ok: true; player: MatchViewPayload; serverNow: number };
 export type ReconnectResponse = { ok: true; player: MatchViewPayload; serverNow: number };
 export type MatchSummaryResponse = { ok: true; match: MatchSummary; serverNow: number };
-export type UpgradeResponse = { ok: true; player: PlayerSummary; serverNow: number };
 export type MeResponse = { ok: true; player: PlayerSummary; serverNow: number };
 export type MatchListResponse = { ok: true; matches: MatchListEntry[]; serverNow: number };
 

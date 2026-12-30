@@ -31,7 +31,6 @@ import type {
   ResignResponse,
   SubmitActionRequest,
   SubmitActionResponse,
-  UpgradeResponse,
   WorldMapPayload,
 } from './protocol.js';
 import type {
@@ -298,10 +297,6 @@ export class DuelClient {
   async putAccountGuide(token: string, wire: { seen: readonly string[]; games: number }): Promise<{ seen: string[]; games: number }> {
     const response = await this.request<{ guide: { seen: string[]; games: number } }>('POST', '/v1/players/me/guide', { token, body: wire });
     return response.guide;
-  }
-
-  upgrade(token: string, displayName: string): Promise<UpgradeResponse> {
-    return this.request<UpgradeResponse>('POST', '/v1/players/me/upgrade', { token, body: { displayName } });
   }
 
   createLinkCode(token: string): Promise<LinkCodeResponse> {

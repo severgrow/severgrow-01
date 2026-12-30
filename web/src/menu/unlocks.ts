@@ -8,6 +8,7 @@ import { FACE_DOWN_READ_KEY } from '../face-down/index.js';
 import { readAccountIdentity } from '../logic/account-progress.js';
 import { modeOpen, openedBy, playGoesStraightIn } from '../logic/unlocks.js';
 import type { Mode, UnlockFacts } from '../logic/unlocks.js';
+import { IDENTITY_STORAGE_KEY } from '../online/identity.js';
 import { DUEL_MET_KEY } from '../online/lobby/first-duel.js';
 import { gradualModesOnRoute } from '../switches.js';
 
@@ -19,14 +20,15 @@ type Store = Pick<KeyValue, 'get'> & { set: (key: string, value: string) => unkn
 
 /**
  * Had this device played before modes opened gradually? Asked once, before the first game, and
- * remembered. Where storage does not work everything is open: nothing could be remembered anyway.
+ * remembered. (A device that only ever joined friends by their links has no level and no game of its own: the
+ * player the server gave it is the only trace.) Where storage does not work everything is open: nothing could be remembered anyway.
  */
 export const readVeteran = (kv: Store | null, levelsWon: number): boolean => {
   try {
     if (!kv) return true;
     const known = kv.get(UNLOCK_KEY);
     if (known) return known !== 'new';
-    const veteran = levelsWon > 0 || kv.get(SEEN_KEY) !== null || kv.get(DUEL_MET_KEY) !== null;
+    const veteran = levelsWon > 0 || [SEEN_KEY, DUEL_MET_KEY, IDENTITY_STORAGE_KEY].some((key) => kv.get(key) !== null);
     kv.set(UNLOCK_KEY, veteran ? 'all' : 'new');
     return kv.get(UNLOCK_KEY) === null ? true : veteran;
   } catch {

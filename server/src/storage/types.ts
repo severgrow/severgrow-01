@@ -347,6 +347,9 @@ export interface Storage {
    * call — or a match that already activated — is a calm `false` and changes nothing.
    */
   cancelWaitingMatch(playerId: string, matchId: string): Promise<boolean>;
+  /** Remove a game made for a challenge that was answered by another one: only while nobody has moved in it and no
+   *  challenge names it. */
+  discardUnplayed(matchId: string): Promise<boolean>;
   matchById(id: string): Promise<MatchRecord | null>;
   matchByInviteCode(code: string): Promise<MatchRecord | null>;
   /**

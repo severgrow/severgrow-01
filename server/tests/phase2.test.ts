@@ -374,7 +374,7 @@ describe('rule 7–8: me, lists, nature names', () => {
     // Free-text names are for SIGNED-IN players: a guest keeps its generated nature name (pinned in
     // rename-me.test.ts). An account stores the typed name.
     await expect(h.service.renameMe(player, 'anything')).rejects.toMatchObject({ code: 'FORBIDDEN' });
-    await h.service.upgradePlayer(player, 'anything');
+    await h.storage.updatePlayer({ ...player, kind: 'account', upgradedAt: 1 });
     const renamed = await h.service.renameMe(await h.service.authenticate(guest.token), 'anything');
     expect(renamed.displayName).toBe('anything');
 

@@ -287,13 +287,10 @@ no "forgot everything" path today.
 
 **Is there already an account/identity table?** Yes — but it is only a *label*, not a login.
 `server/migrations/0001_init.sql` defines `players(id, kind, display_name, created_at, upgraded_at)`
-with `kind in ('guest','account')`. `POST /v1/players/me/upgrade` (`service.upgradePlayer`) flips
-`kind` to `account` and sets `upgraded_at`, keeping the same id and all matches. **But**:
+with `kind in ('guest','account')`. Only signing in makes an account (`linkIdentity`). The early
+`POST /v1/players/me/upgrade`, which let any guest call themself an account with no sign-in at all, was
+never used by the page and was removed on 2026-12-30. When this was written:
 
-- It takes only a `displayName`, which is passed through `natureName(...)` — it adds **no email, no
-  password, no OAuth link**. So `kind='account'` today grants no new way to sign in.
-- **No UI calls it.** `DuelClient.upgrade()` exists in `server/src/client.ts`, but nothing in
-  `web/` invokes it. So in the shipped product there are, in practice, **only guests**.
 - There is **no** `email`, `password_hash` or `auth_user_id` column anywhere (grep of
   `server/migrations` + `server/src/storage/types.ts` returns none). Supabase Auth is **not** used:
   the Edge function runs with `--no-verify-jwt` and its own opaque bearer tokens
@@ -529,7 +526,7 @@ Design:
    - Option 1: insert a `recovery_codes` row (`code_hash`, `player_id`, expiry) — no change to
      `players` at all.
    - Option 2: set `players.auth_user_id` (or insert into `player_identities`) **on the same row**,
-     and flip `kind` to `'account'` + `upgraded_at` — the shape `upgradePlayer` already uses.
+     and flip `kind` to `'account'` + `upgraded_at` — the shape the account columns already have.
 4. On a new device, redeeming the code / signing in with Google resolves to that **same
    `player.id`** and mints a fresh token (exactly what `redeemLinkCode` does today). Nothing in
    `match_participants` is touched, so **every match and the whole history survive**.
@@ -577,10 +574,9 @@ do not treat the name as "me".
 
 - `src/invite-code.ts` — `INVITE_CODE_LENGTH = 4`, `LINK_CODE_LENGTH = 8`.
 - `server/src/service.ts` — `createGuest`, `authenticate`, `createLinkCode`, `redeemLinkCode`,
-  `upgradePlayer`, the 10-open-match cap, `GUEST_MAX_AGE_MS`.
+  the 10-open-match cap, `GUEST_MAX_AGE_MS`.
 - `server/src/config.ts` — link-code TTL, waiting expiry, rate-limit defaults, open-match cap.
-- `server/src/fetch-app.ts` — the routes (`/v1/players/me/link-code`, `/v1/players/link`,
-  `/v1/players/me/upgrade`).
+- `server/src/fetch-app.ts` — the routes (`/v1/players/me/link-code`, `/v1/players/link`).
 - `server/src/ids.ts`, `server/src/nature-names.ts` — code/token/name generation.
 - `server/migrations/0001_init.sql`, `0002_deadlines_lists.sql` — `players`, `player_tokens`,
   `device_link_codes`, RLS/revoke.

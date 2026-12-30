@@ -360,6 +360,21 @@ const applyExpiryOnLockedRow = async (
   return { match: next, updated: true };
 };
 
+const inTransaction = async <T>(pool: PgPool, work: (client: PgClient) => Promise<T>): Promise<T> => {
+  const client = await pool.connect();
+  try {
+    await client.query('begin');
+    const out = await work(client);
+    await client.query('commit');
+    return out;
+  } catch (error) {
+    await client.query('rollback').catch(() => undefined);
+    throw error;
+  } finally {
+    client.release?.();
+  }
+};
+
 const endCommitTx = async <T>(client: PgClient, expiryUpdated: boolean, outcome: T): Promise<T> => {
   await client.query(expiryUpdated ? 'commit' : 'rollback');
   return outcome;
@@ -410,8 +425,8 @@ const runCommit = async (client: PgClient, input: {
     const batchRows = input.batch
       ? (
           await client.query(
-            'select * from match_moves where match_id = $1 and request_id like $2 order by revision asc',
-            [input.matchId, `${input.requestId}#%`],
+            'select * from match_moves where match_id = $1 and starts_with(request_id, $2) order by revision asc',
+            [input.matchId, `${input.requestId}#`],
           )
         ).rows
       : [priorRow.rows[0]];
@@ -432,8 +447,8 @@ const runCommit = async (client: PgClient, input: {
   }
 
   const conflictRows = await client.query(
-    'select * from match_moves where match_id = $1 and (request_id = $2 or request_id like $3)',
-    [input.matchId, input.requestId, `${input.requestId}#%`],
+    'select * from match_moves where match_id = $1 and (request_id = $2 or starts_with(request_id, $3))',
+    [input.matchId, input.requestId, `${input.requestId}#`],
   );
   for (const row of conflictRows.rows) {
     const move = rowToMove(row);
@@ -948,6 +963,19 @@ export const postgresStorage = (pool: PgPool): Storage => ({
     return rows.length > 0;
   },
 
+  async discardUnplayed(matchId: string): Promise<boolean> {
+    // "No challenge names it" is asked HERE: a caller whose answer was saved but whose reply was lost cannot know.
+    const { rows } = await pool.query(
+      `delete from matches m
+        where m.id = $1 and m.revision = 0 and m.status <> 'finished'
+          and not exists (select 1 from world_challenges w where w.match_id = m.id)
+          and not exists (select 1 from live_challenges l where l.new_match_id = m.id)
+        returning m.id`,
+      [matchId],
+    );
+    return rows.length > 0;
+  },
+
   async matchById(id: string): Promise<MatchRecord | null> {
     const { rows } = await pool.query('select * from matches where id = $1', [id]);
     return rows[0] ? rowToMatch(rows[0]) : null;
@@ -1157,17 +1185,23 @@ export const postgresStorage = (pool: PgPool): Storage => ({
     const graceExtendedIds: string[] = [];
     const timedOutIds: string[] = [];
     const { rows: expiring } = await pool.query(
-      `select * from matches
+      `select id from matches
         where (status = 'active' and turn_deadline_at is not null and turn_deadline_at < $1)
            or (status = 'waiting' and expires_at is not null and expires_at < $1)`,
       [now],
     );
     for (const row of expiring) {
-      const match = rowToMatch(row);
-      const next = expiryDecision(match, now);
+      // Decided and written under the match's own lock, from the row as it is NOW: a move that landed since the
+      // list was read has answered the deadline, and must never be written over (2026-12-30).
+      const swept = await inTransaction(pool, async (client) => {
+        const locked = (await client.query('select * from matches where id = $1 for update', [asString(row.id)])).rows[0];
+        if (!locked) return null;
+        const before = rowToMatch(locked);
+        return { match: before, next: (await applyExpiryOnLockedRow(client, before, now)).match };
+      });
+      if (!swept) continue;
+      const { match, next } = swept;
       const graceMoved = next.graceUsed[0] !== match.graceUsed[0] || next.graceUsed[1] !== match.graceUsed[1];
-      if (next.status === match.status && next.finishedAt === match.finishedAt && !graceMoved) continue;
-      await persistMatch(pool, next);
       if (next.status === 'finished' && match.status === 'active') {
         timedOut += 1;
         timedOutIds.push(match.id);

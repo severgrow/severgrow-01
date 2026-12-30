@@ -15,6 +15,15 @@ const base64Url = (bytes: Uint8Array): string => {
   return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/g, '');
 };
 
+/**
+ * The request id of a turn the server plays for someone who is away starts with this. No player's request may
+ * carry it (service.ts submitAction): whoever could write it would stop their own clock, and in Ranked a loss
+ * counts only when the loser played.
+ */
+export const SERVER_TURN_ID = 'live-auto-';
+/** What a player's request id may hold: letters, digits, ".", "_" and "-" ("#" is the server's own separator). */
+export const REQUEST_ID = /^[A-Za-z0-9._-]+$/;
+
 export const newId = (): string => globalThis.crypto.randomUUID();
 
 /** A fresh bearer token. Shown to the player once; only its hash is ever stored. */

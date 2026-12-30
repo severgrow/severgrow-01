@@ -471,6 +471,16 @@ export class MemoryStorage implements Storage {
     return true;
   }
 
+  async discardUnplayed(matchId: string): Promise<boolean> {
+    const match = this.matches.get(matchId);
+    if (!match || match.revision !== 0 || match.status === 'finished') return false;
+    this.matches.delete(matchId);
+    this.inviteIndex.delete(match.inviteCode);
+    this.participants.delete(matchId);
+    this.moves.delete(matchId);
+    return true;
+  }
+
   async matchById(id: string): Promise<MatchRecord | null> {
     const match = this.matches.get(id);
     return match ? copy(match) : null;
