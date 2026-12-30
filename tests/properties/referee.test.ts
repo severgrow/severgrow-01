@@ -30,6 +30,13 @@ describe('the engine and the referee agree about everything', () => {
     play((i) => CAMPAIGN_LEVELS[(i * 4) % CAMPAIGN_LEVELS.length]!.config, (i) => [hunter(i), wildMover(i)]);
   }, 120_000);
 
+  // Level 89 is the only board with rocks beside a home: rock counts as blocked in a Surround. That home must really fall.
+  it('with rocks beside a home', () => {
+    const config = CAMPAIGN_LEVELS.find((l) => l.number === 89)!.config;
+    const fell = Array.from({ length: Math.max(12, GAMES / 2) }, (_, i) => runDuel(i, config, [wildMover(i), hunter(i + 500)])).filter((r) => r.reason === 'strangle' && r.winner === 1);
+    expect(fell.length).toBeGreaterThan(0);
+  }, 120_000);
+
   it('when the bots play', () => {
     const bot = (seed: number, level: number): Mover => (view, _legal, n) => chooseLevelAction(view, level as never, botSeed(seed, level, view.turnNumber, n));
     play(() => ({}), (i) => [bot(i, 1 + i * 2), bot(i, 2 + i * 2)], 4);

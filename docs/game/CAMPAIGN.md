@@ -798,6 +798,9 @@ device, or produced by a bundle built before the change, must never be refused b
   which offline match was played last, and **Continue** resumes that one. An unfinished campaign
   match resumes as the level it is: the save carries the level's opening as its replay base, so the
   authored board comes back exactly.
+- **An unfinished Practice, Blitz or Face Down game is asked about (2026-12-30).** They share the classic save. Once the player has
+  made a move, a Practice key asks: continue that game, or start the new one, which ends it. Face Down's own key goes straight back into
+  its own game. A second tap within 450 ms is never an answer (`web/src/menu/practice-ask.ts`; checked by `practice-streaks`).
 - **Online is untouched.** The campaign config can reach a board only through
   `overridesForMatch(campaign, isTest, labOverrides)` in `web/src/logic/campaign.ts`, called once
   from the offline `startGame`. The online client never builds a match from a config (its board comes

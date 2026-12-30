@@ -274,6 +274,17 @@ docs/online/WORLD-MAP.md: the key stays hidden until the endpoint answers).
   on the smallest phones). Since 2026-12-30 also seven two-player suites that were run by hand only: online-invite-flow,
   online-find-opponent-states, online-finish-parity, online-turn-gate, online-turn-gate-repeat, online-polish-edge, live-reconnect.
 
+### By hand, before a big release (2026-12-30)
+
+On a throwaway Postgres on your own machine, never the real one. Set `DATABASE_URL` to it first.
+
+- Many matches at once: `node --import tsx server/scripts/load-test.ts --mode=local --matches=25 --duration=60 --edge-probe=0`
+- Many matches to their end: `node --import tsx server/scripts/online-soak.ts --total=120 --edge=0 --concurrency=3`
+- The rules against the second rulebook, as long as you like: `REFEREE_GAMES=2000 npx vitest run tests/properties/referee.test.ts`
+- A person pressing everything: `web/e2e/wander.ts` with `TROUBLE=full`, `blocked` or `clock`, on both engines
+
+Last results: [`PERFORMANCE-RELIABILITY-2026-11.md`](PERFORMANCE-RELIABILITY-2026-11.md), "The five-hour pass".
+
 ### A push that changes only Content Studio files runs only the studio's checks (owner, 2026-12-03)
 
 A push to staging cost about 260 machine-minutes whatever it changed (measured 2026-12-03: CI 158,

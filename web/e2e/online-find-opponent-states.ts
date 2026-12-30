@@ -107,6 +107,10 @@ try {
   check('Find creates a server queue entry', !!await storage.openQueueMatchOfPlayer(identity.playerId));
   await cancelled.locator('#online-waiting-back').click();
   await cancelled.waitForSelector('#online-hub:not([hidden])');
+  // Back shows the hub at once and cancels behind it (owner, 2026-11-17: Back never waits on the network), so the server
+  // is given a moment to hear it.
+  const heard = Date.now() + 5_000;
+  while (Date.now() < heard && await storage.openQueueMatchOfPlayer(identity.playerId)) await new Promise((r) => setTimeout(r, 50));
   check('Back removes the server queue entry', !await storage.openQueueMatchOfPlayer(identity.playerId));
   // BACK NEVER WAITS ON THE NETWORK (owner, 2026-11-17: "the back button doesn't do anything - it
   // should cancel the search and take you back to the play online submenu"). On the real server a cancel

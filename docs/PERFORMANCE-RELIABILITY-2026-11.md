@@ -4168,9 +4168,14 @@ On GitHub (2976e318), three more, each forced on purpose here until it failed wi
 turn light before the opening ceremony had begun; `face-down` played a fight before its drawing had arrived (the game then shows the outcome
 only, by design, after 3 s); `living-territory` showed the menu again while the menu's last pass still waited for the Seeds wallet, and one pass
 runs at a time.
+`online-find-opponent-states` (2ec1b5b7) looked at the server in the instant Back was pressed; Back cancels behind the hub, so it waits now.
+
+**Is the referee itself awake?** Eight faults were planted in the rules. Six were caught at once. The seventh cannot happen (no move ever costs its own
+player a tile: 290,604 moves). The eighth, rock beside a home in a Surround, exists on one board only, level 89; the engine's own tests catch it (5 of them)
+and the referee now plays that level too.
 
 **Simulated, on this machine:** the rules against a second, separately written referee, 15,581 games, no difference; Face Down 2,114 games, no fault; page
-against server 65 whole games and 729 slices, no difference, 65 of 65 altered wins refused; two players on a bad line 600 matches; local server and
+against server 65 whole games and 729 slices, no difference, 65 of 65 altered wins refused; two players on a bad line 600 matches; the levels, bot against bot, 662 games on 97 levels, no fault; local server and
 database: 25 matches at once with p95 of 97 to 122 ms and no error, and a soak of 120 of 120 (`server/scripts/load-test.ts`, `online-soak.ts`
 with a `DATABASE_URL` on this machine). A sale racing an edit or a deletion could be undone by the database as a deadlock; it is
 tried again now (`server/src/storage/deadlock.ts`).
