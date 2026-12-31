@@ -26,7 +26,7 @@ const me = '11111111-1111-4111-8111-111111111111';
 const claims = ['0,0', '1,0', '0,1', '-1,0'].map((cellId) => ({ cellId, ownerId: me, ownerName: 'Cedar', ownerLevel: 1, ownerTag: '', colour: '#87b17e', claimedAt: 1, skin: 'forest' }));
 const world = { version: WORLD_VERSION, revision: 1, cost: 100, challengeStake: 0, cells: seenWorld(claims.map((c) => c.cellId)), claims };
 
-type Ride = { x: number; y: number; k: number; light: number; landX: number; landY: number; land: number; view: number };
+type Ride = { x: number; y: number; k: number; /** its height's own scale: the ground it lies on leans away */ ky: number; light: number; landX: number; landY: number; land: number; view: number };
 type Snap = { frames: number; tilePx: number; flying: boolean; screenOf: (id: string) => { x: number; y: number } | null; centreTilt: number | null; mode: string };
 declare global { interface Window { __lost: number } }
 
@@ -91,8 +91,8 @@ const descent = async (width: number, height: number) => {
     const riding = () => {
       const tile = document.querySelector<HTMLElement>('.descent-home'), s = read(), at = s?.screenOf('0,0');
       if (!tile || !s || !at) return;
-      const [x, y, k] = tile.style.transform.match(/-?[\d.]+/g)!.map(Number) as [number, number, number];
-      rides.push({ x, y, k, light: Number(tile.style.opacity), landX: at.x, landY: at.y, land: s.tilePx, view: (document.getElementById('board') as unknown as SVGSVGElement).viewBox.baseVal.width });
+      const [x, y, k, ky = k] = tile.style.transform.match(/-?[\d.]+/g)!.map(Number) as [number, number, number, number?];
+      rides.push({ x, y, k, ky, light: Number(tile.style.opacity), landX: at.x, landY: at.y, land: s.tilePx, view: (document.getElementById('board') as unknown as SVGSVGElement).viewBox.baseVal.width });
     };
     // Every placement as it is made (the globe has just drawn the same ground): a look once a frame misses some on a slow machine.
     new MutationObserver((all) => { if (all.some((m) => (m.target as Element).classList.contains('descent-home') || [...m.addedNodes].some((n) => (n as Element).classList?.contains('descent-home')))) riding(); }).observe(document.getElementById('board-wrap')!.parentElement!, { childList: true, subtree: true, attributes: true, attributeFilter: ['style'] });
@@ -129,20 +129,23 @@ const descent = async (width: number, height: number) => {
   const put = await page.evaluate(() => (window as unknown as { __put: string[] }).__put);
   assert.ok(put.length >= 1 && put.every((x) => Number(/translate\((-?[\d.]+)px/.exec(x)?.[1]) > 40), `${name}: it joins the page on my land, not in a corner: ${put.join(' | ')}`);
   const end = rides.at(-1)!; // where its hex lies in its picture, told by the frame in which it is nearest
-  const cx = (end.landX - end.x) / end.k, cy = (end.landY - end.y) / end.k;
-  const off = Math.max(...rides.map((o) => Math.hypot(o.x + cx * o.k - o.landX, o.y + cy * o.k - o.landY)));
+  const cx = (end.landX - end.x) / end.k, cy = (end.landY - end.y) / end.ky;
+  const off = Math.max(...rides.map((o) => Math.hypot(o.x + cx * o.k - o.landX, o.y + cy * o.ky - o.landY)));
   assert.ok(off < 1.5, `${name}: it never leaves my land: ${off.toFixed(2)} px`);
   assert.ok(rides.every((o, i) => i === 0 || (o.light >= rides[i - 1]!.light - .001 && o.k >= rides[i - 1]!.k - .001)), `${name}: it only ever comes nearer, and never goes dim`);
   assert.ok(rides.every((o) => o.view === view), `${name}: the board has one size from the first frame: ${[...new Set(rides.map((o) => o.view))]} -> ${view}`);
   assert.equal(await page.evaluate(() => document.querySelectorAll('.descent-home').length), 0, `${name}: then the board's own home is there alone`);
+  // THERE IS ONE TILE (owner, 2026-12-31): far away it is the globe's own; the match's is laid over it, at its size, once the ground lies flat.
+  const laid = rides.filter((o) => o.light > .02);
+  assert.ok(laid.every((o) => o.ky / o.k > .93 && Math.abs(o.k / end.k - o.land / end.land) < .02), `${name}: the match's tile is never larger than its land, nor upright on ground that leans`);
   ok(`${name}: my home rides down on my land (${off.toFixed(2)} px off at most in ${rides.length} frames)`);
   if (width >= 1200) await page.waitForSelector('#hud-desk:visible', { timeout: 5_000 });
   ok(`${name}: then only the board is left`);
 
   // Back to the menu: the globe rises from that hex.
   await page.evaluate(() => { (window as unknown as { __rise: number[] }).__rise = []; const tick = () => { const s = (window.__severgrow as unknown as { planet: () => Snap | null }).planet(); if (s && s.frames > 0) (window as unknown as { __rise: number[] }).__rise.push(s.tilePx); requestAnimationFrame(tick); }; tick();
-    const w = window as unknown as { __fold: { keys: string | null; at: string | null; most: number; far: number } };
-    w.__fold = { keys: null, at: null, most: 0, far: 0 };
+    const w = window as unknown as { __fold: { keys: string | null; at: string | null; most: number; far: number; over: number } };
+    w.__fold = { keys: null, at: null, most: 0, far: 0, over: 0 };
     // Noted the moment the fold is there, not at the next frame: on a slow machine that one is already half way through.
     new MutationObserver(() => {
       if (w.__fold.at !== null || !document.querySelector('.home-fold')) return;
@@ -157,6 +160,8 @@ const descent = async (width: number, height: number) => {
         const key = document.getElementById('menu-play')!, b = key.getBoundingClientRect(), top = b.width ? document.elementFromPoint(b.x + b.width / 2, b.y + b.height / 2) : null;
         w.__fold.keys ??= top && key.contains(top) && getComputedStyle(key).opacity === '1' ? 'live' : `under ${top?.className ?? top?.id}`;
         const s = (window.__severgrow as unknown as { planet: () => Snap | null }).planet(), at = s && s.frames > 0 ? s.screenOf('0,0') : null;
+        const tile = layer.querySelector<HTMLElement>('.descent-home');
+        if (at && tile && (w as unknown as { __rise: number[] }).__rise[0]! * .9 > s!.tilePx) w.__fold.over = Math.max(w.__fold.over, Number(tile.style.opacity));
         if (at) { first ??= at; w.__fold.far = Math.max(w.__fold.far, Math.hypot(at.x - first.x, at.y - first.y)); }
       }
       requestAnimationFrame(fold);
@@ -171,10 +176,11 @@ const descent = async (width: number, height: number) => {
   assert.ok(rise.every((v, i) => i === 0 || v <= rise[i - 1]! + .5), `${name}: outwards all the way`);
   ok(`${name}: leaving the match, it rises from the same place (${rise[0]!.toFixed(0)} px -> ${rise.at(-1)!.toFixed(0)} px)`);
   await page.waitForSelector('.home-fold', { state: 'detached', timeout: 2_000 }); // (its last beat: the tile goes out over my home on the globe)
-  const fold = await page.evaluate(() => ({ ...(window as unknown as { __fold: { keys: string | null; at: string | null; most: number; far: number } }).__fold, left: document.querySelectorAll('.home-fold').length, root: document.documentElement.dataset.homeFold ?? null }));
+  const fold = await page.evaluate(() => ({ ...(window as unknown as { __fold: { keys: string | null; at: string | null; most: number; far: number; over: number } }).__fold, left: document.querySelectorAll('.home-fold').length, root: document.documentElement.dataset.homeFold ?? null }));
   assert.equal(fold.at, 'folding', `${name}: the board folds first, the ground comes after`);
   assert.equal(await page.evaluate(() => (window as unknown as { __name1: string }).__name1), '0', `${name}: the name is not drawn over the board`);
   assert.equal(fold.keys, 'live', `${name}: the menu's keys are there from the first frame`);
+  assert.equal(fold.over, 0, `${name}: once the camera leaves there is one tile, the globe's own`);
   assert.ok(fold.far < height * .03, `${name}: my land stays where the board became it: ${fold.far.toFixed(1)} px`);
   assert.deepEqual([fold.most, fold.left, fold.root], [1, 0, null], `${name}: one fold, and nothing of it is left`);
   ok(`${name}: the board folds into my home, which stays on its spot (${fold.far.toFixed(1)} px) with every key live`);

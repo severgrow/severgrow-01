@@ -1,7 +1,7 @@
 // THE LAND BECOMES THE PLANET (win-scene/globe.ts; owner, 2026-12-31: "could it be going onto the planet landing on
 // it --- perhaps if player has tiles it's his actual tiles map from the planet").
 import { afterEach, describe, expect, it } from 'vitest';
-import { RISE, around, berthFor, berthOver, nightAt, onBall, poseAt } from '../src/win-scene/globe.js';
+import { RISE, around, berthFor, berthOver, carriedFrom, nightAt, onBall, poseAt } from '../src/win-scene/globe.js';
 import { landFrom, landOnPlanet, offerLand } from '../src/win-scene/my-land.js';
 
 const from = { x: 195, y: 520 }, tile = 55, to = berthFor(390, 844);
@@ -50,6 +50,23 @@ describe('the way up', () => {
     while (onBall(0, d, o)) d += 5;
     expect(d / tile).toBeLessThanOrEqual(RISE.reach);
     expect(around('0,4')).toHaveLength(1 + 3 * RISE.reach * (RISE.reach + 1));
+  });
+  it('never shows where the land ends: the ground has a horizon before the carried tiles run out', () => {
+    // how far the carried hexes reach that way: a hexagon of hexes, longest towards its corners (straight down is one)
+    const reach = (a: number, n: number) => { const off = ((a - Math.PI / 2) % (Math.PI / 3) + Math.PI / 3) % (Math.PI / 3); return (n + .4) * Math.cos(Math.PI / 6) / Math.cos(off - Math.PI / 6); };
+    for (const [w, h, home, size] of [[390, 844, { x: 195, y: 520 }, 64], [320, 568, { x: 160, y: 330 }, 52], [844, 390, { x: 422, y: 300 }, 40], [1440, 900, { x: 720, y: 620 }, 84]] as const) {
+      // (what already filled the screen is carried too until the ball is half way: mount.ts)
+      const n = carriedFrom(w, h, home, size);
+      for (let t = 0; t <= RISE.ms; t += 20) {
+        const o = poseAt(t, home, berthFor(w, h), size);
+        for (let a = 0; a < 6.28; a += .1) {
+          const far = Math.max(reach(a, n), o.p <= .5 ? Math.min(Math.cos(a) ? Math.abs((Math.cos(a) > 0 ? w - home.x : home.x) / Math.cos(a)) : 1e9, Math.sin(a) ? Math.abs((Math.sin(a) > 0 ? h - home.y : home.y) / Math.sin(a)) : 1e9) / size : 0);
+          const at = onBall(Math.cos(a) * far * size, Math.sin(a) * far * size, o);
+          const seen = at && at.face > .06 && at.x > 0 && at.x < w && at.y > 0 && at.y < h;
+          expect(!!seen, `${w}x${h} at ${t} ms, p ${o.p.toFixed(2)}, way ${a.toFixed(1)}`).toBe(false);
+        }
+      }
+    }
   });
   it('keeps the finish short, and the night comes only once it is a ball', () => {
     expect(RISE.ms + RISE.settleMs).toBeLessThan(1400);

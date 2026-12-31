@@ -12,7 +12,7 @@ import { ROCK_ART_SCALE, faBaseColour, faTileSprite, faVariants, type FaSprite, 
 import { S, SQ3, flatCentreOf } from '../ui/geom.js';
 import { winGlobeOnRoute, winSceneOnRoute } from '../switches.js';
 import { FLOOD, floodPlan, landPlace, landing, speck, type FloodCell } from './plan.js';
-import { RISE, around, berthFor, berthOver, nightAt, onBall, poseAt, type Berth } from './globe.js';
+import { RISE, around, carriedFrom, berthFor, berthOver, nightAt, onBall, poseAt, type Berth } from './globe.js';
 import { landOnPlanet } from './my-land.js';
 
 export type WinSceneHooks = {
@@ -116,7 +116,8 @@ export function mountWinScene(hooks: WinSceneHooks) {
       const near = faVariants(b.keys);
       // The camera carries up more land than the screen shows; what it has not shown yet is there before it is seen.
       const known = new Set(cells.map((c) => c.key));
-      const beyond: FloodCell[] = globe ? around(b.home).filter((c) => !known.has(c.key)).map(({ key }) => ({ key, ...landPlace(key), at: -1e4 })) : [];
+      const seat0 = landPlace(b.home), far = globe ? carriedFrom(w * dpr, h * dpr, { x: X(seat0.x), y: Y(seat0.y) }, SQ3 * S * k) : 0;
+      const beyond: FloodCell[] = globe ? around(b.home, far).filter((c) => !known.has(c.key)).map(({ key }) => ({ key, ...landPlace(key), at: -1e4 })) : [];
       const all = [...cells, ...beyond].sort((a, z) => a.y - z.y || a.x - z.x);
       const wild = faVariants(all.map((c) => c.key).filter((key) => !onBoard.has(key)));
       const looks = (key: string): FaVariants => (onBoard.has(key) ? near : wild);
@@ -178,9 +179,9 @@ export function mountWinScene(hooks: WinSceneHooks) {
       // THE CAMERA RISES (globe.ts): the same tiles, now on a ball.
       const land = globe ? landOnPlanet() : null;
       const [hq, hr] = b.home.split(',').map(Number) as [number, number];
-      const h0 = landPlace(b.home), hf = flatCentreOf(b.home);
+      const h0 = seat0, hf = flatCentreOf(b.home);
       const from = { x: X(h0.x), y: Y(h0.y) };
-      const reach = new Set(globe ? around(b.home).map((c) => c.key) : []);
+      const reach = new Set(globe ? around(b.home, far).map((c) => c.key) : []);
       const carried = globe ? all.map((c) => {
         const at = flatCentreOf(c.key), [q, r] = c.key.split(',').map(Number) as [number, number], spot = `${q - hq},${r - hr}`;
         return { c, x0: (c.x - h0.x) * k, y0: (c.y - h0.y) * k, x1: (at.x - hf.x) * k, y1: (at.y - hf.y) * k, near: reach.has(c.key), mine: !land || land.mine.has(spot), other: land?.others.get(spot) ?? null };
@@ -257,7 +258,7 @@ export function mountWinScene(hooks: WinSceneHooks) {
         }
         g.setTransform(1, 0, 0, 1, 0, 0);
         g.globalAlpha = 1;
-        const lit = Math.min(1, o.p * 1.5);
+        const lit = Math.min(1, o.p * 3.2); // (the lamp is on it as soon as it is seen to be round)
         if (lit > 0) {
           // one lamp, from above and the left; the far side of the ball is in the dark
           g.globalCompositeOperation = 'source-atop';

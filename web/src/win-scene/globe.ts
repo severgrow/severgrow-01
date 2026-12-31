@@ -18,8 +18,12 @@ export const RISE = Object.freeze({
   bob: .035,
   /** How far home sits above the middle of the ball, in its radius. */
   shoulder: .56,
-  /** Tiles from home that are carried up: the ball shows no farther. */
+  /** Tiles from home that are carried up at least: the ball in its place shows no farther. */
   reach: 12,
+  /** Tiles from the middle of the ball to its edge once it hangs there: a small planet, its tiles still tiles. */
+  across: 7.5,
+  /** By this much of the way the ground has a horizon, nearer than the last tile carried. */
+  closed: .14, near: 9.5,
 });
 
 export type Berth = { x: number; y: number; r: number };
@@ -55,6 +59,19 @@ export const around = (home: string, reach: number = RISE.reach): { key: string;
 
 const ease = (t: number): number => (t <= 0 ? 0 : t >= 1 ? 1 : t * t * t * (t * (t * 6 - 15) + 10));
 
+/**
+ * How many tiles away the horizon is: endlessly far at first, then always nearer than the land goes. (It closed too
+ * late before: half way up, the land was a sheet with a ragged end and nothing beyond it.)
+ */
+export const edgeAt = (p: number): number => (p < RISE.closed
+  ? RISE.near / Math.max(1e-3, p / RISE.closed) ** 1.5
+  : RISE.across + (RISE.near - RISE.across) * Math.max(0, 1 - (p - RISE.closed) / (1 - RISE.closed)) ** 1.4);
+/** How much land goes up from this screen: more than it shows, so its end is over the horizon before the camera could see it. */
+export const carriedFrom = (w: number, h: number, home: { x: number; y: number }, tile: number): number => {
+  const corner = Math.hypot(Math.max(home.x, w - home.x), Math.max(home.y, h - home.y));
+  return Math.min(20, Math.max(RISE.reach, Math.ceil((corner / tile) * 1.55)));
+};
+
 /** The camera at one moment: the ground's scale, the ball under it and how far it is a ball at all (`p`). */
 export type Pose = { p: number; z: number; r: number; cx: number; cy: number; tip: number };
 /** `tile`: px between two tiles' centres on the flat ground. `from`: home on the screen. */
@@ -62,9 +79,8 @@ export const poseAt = (t: number, from: { x: number; y: number }, to: Berth, til
   const p = ease(t / RISE.ms);
   const s = Math.min(1, Math.max(0, (t - RISE.ms) / RISE.settleMs));
   const bob = s > 0 && s < 1 ? Math.sin(s * Math.PI) * (1 - s) * RISE.bob * to.r : 0;
-  // about seven and a half tiles from the middle of the ball to its edge: a small planet, its tiles still tiles
-  const z = Math.exp(Math.log((to.r * Math.PI) / 2 / 7.5 / tile) * p);
-  const r = to.r / Math.max(1e-4, p ** 1.5);
+  const z = Math.exp(Math.log((to.r * Math.PI) / 2 / RISE.across / tile) * p);
+  const r = (edgeAt(p) * tile * z * 2) / Math.PI;
   const up = RISE.shoulder * to.r * p;
   const hx = from.x + (to.x - from.x) * p, hy = from.y + (to.y - RISE.shoulder * to.r - from.y) * p + bob;
   return { p, z, r, cx: hx, cy: hy + up, tip: Math.asin(Math.min(1, up / r)) };
