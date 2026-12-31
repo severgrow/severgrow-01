@@ -1,0 +1,281 @@
+{
+ "start": "2026-10-01",
+ "total": 2717,
+ "shots": [
+  {
+   "n": "1",
+   "t": "0.0 – 1.25",
+   "pic": "cut-450",
+   "bare": true,
+   "what": "Today's game. One Bloom cuts 10 lava tiles loose."
+  },
+  {
+   "n": "2",
+   "t": "1.25 – 2.5",
+   "pic": "cut-450",
+   "day": 47,
+   "commit": 1788,
+   "spin": true,
+   "frozen": true,
+   "what": "Freeze. The counters spin back to day 1."
+  },
+  {
+   "n": "3",
+   "t": "2.5 – 4.375",
+   "pic": null,
+   "day": 1,
+   "commit": 1,
+   "sha": "00a66a9c",
+   "typed": 0.74,
+   "what": "The first commit types itself out on dark glass. No board existed yet."
+  },
+  {
+   "n": "4",
+   "t": "4.375 – 7.5",
+   "pic": "d01-mycelium",
+   "day": 1,
+   "commit": 12,
+   "sha": "d8b735f3",
+   "caption": "First board:\n37 minutes later.",
+   "what": "The first playable board, held still. It was called Mycelium."
+  },
+  {
+   "n": "5",
+   "t": "7.5 – 10.0",
+   "pic": "d01-severgrow",
+   "day": 1,
+   "commit": 28,
+   "sha": "b1788faf",
+   "what": "First new name, two hours in."
+  },
+  {
+   "n": "6",
+   "t": "10.0 – 12.5",
+   "pic": "d02-fire",
+   "day": 2,
+   "commit": 82,
+   "sha": "322d8361",
+   "caption": "Same 37 hexes\never since.",
+   "what": "The next morning: moss against fire."
+  },
+  {
+   "n": "7",
+   "t": "12.5 – 15.0",
+   "pic": "x-lines-drag",
+   "day": 2,
+   "commit": 122,
+   "sha": "96698234",
+   "what": "Drawing lines of cards with a finger. Cut from the game two days later."
+  },
+  {
+   "n": "8",
+   "t": "15.0 – 17.5",
+   "pic": "d04-tree",
+   "day": 4,
+   "commit": 185,
+   "sha": "4556b560",
+   "what": "First tree and volcano homes. Fruit cards still in hand."
+  },
+  {
+   "n": "9",
+   "t": "17.5 – 20.0",
+   "pic": "d04-turn",
+   "day": 4,
+   "commit": 207,
+   "sha": "f1ed0292",
+   "what": "The board turns to face the player. The only time it moves."
+  },
+  {
+   "n": "10",
+   "t": "20.0 – 21.25",
+   "pic": "x-naked-both",
+   "day": 5,
+   "commit": 249,
+   "sha": "c37c58a7",
+   "caption": "Things broke.",
+   "what": "Bug: the page loaded with no styling. The game was called Severor that week."
+  },
+  {
+   "n": "11",
+   "t": "21.25 – 22.5",
+   "pic": "x-v3last",
+   "day": 11,
+   "commit": 380,
+   "sha": "f77e7ad4",
+   "caption": "Things got\nbinned.",
+   "what": "The painted lava look, filmed on the day it was binned."
+  },
+  {
+   "n": "12",
+   "t": "22.5 – 23.75",
+   "pic": "x-replay",
+   "day": 26,
+   "commit": 1130,
+   "sha": "5a6271c4",
+   "what": "Bug: replays showed nine numbers on every stone.",
+   "plain": true
+  },
+  {
+   "n": "13",
+   "t": "23.75 – 25.0",
+   "pic": "x-egg",
+   "day": 35,
+   "commit": 1381,
+   "sha": "43f145fe",
+   "what": "Bug: the planet was an egg on iPhones."
+  },
+  {
+   "n": "14",
+   "t": "25.0 – 27.5",
+   "pic": "d06-name",
+   "day": 6,
+   "commit": 292,
+   "sha": "47e475ec",
+   "caption": "It becomes\nFUTASAKU.",
+   "what": "Back to day 6: the name lands. The first logo was far too big."
+  },
+  {
+   "n": "15",
+   "t": "27.5 – 29.375",
+   "pic": "d06-fruitbomb",
+   "day": 6,
+   "commit": 311,
+   "sha": "e59ab8c9",
+   "what": "Fruit becomes Bomb, four hours later."
+  },
+  {
+   "n": "16",
+   "t": "29.375 – 31.25",
+   "pic": "d08-led",
+   "day": 8,
+   "commit": 333,
+   "sha": "d16eeb1d",
+   "what": "The machine look: keys and an LED display."
+  },
+  {
+   "n": "17",
+   "t": "31.25 – 33.125",
+   "pic": "x-online-1",
+   "day": 14,
+   "commit": 519,
+   "sha": "5a1b6e96",
+   "what": "Online: a real two-player match, one phone then the other."
+  },
+  {
+   "n": "18",
+   "t": "33.125 – 35.0",
+   "pic": "x-campaign-70",
+   "day": 19,
+   "commit": 776,
+   "sha": "00f2fa57",
+   "what": "Campaign: levels 50, 60, 70, one per beat."
+  },
+  {
+   "n": "19",
+   "t": "35.0 – 36.25",
+   "pic": "x-planet",
+   "day": 35,
+   "commit": 1365,
+   "sha": "7d7c1e3d",
+   "what": "The planet, with 25 real tiles claimed by then. Names removed."
+  },
+  {
+   "n": "20",
+   "t": "36.25 – 37.5",
+   "pic": "d45-forest",
+   "day": 45,
+   "commit": 1701,
+   "sha": "d02f969c",
+   "what": "Moss tree vs lava volcano, as it looks today."
+  },
+  {
+   "n": "21",
+   "t": "37.5 – 42.5",
+   "stack": true,
+   "day": 92,
+   "commit": 2717,
+   "what": "37 versions, one at a time, faster and faster. Board dead still. Counters race to today."
+  },
+  {
+   "n": "22",
+   "t": "42.5 – 44.375",
+   "pic": "win-a-0",
+   "bare": true,
+   "what": "Now. Build: the last move is lined up. No words."
+  },
+  {
+   "n": "23",
+   "t": "44.375 – 45.625",
+   "pic": "win-a-1",
+   "bare": true,
+   "what": "Cut: one Bloom takes the last 7 lava tiles."
+  },
+  {
+   "n": "24",
+   "t": "45.625 – 47.5",
+   "pic": "won-2500",
+   "bare": true,
+   "what": "Win: the volcano is surrounded."
+  },
+  {
+   "n": "25",
+   "t": "47.5 – 50.0",
+   "end": true,
+   "what": "End card."
+  }
+ ],
+ "wide": [
+  {
+   "pic": "wide-d01-mycelium",
+   "day": 1,
+   "commit": 12,
+   "sha": "d8b735f3",
+   "caption": "First board:\n37 minutes later.",
+   "what": "Landscape version of shot 4, filmed again at computer size."
+  },
+  {
+   "pic": "wide-cut",
+   "bare": true,
+   "what": "Landscape version of shot 1, in today's own computer layout."
+  }
+ ],
+ "stack": [
+  "d01-mycelium",
+  "d01-severgrow",
+  "d01-themes",
+  "d01-onelook",
+  "d01-soil",
+  "d02-fire",
+  "d02-vines",
+  "d02-lawn",
+  "d02-draw",
+  "d02-seed",
+  "d03-fruit",
+  "d04-tree",
+  "d04-homes",
+  "d04-turn",
+  "d05-v2",
+  "d05-v3",
+  "d06-name",
+  "d06-futasaku",
+  "d06-bomb",
+  "d07-tactile",
+  "d08-led",
+  "d08-art",
+  "d10-homes",
+  "d11-rules04",
+  "d15-campaign",
+  "x-daily",
+  "d34-globe",
+  "d35-planet",
+  "d36-075",
+  "d38-desk",
+  "d45-skin",
+  "d45-forest",
+  "d45-086",
+  "d55-kingdom",
+  "d76-one",
+  "d83-depth",
+  "now"
+ ]
+}
