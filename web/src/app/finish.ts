@@ -7,7 +7,7 @@ import type { ReplayPayload } from '../../../server/src/protocol.js';
 import { nextCampaignLevel } from '../../../src/campaign/index.js';
 import type { CampaignLevel } from '../../../src/campaign/index.js';
 import type { Player, State } from '../../../src/engine/index.js';
-import { CAMPAIGN, LESSON, ONBOARD, ONLINE, OPP, REPLAY, RESULT, TUTORIAL_REPLAY } from '../../../src/strings.js';
+import { CAMPAIGN, LESSON, NEXT_GOAL, ONBOARD, ONLINE, OPP, REPLAY, RESULT, TUTORIAL_REPLAY } from '../../../src/strings.js';
 import { signedInNickname } from '../accounts/menu-key.js';
 import { FEATURES, IS_FUTA04 } from '../channel.js';
 import { FINAL_LESSON } from '../lessons/final.js';
@@ -56,7 +56,11 @@ import { faSides } from '../ui/forestAsh.js';
 import { INTERFACE_MOTION, enterSurface, exitSurface, interfaceMotionAllowed, neverStranded, resetSurface } from '../ui/interface-motion.js';
 import { duelSeedsMessage, paintSeedReward, seedReward } from '../ui/seed-reveal.js';
 import { finishInks, finishThemInk } from '../ui/skin-ink.js';
+import { SKIN_NAMES } from '../ui/skin-ids.js';
 import { skinPickerVisible } from '../ui/skinChoice.js';
+import { CAMPAIGN_LEVELS } from '../../../src/campaign/levels.js';
+import { nextGoal } from '../logic/next-goal.js';
+import { chapterUnlock } from '../player/opponent-skin.js';
 import type { Sound } from '../ui/sound.js';
 import { $, BOT, HUMAN, store } from './shared.js';
 import type { OnlineLobbyCtl } from './shared.js';
@@ -997,9 +1001,7 @@ export function mountFinish(app: FinishHooks) {
     if (campaign) {
       const note = tutorial || replay
         ? ''
-        : next
-          ? CAMPAIGN.unlockedNext()
-          : won && !next ? CAMPAIGN.chapterDone : '';
+        : won && !next ? CAMPAIGN.chapterDone : '';
       $('go-sub').textContent = note;
       $('go-sub').hidden = note === '';
     } else {
@@ -1087,10 +1089,12 @@ export function mountFinish(app: FinishHooks) {
     // The Blitz TEMPO line was removed (owner, 2026-11-13: remove "TEMPO 19.8 s left a turn · fastest
     // 3.9 s" from Blitz). The tempo is still measured (logic/blitz.ts) but never shown.
     if (taught) $('go-sub').hidden = true;
-    // The win that opened a mode says so, in one line (menu/unlocks.ts).
-    const opened = campaign && won && !replay && !tutorial ? app.unlocks.opened(campaign.number) : '';
-    if (opened) {
-      $('go-sub').textContent = opened;
+    // The win that opened a mode says so, in one line (menu/unlocks.ts); any other win says what is next (logic/next-goal.ts).
+    const forward = campaign && won && !replay && !tutorial ? campaign.number : 0;
+    const goal = forward ? nextGoal({ level: forward, last: CAMPAIGN_LEVELS.length, shut: app.unlocks.shut, skinAt: (n) => { const id = n > 10 ? chapterUnlock(n / 10) : null; return id && SKIN_NAMES[id]; } }) : null;
+    const said = (forward && app.unlocks.opened(forward)) || (goal ? NEXT_GOAL(goal) : '');
+    if (said) {
+      $('go-sub').textContent = said;
       $('go-sub').hidden = false;
     }
     // THE DOUBLE HARVEST (surprise, 2026-10-29): this match's final position, stamped as one small

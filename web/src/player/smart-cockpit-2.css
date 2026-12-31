@@ -472,7 +472,7 @@ html.futa04-information #board .l-over .target:is(.kind-replace,.kind-fruit) { f
 html.futa04-information #board .l-over .target.falls { fill-opacity:0; stroke-opacity:0; }
 html.futa04-information #board .l-over .target:is(.kind-strengthen,.kind-replace,.kind-fruit):not(.falls) { stroke-opacity:calc(.2 + var(--near,0) * .6); }
 html.futa04-information #board .l-over .target:is(.kind-strengthen,.kind-bloom,.kind-replace,.kind-fruit):hover { fill-opacity:.62; stroke-opacity:.9; }
-html.futa04-information #board .l-over .target:is(.kind-replace,.kind-fruit):hover { fill-opacity:.8; stroke-opacity:.3; }
+@media (hover: hover) { html.futa04-information #board .l-over .target:is(.kind-replace,.kind-fruit):hover { fill-opacity:.8; stroke-opacity:.3; } }
 /* THE GROUND GIVES WAY (ui/doom-cue.ts): the tile loses the lamp's light from its edge inward and breaks open. No outline. */
 #board .doom { pointer-events:none; }
 #board .doom-shade { fill:#070505; fill:var(--doom-shade,#070505); stroke:none; }

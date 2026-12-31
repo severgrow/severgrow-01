@@ -84,8 +84,7 @@ html.v075 #gameover[data-anatomy='classic'] #go-rematch:not([data-pressed='true'
 }
 html.v075 :is(#menu,#play-menu) .btn[data-pressed='true'],
 html.v075 :is(.btn:not(.link), .difficulty-tile, .campaign-tile, .world-invitation-card button,
-  .world-chat-send, .world-chat-mod button)[data-pressed='true'],
-html.v075 #levels .difficulty-tile.on {
+  .world-chat-send, .world-chat-mod button)[data-pressed='true'] {
   box-shadow: var(--lk-pressed) !important;
 }
 html.v075 .campaign-tile[data-state='current'] * { color: inherit; }

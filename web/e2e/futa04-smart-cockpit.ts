@@ -478,12 +478,13 @@ try {
   await layers.waitForFunction(()=>document.getElementById('board')?.querySelector('.hex') && !(window as any).__severgrow.busy());
   await layers.waitForTimeout(700);
   const overlay=await layers.evaluate(()=>{
-    const all=[...document.querySelectorAll('#board .badge-ring,#board .target,#board .l-draw .ghost-tile,#board defs clipPath path,#board .l-dim path,#board .focus')].map(el=>el.getAttribute('d')||'');
+    const all=[...document.querySelectorAll('#board .badge path,#board .target,#board .l-draw .ghost-tile,#board defs clipPath path,#board .l-dim path,#board .focus')].map(el=>el.getAttribute('d')||'');
     return { total:all.length, curved:all.filter(d=>/[QqCcAa]/.test(d)) };
   });
   check(overlay.total>0,`Overlays: the crafted position draws at least one overlay (${overlay.total})`);
   check(overlay.curved.length===0,`Overlays: badges, targets, spotlights and clips all use the flat grid (curved: ${overlay.curved.length})`);
-  check(await layers.locator('#board .badge-ring').count()>=1,'Overlays: the weak-link badge ring is drawn');
+  // The ring round the number went with the owner's word on outlines (2026-12-31, "look too cheap 2d"): the number stands alone.
+  check(await layers.locator('#board .badge .badge-text').count()>=1&&await layers.locator('#board .badge-ring').count()===0,'Overlays: the weak link says its number, with no ring round it');
   await layers.close();
   const skipBloom=await browser.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true});
   await skipBloom.addInitScript(()=>localStorage.setItem('main2:severgrow.settings.v1',JSON.stringify({sound: false, soundOn: false, soundChosenAt: 4102444800000,music:false,coach:false,autoSkip:false,reduceMotion:true})));

@@ -91,9 +91,11 @@ describe('Bloom has its own colour', () => {
 
 describe('a Blast reads as its target first', () => {
   it('the neighbours it destroys are clearly fainter than the tile it lands on', () => {
-    const n = /\.blast-affected \{ fill-opacity:([\d.]+); stroke-opacity:([\d.]+); \}/.exec(cockpit)!;
-    const t = /\.selected\.blast-selected \{[^}]*fill-opacity:([\d.]+);[^}]*stroke-opacity:([\d.]+);/.exec(cockpit)!;
-    expect(Number(n[1])).toBeLessThan(Number(t[1]) / 2);
-    expect(Number(n[2])).toBeLessThan(Number(t[2]) * 0.6);
+    // OWNER, 2026-12-31 (the outlines "look too cheap 2d"): no line round either any more. The target is the one lit tile;
+    // the ground round it has lost the lamp's light and breaks open (ui/doom-cue.ts), a step fainter still.
+    expect(Number(/\.selected\.blast-selected \{[^}]*fill-opacity:([\d.]+);/.exec(cockpit)![1])).toBeGreaterThanOrEqual(0.8);
+    expect(Number(/\.blast-affected \{ opacity:([\d.]+); \}/.exec(cockpit)![1])).toBeLessThan(0.9);
+    const shade = /\.doom-shade \{ fill:#([0-9a-f]{6})/.exec(cockpit)![1]!;
+    expect(Math.max(...[0, 2, 4].map((i) => parseInt(shade.slice(i, i + 2), 16)))).toBeLessThan(16); // dark, not a tint
   });
 });

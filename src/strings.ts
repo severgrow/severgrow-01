@@ -1293,7 +1293,7 @@ export const TUTORIAL_REPLAY = Object.freeze({
   /** the Settings row's short value, beside the entry */
   levelsWord: 'Lessons 1–9',
   /** what the sheet says the replay is, in one line */
-  hint: 'Play the first nine lessons again. Your progress is safe.',
+  hint: 'One short lesson for each rule. Your progress is safe.',
   /**
    * A tutorial tile's spoken label. The tile carries its number and, from level 1 to 9, the
    * lesson's name (the visible `.ct-name`); both are in the spoken label, because the name is
@@ -1381,10 +1381,12 @@ export const KEYS_SHEET = Object.freeze({
       keys: [
         { caps: ['1', '9'], range: true, does: 'Pick a card from your hand' },
         { caps: ['D'], does: 'Draw' },
-        { caps: ['T'], does: 'Take the throw pile' },
+        { caps: ['T'], does: 'Take the Throw pile' },
         { caps: ['U', 'Z'], does: 'Undo' },
-        { caps: ['S'], does: 'Sort your hand' },
-        { caps: ['I'], does: 'Match intel' },
+        // The three-key cockpit's own two; the two-key one (the bulb) keeps the hand sorted and shows the move instead.
+        { caps: ['S'], does: 'Sort your hand', keys: 'classic' },
+        { caps: ['I'], does: 'Match intel', keys: 'classic' },
+        { caps: ['I'], does: 'Show me a move', keys: 'bulb' },
         { caps: ['H', '?'], does: 'How to play' },
         { caps: ['←', '↑', '→', '↓'], does: 'Move over the board' },
         { caps: ['Enter'], does: 'Play there' },
@@ -1857,8 +1859,6 @@ export const CAMPAIGN = Object.freeze({
    * list stays one tap away as the secondary action.
    */
   nextLevel: 'Next level',
-  /** the finish screen's small "next level unlocked" note after a campaign win */
-  unlockedNext: (): string => 'Next level unlocked',
   /** the finish screen's note after the last level of the campaign as built */
   chapterDone: 'Chapter complete. More levels are on the way.',
 });
@@ -2127,6 +2127,10 @@ export const UNLOCKS = Object.freeze({
   /** What a shut key says when it is tapped (web/src/menu/shut-door.ts). */
   finishLevel: (level: number): string => `Finish level ${level}`,
 });
+
+/** What is next, on the card of a won level (web/src/logic/next-goal.ts). */
+export const NEXT_GOAL = (g: { what: 'practice' | 'online' | 'skin' | 'board'; left: number; skin?: string }): string =>
+  `${g.left} more ${g.left === 1 ? 'level' : 'levels'} to ${g.what === 'practice' ? MODE_NAMES.practice : g.what === 'online' ? MODE_NAMES.online : g.what === 'skin' ? `the ${g.skin} skin` : 'a new board'}`;
 
 /** RANKED (docs/game/RANKED.md): your rank is a number, 1 to 9, like the tiles. */
 export const RANKED_COPY = Object.freeze({

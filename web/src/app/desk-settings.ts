@@ -11,11 +11,14 @@
 // Nothing here runs again unless the player acts: two listeners on the document, none on a timer.
 import { KEYS_SHEET } from '../../../src/strings.js';
 import { canFullscreen, toggleFullscreen } from '../logic/app-window.js';
+import { bulbOnRoute } from '../switches.js';
 import './desk-settings.css';
 
 export type DeskSettingsHooks = {
   /** Open a sheet on top of the current one (Settings), returning to it on close (screens.ts). */
   readonly sheet: (id: string) => void;
+  /** The cockpit in use is the two-key one (the bulb): the list names what its keys do. */
+  readonly bulb?: boolean;
 };
 
 const esc = (s: string): string =>
@@ -28,7 +31,7 @@ export const keyCapsHtml = (k: { readonly caps: readonly string[]; readonly rang
     : k.caps.map((c) => `<kbd>${esc(c)}</kbd>`).join('');
 
 export function mountDeskSettings(hooks: DeskSettingsHooks): void {
-  const full = canFullscreen();
+  const full = canFullscreen(), cockpit = (hooks.bulb ?? bulbOnRoute()) ? 'bulb' : 'classic';
 
   // Full screen: the switch follows the window (F, the header key, the browser's own Esc all count).
   const row = document.getElementById('fullscreen-row');
@@ -53,7 +56,7 @@ export function mountDeskSettings(hooks: DeskSettingsHooks): void {
     list.innerHTML = KEYS_SHEET.groups
       .map((g) => {
         const rows = g.keys
-          .filter((k) => full || !('fullscreen' in k))
+          .filter((k) => (full || !('fullscreen' in k)) && (!('keys' in k) || k.keys === cockpit))
           .map((k) => `<div class="keys-row"><dt>${keyCapsHtml(k)}</dt><dd>${esc(k.does)}</dd></div>`)
           .join('');
         return `<h3>${esc(g.heading)}</h3><dl class="keys-group">${rows}</dl>`;

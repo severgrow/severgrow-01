@@ -61,7 +61,7 @@ describe('the end of a match', () => {
 describe('menus, settings and online', () => {
   it('7. the Tutorial row speaks of lessons, the word the Play screen uses', () => {
     expect(TUTORIAL_REPLAY.levelsWord).toBe('Lessons 1–9');
-    expect(TUTORIAL_REPLAY.hint).toMatch(/first nine lessons/);
+    expect(TUTORIAL_REPLAY.hint).toMatch(/One short lesson for each rule/);
   });
 
   it('8. the stats switch label is short enough for one line beside its switch', () => {

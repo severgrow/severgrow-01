@@ -21,6 +21,9 @@ const MASKS: Array<[string, RegExp]> = [
   ['player/glass-surface.ts', /class="focus-hole" fill="\$\{covers\?\.\[i\] \? 'white' : 'black'\}"/],
   // the first games' half light: white = the dark sheet stays, darker = more light comes through
   ['first-games/mount.ts', /<mask id="first-half"[^>]*><rect width="100%" height="100%" fill="#fff"\/>/],
+  // the first games' light, cut out of the dark: white = the dark stays, black = the lit thing
+  ['first-games/mount.ts', /<mask id="first-cut"[^>]*><rect width="100%" height="100%" fill="#fff"\/>/],
+  ['first-games/mount.ts', /'#first-cut > g'.*fill="\$\{c\.cover \? '#fff' : '#000'\}"/],
   // the replay film's colour-burn grade: a computed level (`white` is a variable), not a colour
   ['replay/poster.ts', /rgb\(\$\{white\} \$\{white\} \$\{white\}\)/],
 ];

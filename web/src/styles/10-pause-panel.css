@@ -353,6 +353,9 @@
     color: var(--c-muted);
   }
   #sheet-menu .gm-keys > span { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
+  /* each cockpit names its own keys: the two-key one (bulb/mount.ts) has nothing to sort */
+  #sheet-menu .gm-keys > span[data-keys='bulb'], html.two-keys #sheet-menu .gm-keys > span[data-keys='classic'] { display: none; }
+  html.two-keys #sheet-menu .gm-keys > span[data-keys='bulb'] { display: inline-flex; }
   #sheet-menu .gm-keys kbd {
     display: inline-grid;
     place-items: center;

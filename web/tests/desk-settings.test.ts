@@ -82,7 +82,7 @@ describe('desk settings: the sheet', () => {
 
 describe('desk settings: wiring', () => {
   // The Settings sheet's parts the module touches, and a page that can (or cannot) go full screen.
-  const sheet = (o: { canFull?: boolean; full?: boolean } = {}) => {
+  const sheet = (o: { canFull?: boolean; full?: boolean; bulb?: boolean } = {}) => {
     const part = (tag: string, id: string) => { const el = makeEl(tag); el.id = id; return el; };
     const row = part('label', 'fullscreen-row'); row.hidden = true;
     const input = part('input', 'set-fullscreen') as FakeEl & { checked: boolean };
@@ -101,7 +101,7 @@ describe('desk settings: wiring', () => {
     };
     vi.stubGlobal('document', page);
     const opened: string[] = [];
-    mountDeskSettings({ sheet: (id) => { opened.push(id); } });
+    mountDeskSettings({ sheet: (id) => { opened.push(id); }, bulb: o.bulb ?? false });
     const by = (id: string) => parts.find((p) => p.id === id)! as FakeEl & { innerHTML: string };
     return { page, doc, row, input, asked, opened, by };
   };
@@ -161,5 +161,19 @@ describe('desk settings: wiring', () => {
       expect(list).toContain(`<h3>${g.heading}</h3>`);
       for (const k of g.keys) expect(list, k.does).toContain(`<dt>${keyCapsHtml(k)}</dt>`);
     }
+  });
+
+  it('names only the keys the cockpit really has: no Sort and no Match intel beside the bulb', () => {
+    const classic = sheet().by('keys-list').innerHTML, bulb = sheet({ bulb: true }).by('keys-list').innerHTML;
+    expect(classic).toContain('Sort your hand');
+    expect(classic).toContain('Match intel');
+    expect(classic).not.toContain('Show me a move');
+    expect(bulb).not.toMatch(/Sort your hand|Match intel/);
+    expect(bulb.match(/<kbd>I<\/kbd>/g)).toHaveLength(1);
+    expect(bulb).toContain('Show me a move');
+    // the pause menu's one-line list says the same
+    const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8').match(/<p class="gm-keys"[^]*?<\/p>/)![0];
+    expect(html).toMatch(/<span data-keys="classic"><kbd>S<\/kbd>/);
+    expect(html).toMatch(/<span data-keys="bulb"><kbd>I<\/kbd>show me/);
   });
 });
