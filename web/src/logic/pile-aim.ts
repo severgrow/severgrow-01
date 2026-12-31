@@ -17,9 +17,8 @@ export const sinceMoved = (o: { landed: number; now: number; moved: number }): n
 
 const inside = (b: Box, x: number, y: number): boolean => x >= b.left && x <= b.right && y >= b.top && y <= b.bottom;
 
-/** The pile the tap was meant for, when that is not the one under it now; otherwise null (nothing to put right). */
-export const aimedAt = (o: { x: number; y: number; under: Pile | null; stood: Piles | null; since: number }): Pile | null => {
-  if (!o.stood || o.since < 0 || o.since > AIM_MS) return null;
-  const meant = inside(o.stood.deck, o.x, o.y) ? 'deck' : inside(o.stood.discard, o.x, o.y) ? 'discard' : null;
-  return meant && meant !== o.under ? meant : null;
+/** The pile the finger set off for: the one that stood there before the slide. Null: nothing to settle, the tap is what it is. */
+export const aimedAt = (o: { x: number; y: number; stood: Piles | null; since: number }): Pile | null => {
+  if (!o.stood || o.since > AIM_MS) return null;
+  return inside(o.stood.deck, o.x, o.y) ? 'deck' : inside(o.stood.discard, o.x, o.y) ? 'discard' : null;
 };

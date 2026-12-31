@@ -4249,6 +4249,9 @@ before and after. A face is at most eight pictures, played once; the sprite cach
 - `desktop-input` at 844 x 390, "a press on the Draw pile as the piles slide aside draws from it" gave the Throw pile's card. **The game was wrong**, on
   slow phones only: the finger landed 0.24 s after the piles moved, but `app/pile-aim.ts` read the clock when the busy page got round to the tap (0.47 s, past
   its 0.4 s). Reproduced with the processor slowed six times (2 of 3 runs). It goes by the tap's own time now (`sinceMoved`): 3 of 3 right, handled as late as
-  0.48 s. Nothing new runs.
+  0.48 s. It failed once more (13529b95), a second way in: on a starved browser the finger comes down while the Draw pile is still there and the piles
+  slide away before it lifts, so the lift counted for the Throw pile. Reproduced on one core shared with two busy programs (1 of 4 runs). The pile is
+  settled as the finger comes down, for the whole tap, and the 0.4 s run from the first picture of the move (one frame asked for, once a turn): 12 of 12
+  right on the same starved core. `web/tests/pile-aim.test.ts` plays both orders.
 - `desktop-input-ios`, "no page error": the menu's read of its own `index.html`, cut off as the suite leaves the page (the cause recorded for
   `back-gesture-ios` on 20 Dec). The suite names that one line too, on the iPhone engine and only while it leaves on purpose.
