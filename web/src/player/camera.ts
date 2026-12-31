@@ -19,6 +19,12 @@ export const CAMERA = { minFactor: 1.0, maxFactor: 1.4, margin: 2, ms: 300, peek
 const S = 30;
 const HEXW = Math.sqrt(3) * S; // centre to centre, board units
 
+/**
+ * Does the whole map stay on screen? Yes when its tiles are at least the size a tile must be, and also when they miss it by a
+ * hair: a phone on its side (844 x 390) used to zoom in by 0.7% and then offer a "Whole map" key for the sliver it had cut.
+ */
+export const showsWhole = (fitTile: number, minTile: number): boolean => fitTile >= minTile * 0.96;
+
 type Rect = { x: number; y: number; w: number; h: number };
 export type CamTile = { key: string; x: number; y: number; owner: 0 | 1 };
 export type CamInput = {
@@ -222,7 +228,7 @@ export const installCamera = (svg: SVGSVGElement, wrap: HTMLElement, hooks: { re
       return { rect: viewAt(cx, cy, tile), tile, whole: true };
     }
     if (wholeOn) return { rect: viewAt(cx, cy, Math.min(tW, maxT)), tile: Math.min(tW, maxT), whole: true };
-    if (tW >= minT - 0.01) return { rect: viewAt(cx, cy, Math.min(tW, maxT)), tile: Math.min(tW, maxT), whole: true };
+    if (showsWhole(tW, minT)) return { rect: viewAt(cx, cy, Math.min(tW, maxT)), tile: Math.min(tW, maxT), whole: true };
     const pts = input.tiles;
     if (!pts.length) return { rect: viewAt(cx, cy, minT), tile: minT, whole: false };
     const m = CAMERA.margin * HEXW + S;

@@ -131,7 +131,19 @@ describe('the card face no longer uses a browser-native tooltip', () => {
     vi.advanceTimersByTime(2_000);
     expect(tip.hidden).toBe(true);
 
+    // A card focused because it was PRESSED is in play already: no bubble over a card being carried, and the
+    // one its hover had opened goes.
+    doc.fire('pointerover', { target: glyph, pointerType: 'mouse' });
+    vi.advanceTimersByTime(220);
+    expect(tip.hidden).toBe(false);
+    doc.fire('pointerdown', { target: glyph, pointerType: 'mouse', clientX: 120, clientY: 420 });
+    expect(tip.hidden).toBe(true);
+    doc.fire('focusin', { target: card });
+    vi.advanceTimersByTime(1_000);
+    expect(tip.hidden).toBe(true);
+
     // KEYBOARD: focusing the card (a button) shows the same word at once; leaving it hides it.
+    doc.fire('keydown', { key: 'Tab' });
     doc.fire('focusin', { target: card });
     vi.advanceTimersByTime(0);
     expect([tip.hidden, tip.textContent]).toEqual([false, 'Ash']);

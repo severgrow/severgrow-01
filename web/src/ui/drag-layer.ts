@@ -121,14 +121,12 @@ export function mountDragLayer(hooks: DragLayerHooks) {
   let deckEl: HTMLElement | null = null;
   let discardEl: HTMLElement | null = null;
   /**
-   * The ghost's own size, kept as numbers. Reading `getBoundingClientRect()` after every pointermove
-   * (after the previous move wrote the ghost's transform) forces a layout flush per move — a
-   * read-after-write in the hottest input loop. The size is written once and, while the 180ms
-   * mini/full morph is actually playing, sampled from the box; the rest of the drag uses the numbers.
+   * The size the ghost has, or is on its way to (the 180ms morph): never read back from its box. A finger that stopped
+   * while the card was still shrinking left it placed for its big size, some 100px off, until the next move; and a read
+   * after each move's own write is a layout per pointermove.
    */
   let ghostW = 0;
   let ghostH = 0;
-  let ghostMorphUntil = 0;
 
   const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
   const reduced = () => hooks.reducedMotion();
@@ -193,6 +191,8 @@ export function mountDragLayer(hooks: DragLayerHooks) {
     // Sit above the finger so the thumb does not bury the card (or mini chevron).
     gx = tx = a.x - w / 2;
     gy = ty = a.y - h * ghostLift(false);
+    // Placed before it is ever painted: until its first step a ghost lay full size in the screen's corner.
+    g.style.transform = `translate(${gx.toFixed(1)}px, ${gy.toFixed(1)}px)`;
     a.sourceEl.classList.add('drag-source-dim');
     a.sourceEl.setAttribute('data-drag-dim', '');
   };
@@ -216,8 +216,6 @@ export function mountDragLayer(hooks: DragLayerHooks) {
       ghost.style.height = `${mini ? MINI_H : fullH}px`;
       ghostW = mini ? MINI_W : fullW;
       ghostH = mini ? MINI_H : fullH;
-      // The box is mid-transition for this long; sample it while it moves, never after.
-      ghostMorphUntil = performance.now() + 220;
     }
   };
 
@@ -368,13 +366,6 @@ export function mountDragLayer(hooks: DragLayerHooks) {
         targetX += (dx / len) * 10;
         targetY += (dy / len) * 10;
       }
-    }
-    // Only a live mini/full morph needs the real box; a settled ghost uses its written size, so a
-    // pointermove never has to flush layout after the previous move's style write.
-    if (performance.now() < ghostMorphUntil) {
-      const r = ghost.getBoundingClientRect();
-      ghostW = r.width;
-      ghostH = r.height;
     }
     const mini = ghost.classList.contains('drag-mini');
     tx = targetX - (ghostW || 48) / 2;

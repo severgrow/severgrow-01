@@ -11,7 +11,8 @@
  *   - mouse: pointerenter on the suit glyph shows the detail; leaving hides it;
  *   - touch: a 450 ms long-press shows it, a movement or release cancels/hides it;
  *   - keyboard: the card itself is already a button whose aria-label names the card ("Ash 5"), so a
- *     keyboard player hears the same fact; focusing the card also shows this bubble.
+ *     keyboard player hears the same fact; focusing the card also shows this bubble. A card that is focused
+ *     because it was pressed is in play already: the bubble leaves and stays away (it hung over a carried card).
  *
  * It is presentation only: no game state, no network, no timer while nothing is hovered.
  */
@@ -126,6 +127,9 @@ export const mountCardTip = (doc: Document = document): void => {
   // pointerdown, and a long-press (450 ms) opens it. A movement or an early release cancels it.
   let pressTimer = 0;
   let pressAt: { x: number; y: number } | null = null;
+  /** The last thing used was a pointer, not a key: a focus that follows it is only the press. */
+  let pressed = false;
+  doc.addEventListener('keydown', () => { pressed = false; }, true);
   doc.addEventListener('pointerover', (event) => {
     if (event.pointerType !== 'mouse') return;
     const anchor = detailOf(event.target as Element | null);
@@ -136,6 +140,8 @@ export const mountCardTip = (doc: Document = document): void => {
     if (detailOf(event.target as Element | null)) hide();
   });
   doc.addEventListener('pointerdown', (event) => {
+    pressed = true;
+    hide();
     if (event.pointerType === 'mouse') return;
     const anchor = detailOf(event.target as Element | null);
     if (!anchor) return;
@@ -158,6 +164,7 @@ export const mountCardTip = (doc: Document = document): void => {
 
   // KEYBOARD: focusing the card (a button) shows the same text; blur hides it.
   doc.addEventListener('focusin', (event) => {
+    if (pressed) return;
     const card = event.target instanceof Element ? event.target : null;
     const anchor = detailOf(card)
       ?? card?.closest<HTMLElement>('.card')?.querySelector('[data-card-detail]');
