@@ -358,9 +358,12 @@ export function mountWinScene(hooks: WinSceneHooks) {
         if (!globe || layer !== root || after.hidden || !card) return;
         // (its own box, not where its entrance has got to)
         const top = root.clientHeight - parseFloat(getComputedStyle(after).paddingBottom || '0') - (card as HTMLElement).offsetHeight;
-        const next = berthOver(root.clientWidth, top, 0);
-        root.classList.toggle('is-behind', !next);
-        document.documentElement.classList.toggle('win-globe-up', !!next);
+        const over = berthOver(root.clientWidth, top, 0);
+        // No room (a full match's card fills the screen): it goes down into the final board and opens out into it.
+        const board = over ? null : [...after.querySelectorAll('.go-boardview-board, .go-result-board')].map((e) => e.getBoundingClientRect()).find((b) => b.width > 40);
+        const next = over ?? (board ? { x: board.x + board.width / 2, y: board.y + board.height / 2, r: Math.min(board.width, board.height) * .44 } : null);
+        root.classList.toggle('is-behind', !over);
+        document.documentElement.classList.add('win-globe-up');
         if (!next || Math.hypot(next.x * dpr - to.x, next.y * dpr - to.y, next.r * dpr - to.r) < 1) return;
         const now = performance.now();
         was = turned ? berth(now) : to;

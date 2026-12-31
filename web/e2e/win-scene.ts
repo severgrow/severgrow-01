@@ -178,8 +178,10 @@ const globe = async (width: number, height: number, tap = false) => {
   assert.equal(await page.evaluate(() => window.__frames), drawn, `${name}: the planet hangs still`);
   const seen = (await planet(page))!;
   assert.ok(seen, `${name}: there is a planet`);
-  if (height < 500) {
-    assert.ok(seen.behind && seen.seen < .02, `${name}: no room above the card, no smudge behind it ${JSON.stringify(seen)}`);
+  if (seen.card < 120) {
+    // a full match's card fills the screen: the planet has gone down into the final board, nothing is left behind it
+    assert.ok(seen.behind && seen.seen < .02 && seen.dim === 'none', `${name}: no smudge behind the card ${JSON.stringify(seen)}`);
+    await page.waitForSelector('.go-boardview-board[data-land="here"], .go-result-board[data-land="here"]', { state: 'attached', timeout: 15_000 });
   } else {
     assert.ok(!seen.behind && seen.seen === 1 && !seen.corner && seen.dim === 'none', `${name}: clear sky round it ${JSON.stringify(seen)}`);
     assert.ok(seen.tall > 70 && seen.tall < height * .5 && seen.bottom < seen.card + 24, `${name}: a ball above the card ${JSON.stringify(seen)}`);

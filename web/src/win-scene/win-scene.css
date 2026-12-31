@@ -19,10 +19,12 @@ html.win-scene-up .go-boardview-surface { background: rgb(14 15 16 / .3); }
 /* It leaves as dim as it lay under the card: it never lights up again on its way out. */
 .win-scene.is-leaving.is-still canvas { opacity: .5; transform: scale(1.05); transition: none; }
 /* THE PLANET (globe.ts): it hangs in the room above the card, so it is not dimmed and the edges need no night of
-   their own. Where the card leaves no room (a phone on its side) it sinks away: a smudge is no planet. */
+   their own. Where the card leaves no room it goes down into the final board and is gone as that opens. */
 .win-scene.has-globe::after { animation: win-scene-night 1500ms ease-in-out both; }
 @keyframes win-scene-night { 0%, 100% { opacity: 0; } 45% { opacity: 1; } }
-body.has-gameover .win-scene.has-globe.is-behind canvas { opacity: 0; }
+body.has-gameover .win-scene.has-globe.is-behind canvas { opacity: 0; transform: none; transition: opacity 640ms ease-in 60ms; }
+html.win-globe-up .go-boardview-board { animation: win-board-opens 620ms ease-out 260ms backwards; }
+@keyframes win-board-opens { from { opacity: 0; } }
 body.has-gameover .win-scene.has-globe.is-still:not(.is-behind) canvas { opacity: 1; transform: none; }
 .win-scene.has-globe.is-leaving.is-still:not(.is-behind) canvas { opacity: 1; transform: none; }
 /* The room above the card is the planet's sky: nothing blurs or dims it. The card keeps its own dark glass. */

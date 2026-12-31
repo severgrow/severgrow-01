@@ -30,7 +30,7 @@ export const berthFor = (w: number, h: number): Berth => {
 };
 /**
  * And once the card stands: the room above it. Null when there is none (a tall card, a phone on its side); the
- * planet then steps back behind the card.
+ * planet then goes down into the final board on it (mount.ts).
  */
 export const berthOver = (w: number, cardTop: number, clear: number): Berth | null => {
   const room = cardTop - clear;
