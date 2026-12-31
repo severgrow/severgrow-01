@@ -72,6 +72,27 @@ try {
   await context.addInitScript(({guest})=>{
     if(!localStorage.getItem('futa05:severgrow.duel.identity.v1')) localStorage.setItem('futa05:severgrow.duel.identity.v1',JSON.stringify({token:guest.token,playerId:guest.player.id,displayName:guest.player.displayName,kind:'guest'}));
   },{guest});
+  // THE FIRST OPENING EVER, WITH NO CONNECTION (2026-12-31, seen on the Android emulator): SIGN IN stood on the
+  // menu, then went for the whole visit and the keys jumped. Nobody had said no; nobody had answered.
+  {
+    const dark=await browser.newContext({viewport:{width:393,height:852},isMobile:true,hasTouch:true});
+    let reachable=false;
+    for(const base of [apiBase,supabase])await dark.route(`${base}/**`,(r)=>reachable?r.continue():r.abort('internetdisconnected'));
+    const p=await dark.newPage();p.setDefaultTimeout(15000);await p.goto(origin);
+    await p.waitForSelector('#menu-login:not([hidden])');await p.waitForTimeout(1500);
+    const at=()=>p.evaluate(()=>{const k=document.getElementById('menu-login')!,r=k.getBoundingClientRect();return{seen:!k.hidden&&r.width>0,text:k.textContent};});
+    const before=await at();
+    check(`opened for the first time with no connection, SIGN IN stays on the menu (${JSON.stringify(before)})`,before.seen&&before.text==='SIGN IN');
+    await p.locator('#menu-login').tap();await p.waitForSelector('.acct-toast:not([hidden])');
+    const said=await p.locator('.acct-toast').innerText();
+    check(`a press says why nothing opens (${said})`,/offline|did not answer/i.test(said)&&(await at()).seen);
+    reachable=true;await p.locator('#menu-login').tap();
+    check('with the connection back, the next press opens sign-in',await p.waitForSelector('#acct-email:not([hidden])').then(()=>true,()=>false));
+    const again=await dark.newPage();reachable=false;await again.goto(origin);await again.waitForSelector('#menu-login:not([hidden])');reachable=true;
+    await again.evaluate(()=>window.dispatchEvent(new Event('online')));
+    check('and the connection coming back is noticed without a press',await again.waitForSelector('#menu-login[data-owned="1"]').then(()=>true,()=>false));
+    await dark.close();
+  }
   await context.addInitScript(RECORDER);
   const page=await context.newPage();page.setDefaultTimeout(15000);await page.goto(origin);await page.waitForSelector('#menu-login[data-owned="1"]');
   // THE BACKDROP FADES WITH THE SHEET (0.9 polish, 2026-12-04): opening and closing the sign-in sheet

@@ -102,8 +102,8 @@ export const probeGoogle = async (settings: ReturnType<typeof authJson>, kv: Key
       if (!res.ok) return null;
       const on = googleEnabled(res.json);
       try {
-        sessionStorage.setItem(SETTINGS_CACHE, on ? '1' : '0');
         kv?.set(GOOGLE_ON_KEY, on ? '1' : '0');
+        sessionStorage.setItem(SETTINGS_CACHE, on ? '1' : '0');
       } catch {
         /* fine */
       }

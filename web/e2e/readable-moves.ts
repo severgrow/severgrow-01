@@ -3,7 +3,7 @@
 // Proves in a real browser, on the same build served at / and at /test/:
 //   3. who is who: as a match opens on /test/, one green ring on my home and one red ring on theirs,
 //      gone within a few seconds; none on /, none on /test/?plain, none with Reduce motion;
-//   1. the red warning: on /test/, the opponent's cut rings exactly the tiles it then removes, BEFORE
+//   1. the warning (the ground gives way, ui/doom-cue.ts; no outline): on /test/, the opponent's cut marks exactly the tiles it then removes, BEFORE
 //      they go, and leaves nothing behind; my own cut is never warned; none on /.
 // Cue 2, the board flying to the grown tile, needs the finish card's Planet and a signed-in account:
 // web/e2e/endgame-planet.ts proves it (its "[flight]" checks, on a stubbed server).
@@ -29,6 +29,7 @@ const ORIGIN = `http://127.0.0.1:${PORT}`;
 // build's root, so the page runs at a /test/ address exactly as on futasaku.com/test/.
 const server = await preview({
   configFile: 'web/vite.config.ts',
+  ...(process.env.FUTA_DIST ? { build: { outDir: process.env.FUTA_DIST } } : {}),
   preview: { host: '127.0.0.1', port: PORT, strictPort: true },
   logLevel: 'error',
   plugins: [{
@@ -195,8 +196,8 @@ const cutBy = async (path: string, opponentCuts: boolean, fixture: { state: Stat
   const r = await cutBy('/test/', true, undefined, 'warning-cut');
   const ringed = Object.keys(r.rings).sort();
   check('/test/: the opponent\'s move is played', r.ok);
-  check(`the opponent's cut rings exactly the tiles it removes (${r.removed.length})`, JSON.stringify(ringed) === JSON.stringify([...r.removed].sort()), `ringed ${ringed} removed ${r.removed}`);
-  check('each ring is up before its tile goes', ringed.length > 0 && ringed.every((k) => r.gone[k] === undefined || r.rings[k]! < r.gone[k]!), JSON.stringify({ rings: r.rings, gone: r.gone }));
+  check(`the opponent's cut warns exactly the tiles it removes (${r.removed.length})`, JSON.stringify(ringed) === JSON.stringify([...r.removed].sort()), `ringed ${ringed} removed ${r.removed}`);
+  check('each warning is up before its tile goes', ringed.length > 0 && ringed.every((k) => r.gone[k] === undefined || r.rings[k]! < r.gone[k]!), JSON.stringify({ rings: r.rings, gone: r.gone }));
   const up = Math.min(...Object.values(r.rings)), down = Math.max(...Object.values(r.lastSeen));
   // (Not while taking stills: the game's own step timers keep running while a picture is taken.)
   if (!shotsDir) check('the warning is on long enough to read (0.4 s or more) and not a long stare (under 1.6 s)', down - up >= 400 && down - up < 1600, `${up}-${down} ms; the board drops the tiles at ${Math.min(...Object.values(r.gone))} ms`);

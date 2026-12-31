@@ -9,6 +9,7 @@
 //   - the phone is turned on its side in a lesson and back: same page, same game, everything in view;
 //   - the app comes back from the background as it was left;
 //   - the board's stones are all there (stones.mjs reads the screen itself);
+//   - with no connection the menu keeps its SIGN IN key;
 //   - pictures of each step for the owner (artifact "android-app").
 // Usage: node apps/shell/scripts/emulator-check.mjs <out-dir>
 import { mkdirSync, writeFileSync } from 'node:fs';
@@ -268,6 +269,12 @@ const reopened = page && await page.waitForFunction('window.__severgrow?.ready?.
 await device.screenshot({ path: `${out}/8-after-the-page-was-lost.png` });
 if (!reopened) console.log((await phoneLog()).filter((l) => /futasaku|crash|gone|died|AndroidRuntime|render/i.test(l)).slice(-40).join('\n'));
 check('when Android throws the page away, the game opens again by itself', !!reopened && (await top()).includes(PKG));
+// This build's server cannot be reached, like a phone in flight mode: the key was painted, then taken away for the
+// whole visit and the keys jumped (2026-12-31). Nobody answering is not "sign-in is switched off".
+{
+  const key = await page.evaluate(() => { const k = document.getElementById('menu-login'); return { seen: !!k && !k.hidden && k.getBoundingClientRect().width > 0, says: k?.textContent }; }).catch((e) => ({ seen: false, says: String(e) }));
+  check('with no server to ask, SIGN IN stays on the menu', key.seen, JSON.stringify(key));
+}
 
 // THE REVIEWERS' DOOR (web/src/menu/review-door.ts, docs/publish/STORE-LISTING.md): what the notes to Apple and Google promise.
 if (reopened) {

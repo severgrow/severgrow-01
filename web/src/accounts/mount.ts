@@ -19,7 +19,7 @@ import { retagSeedProofs } from '../online/seed-rewards.js';
 import { googleSignInAllowed } from '../platform/platform.js';
 import { windowHead } from '../ui/window-head.js';
 import {
-  apiPatch, apiPost, apiRequest, apiUrl, env, ERASED_NOTE_KEY, hasMatches, probeGoogle, readIdentity,
+  apiPatch, apiPost, apiRequest, apiUrl, env, ERASED_NOTE_KEY, hasMatches, readIdentity,
   supabase, warmSignIn, writeIdentity,
 } from './api.js';
 import type { Identity } from './api.js';
@@ -33,9 +33,11 @@ import type { ReturnTo } from './core.js';
 import { ACCOUNTS_CSS, button, el, googleButton, sheet } from './dom.js';
 import { authJson } from './email-auth.js';
 import { mountEmailPanel } from './email-panel.js';
+import { askMethods, emailRemembered, nextTry } from './methods.js';
+import type { Methods } from './methods.js';
 import { GOOGLE_HANDOVER_BACKOFF_MS, GOOGLE_HANDOVER_MS, GOOGLE_HANDOVER_RETRY_MS, transientHandOver } from './handover.js';
 import { leaveFor } from './leaving.js';
-import { EMAIL_ON_KEY, paintAccountKey } from './menu-key.js';
+import { paintAccountKey } from './menu-key.js';
 import { mountPolicies } from './policies.js';
 import { mountProfiles } from './profiles.js';
 import { canReach } from './reachable.js';
@@ -364,25 +366,24 @@ export const mountAccounts = async (): Promise<void> => {
   if (bootSignIn) showWelcome(bootSignIn);
 
   // ---- 2. Supported sign-in methods (one shared settings request). ----
-  const authSettings = authJson(`${supa.url}/auth/v1/settings`,{headers:{apikey:supa.key}});
-  const methods = Promise.all([
-    probeGoogle(authSettings, kv),
-    (async () => {
-      try {
-        const [server, settings] = await Promise.all([
-          authJson(apiUrl('/v1/auth/methods')!),
-          authSettings,
-        ]);
-        const external = settings.json.external as Record<string,unknown>|undefined;
-        return server.ok && server.json.email === true && settings.ok && external?.email === true;
-      } catch { return false; }
-    })(),
-  ]);
-  void methods.then(([, email]) => { try { kv?.set(EMAIL_ON_KEY, email ? '1' : '0'); } catch { /* blocked storage */ } });
+  const askWaysIn = () => askMethods(
+    authJson(`${supa.url}/auth/v1/settings`, { headers: { apikey: supa.key } }),
+    authJson(apiUrl('/v1/auth/methods')!), kv);
+  let methods = askWaysIn();
+  // Inside the iPhone and Android apps only the email code is offered (platform.ts says why).
+  const waysIn = (m: Methods) => (m.google && googleSignInAllowed()) || m.email;
+  // Nobody answered (a phone in flight mode): the key stays where it was painted, and the question is asked
+  // again when the connection returns or the key is pressed. A press that gets its answer then opens sign-in.
+  while (!bootSignIn && !signedIn()) {
+    const m = await methods;
+    if (m.answered || waysIn(m)) break;
+    const pressed = menuLogin?.dataset.earlyClick !== undefined;
+    if (pressed) { delete menuLogin!.dataset.earlyClick; say(navigator.onLine ? ACCOUNT.signInNoAnswer : ACCOUNT.offline, true); }
+    await nextTry({ key: menuLogin, win: window, doc: document });
+    methods = askWaysIn();
+  }
   // A verified Google return already has a usable account. Capability discovery can finish later.
-  let rememberedEmail = false;
-  try { rememberedEmail = kv?.get(EMAIL_ON_KEY) === '1'; } catch { /* blocked storage */ }
-  const [googleOn, emailAvailable] = bootSignIn ? [true, rememberedEmail] : await methods;
+  const { google: googleOn, email: emailAvailable } = bootSignIn ? { google: true, email: emailRemembered(kv) } : await methods;
   // Inside the iPhone and Android apps only the email code is offered (platform.ts says why).
   const available = googleOn && googleSignInAllowed();
   const flash = takeFlash(kv);
@@ -391,8 +392,8 @@ export const mountAccounts = async (): Promise<void> => {
     setTimeout(() => go(flash.returnTo), 0);
   }
   if (!available && !emailAvailable && !signedIn()) {
-    // The menu may have painted the key early from the device's memory (./menu-key.ts); Google is
-    // off, so take it away rather than leave a key that cannot work.
+    // The menu may have painted the key early from the device's memory (./menu-key.ts); both ways in
+    // are switched off, so take it away rather than leave a key that cannot work.
     if (menuLogin) { menuLogin.hidden = true; menuLogin.dataset.owned = '1'; }
     return;
   }
