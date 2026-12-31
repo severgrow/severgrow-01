@@ -16,6 +16,8 @@ export type HeldTapHooks = {
   /** The match the tap belongs to: a tap never crosses into another match. */
   readonly match: () => unknown;
   readonly now?: () => number;
+  /** A shut pile was pressed and nothing is coming that would open it: say why (bloom-paint.ts sayWhyPile). */
+  readonly shut?: (pile: HeldPile) => void;
 };
 
 const PILES: readonly HeldPile[] = ['deck', 'discard'];
@@ -69,7 +71,7 @@ export function mountHeldTap(hooks: HeldTapHooks) {
     const pile = (e.target as Element | null)?.closest?.('#deck, #discard') as HTMLButtonElement | null;
     // An open pile takes its own click; only a shut one needs the tap kept.
     if (!pile || !pile.disabled) return;
-    hold(pile.id as HeldPile);
+    if (!hold(pile.id as HeldPile)) hooks.shut?.(pile.id as HeldPile);
   }, { capture: true, passive: true });
 
   return { hold, settle, held: (): HeldTap | null => held };

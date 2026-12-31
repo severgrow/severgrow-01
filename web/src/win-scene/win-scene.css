@@ -18,3 +18,11 @@ html.win-scene-up .go-boardview-surface { background: rgb(14 15 16 / .3); }
 .win-scene.is-leaving { z-index: 1; pointer-events: none; }
 /* It leaves as dim as it lay under the card: it never lights up again on its way out. */
 .win-scene.is-leaving.is-still canvas { opacity: .5; transform: scale(1.05); transition: none; }
+/* THE PLANET (globe.ts): it hangs in the room above the card, so it is not dimmed and the edges need no night of
+   their own. A card with no room above it (is-behind) gets the old quiet ground. */
+.win-scene.has-globe::after { animation: win-scene-night 1500ms ease-in-out both; }
+@keyframes win-scene-night { 0%, 100% { opacity: 0; } 45% { opacity: 1; } }
+body.has-gameover .win-scene.has-globe.is-still:not(.is-behind) canvas { opacity: 1; transform: none; }
+.win-scene.has-globe.is-leaving.is-still:not(.is-behind) canvas { opacity: 1; transform: none; }
+/* The room above the card is the planet's sky: nothing blurs or dims it. The card keeps its own dark glass. */
+html.win-globe-up.win-globe-up #gameover.gameover { background: transparent; -webkit-backdrop-filter: none; backdrop-filter: none; }

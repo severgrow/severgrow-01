@@ -228,6 +228,9 @@ export function ledToken(message: string): string | null {
   if (m === 'CONNECT TO YOUR TREE') return 'LINK';
   if (m === 'PICK A CARD') return 'PICK';
   if (m === 'NOT THIS HEX') return 'NO';
+  if (m === 'GROW FIRST') return 'GROW';
+  if (m === 'THROW A CARD') return 'THROW';
+  if (m === 'SURROUND IT') return 'HOME';
   return null;
 }
 

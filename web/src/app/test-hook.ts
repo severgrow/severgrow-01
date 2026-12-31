@@ -24,6 +24,7 @@ import type { Settings } from '../logic/settings.js';
 import { clearTiming, timingEnabled, timingLog } from '../logic/timing.js';
 import type { TutorialGate } from '../logic/tutorial-gate.js';
 import { getOnlineSession, isOnlineDuel } from '../online/duel-runtime.js';
+import { offerLand } from '../win-scene/my-land.js';
 import { planetSnapshot } from '../online/world-planet.js';
 import { spaceBackdrop } from '../player/space-backdrop.js';
 import type { ReplayHandle } from '../replay/player.js';
@@ -142,6 +143,8 @@ export function mountTestHook(app: TestHookHooks) {
     busy: () => busy(),
     /** tests only: repaint the cockpit from the current step (no game input, no state change) */
     cockpitSync: () => app.smartCockpit?.sync(),
+    /** Tests: the tiles the winning planet shows as mine and as others', seen from my home (win-scene/my-land.ts). */
+    planetLand: (mine: string[], others: Record<string, string> = {}) => offerLand(() => ({ mine: new Set(mine), others: new Map(Object.entries(others)) })),
     /** Read-only sound diagnostics: the pre-rendered bank's size and the last cues played. */
     soundBank: () => sound.bankStats(),
     soundLog: () => [...sound.log()],

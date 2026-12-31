@@ -59,7 +59,7 @@ export type DragLayerHooks = {
    * Juice pass 4 (/test): a release on a hex that takes nothing. Return true when the page answered it
    * (and flew the card home itself); false leaves the plain silent flight home.
    */
-  refused?: (from: HTMLElement, to: HTMLElement) => boolean;
+  refused?: (from: HTMLElement, to: HTMLElement, cardId: number | null, key: string) => boolean;
   /**
    * Juice pass 6 (/test): a drop that is about to commit. The page may fly a copy of the released
    * ghost the last bit into its hex; the ghost itself is removed here as always.
@@ -415,7 +415,7 @@ export function mountDragLayer(hooks: DragLayerHooks) {
       }
       else if (res.openOptions && res.hoverKey && a.source.kind === 'hand') hooks.openBloom(a.source.cardId, res.hoverKey);
       else if (res.asTap && a.source.kind === 'hand') hooks.tap?.(a.source.cardId);
-      else if (from && dropRefused(res, true) && hooks.refused?.(from, a.sourceEl)) { /* answered */ }
+      else if (from && dropRefused(res, true) && hooks.refused?.(from, a.sourceEl, a.source.kind === 'hand' ? a.source.cardId : null, res.hoverKey!)) { /* answered */ }
       else if (from) hooks.flyBack(from, a.sourceEl);
     } else if (from) {
       hooks.flyBack(from, a.sourceEl);

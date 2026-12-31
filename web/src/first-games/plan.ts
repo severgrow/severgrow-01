@@ -4,6 +4,7 @@ import type { Beat, Lit } from '../lessons/lessons.js';
 import { tapIsLit } from '../lessons/answer.js';
 import type { Tap } from '../lessons/answer.js';
 import { litTarget } from '../lessons/lesson-view.js';
+import { sum } from '../logic/tap-why.js';
 
 /** A move of the hand: one press, a run of presses, or a card carried from one place to another. */
 export type Gesture =
@@ -40,7 +41,6 @@ export const sumFor = (move: Action | null, s: State): string | null => {
   const card = s.hands[0].find((c) => c.id === move.card);
   return card && tile && tile.owner === 1 ? sum(card.rank, tile.strength) : null;
 };
-export const sum = (card: number, tile: number): string => `${card} ${card > tile ? '>' : card < tile ? '<' : '='} ${tile}`;
 
 /** How long the hand waits before it shows a step, ms: at once in game 1, later as the player knows more. */
 export const HAND_WAIT: Readonly<Record<number, number>> = Object.freeze({ 1: 350, 2: 1100, 3: 1900 });

@@ -22,7 +22,7 @@ import { rulesFor } from '../logic/match-rules.js';
 import { previewMove } from '../logic/preview.js';
 import type { Session } from '../logic/session.js';
 import type { Settings } from '../logic/settings.js';
-import { whyNotTap } from '../logic/tap-why.js';
+import { whyNotPile, whyNotTap } from '../logic/tap-why.js';
 import { TIPS_KEY, markTip } from '../logic/tips.js';
 import type { parseTips } from '../logic/tips.js';
 import { getOnlineSession, isOnlineDuel } from '../online/duel-runtime.js';
@@ -545,9 +545,7 @@ export function mountBloomPaint(app: BloomPaintHooks) {
     // No text on the map: the answer goes to the LED, the spot gets only a small ring.
     if (app.smartCockpit) {
       const now = performance.now();
-      if (whyReason === reason && now - whyAt < WHY_QUIET_MS) return;
-      whyAt = now;
-      whyReason = reason;
+      const again = whyReason === reason && now - whyAt < WHY_QUIET_MS;
       const r = (host ?? $('board-wrap')).getBoundingClientRect();
       const px = host && host.id !== 'board-wrap' ? x : r.left + x;
       const py = host && host.id !== 'board-wrap' ? y : r.top + y;
@@ -560,6 +558,10 @@ export function mountBloomPaint(app: BloomPaintHooks) {
         document.body.append(ring);
         window.setTimeout(() => ring.remove(), 650);
       }
+      // Every tap gets its ring; the words come once, so hammering a stone never turns into a chant.
+      if (again) return;
+      whyAt = now;
+      whyReason = reason;
       app.smartCockpit.event({ message: reason.toUpperCase(), priority: 40, duration: 1700 });
       return;
     }
@@ -595,6 +597,20 @@ export function mountBloomPaint(app: BloomPaintHooks) {
       el.remove();
       if (whyEl === el) whyEl = null;
     }, 1700);
+  }
+
+  /** The piles answer a wrong tap too: grow first, throw a card, pick a card. */
+  function sayWhyPile(pile: 'deck' | 'discard') {
+    if (!app.session || !myTurn()) return;
+    const why = whyNotPile(app.session.view, app.session.legal, app.session.sel, pile);
+    const r = $(pile).getBoundingClientRect();
+    if (why) sayWhyAtPoint(r.left + r.width / 2, r.top + r.height / 2, why, document.body);
+  }
+
+  /** A card dropped where it cannot go: the same answer a tap with that card gives. */
+  function sayWhyDrop(card: number, key: string) {
+    const why = app.session ? whyNotTap(app.session.view, app.session.legal.filter((a) => 'card' in a && a.card === card), { ...EMPTY_SEL, card }, key) : null;
+    if (why) sayWhy(key, why);
   }
 
   function onHexTap(key: string) {
@@ -830,7 +846,7 @@ export function mountBloomPaint(app: BloomPaintHooks) {
 
   return {
     onHexTap, onInspect, pinCard, paintDraw, drawHandlers, cancelDraw, toggleReverse, bloomKindsWith,
-    sayWhyAtPoint, bloomKindsForCard, hintBloomPick, sameFaceIn, pickFruit, useFruitOn, bloomStepBack,
+    sayWhyAtPoint, sayWhyPile, sayWhyDrop, bloomKindsForCard, hintBloomPick, sameFaceIn, pickFruit, useFruitOn, bloomStepBack,
     drawTap, replayLastTurn, trySkipBloomToThrow,
   };
 }

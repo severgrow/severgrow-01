@@ -417,6 +417,7 @@ const heldTap = mountHeldTap({
       theirTurnShowing: a.actor !== a.me || !a.inputOpen,
     };
   },
+  shut: (pile) => sayWhyPile(pile),
 });
 /** The tune of the Bloom being played or painted now: decided by the match, the turn and the player. */
 const bloomTuneNow = (player: Player, tiles: number): number[] =>
@@ -1690,7 +1691,7 @@ const { finePointer, drawCombo, beginBloomKind } = mountBloomStart({
 // The board's taps, the painted path and its handlers, and the in-game replay (app/bloom-paint.ts).
 const {
   onHexTap, onInspect, pinCard, paintDraw, drawHandlers, cancelDraw, toggleReverse, bloomKindsWith,
-  sayWhyAtPoint, bloomKindsForCard, hintBloomPick, sameFaceIn, pickFruit, useFruitOn, bloomStepBack, drawTap,
+  sayWhyAtPoint, sayWhyPile, sayWhyDrop, bloomKindsForCard, hintBloomPick, sameFaceIn, pickFruit, useFruitOn, bloomStepBack, drawTap,
   replayLastTurn, trySkipBloomToThrow,
 } = mountBloomPaint({
   asksConfirm, banner, blocking, bloomTuneNow, board, boardWrapPoint, busy, DRAW0, drawCombo, fastForward,
@@ -1750,7 +1751,7 @@ const { clearLessonSaveNotice, tearDownOnlineDuel, onlineEntryIntent } = mountMe
   continueGame, enterCampaign, exitTutorial, fastForward, hideGameOver, humanPlay, layoutMenu, lessonActive,
   look, motionOn, myTurn, onlineGateShut, openHowToReference, openPlayMenu, pinCard, randomSeed, render,
   renderSettingsLab, renderTutorialSheet, requestRestart, restartCurrentMatch, restoreLab, revealWaitNotice,
-  save, saveSettings, sheet, showBreakdown, showScreen, sound, startCampaignLevel, startGame, startTutorial,
+  save, saveSettings, sayWhyPile, sheet, showBreakdown, showScreen, sound, startCampaignLevel, startGame, startTutorial,
   startTutorialFromMenu, syncMenuResume, syncResignMenu, theirsDim, theme, useFruitOn,
   get activeMatchChat() { return activeMatchChat; }, set activeMatchChat(v) { activeMatchChat = v; },
   get campaignAsk() { return campaignAsk; }, set campaignAsk(v) { campaignAsk = v; },
@@ -1773,7 +1774,7 @@ mountMatchKeys({
   cancelSel, canReplayLastTurn, closeFinishResult, currentAdvice, DRAW0, drawCombo, drawTap, fastForward,
   flyBack, hideGameOver, humanPlay, motion, myTurn, onCardTap, onHexTap, onlineReveal, openFinishResult,
   openReplayForFinish, paintDraw, pill, pump, randomSeed, refreshBoardDrag, rememberRemoved, render,
-  replayLastTurn, revealWaitNotice, save, saveSettings, setGoExtrasOpen, sheet, showScreen, sound,
+  replayLastTurn, revealWaitNotice, save, saveSettings, sayWhyDrop, setGoExtrasOpen, sheet, showScreen, sound,
   holdTap: (pile) => heldTap.hold(pile), startBlitzMatch, startCampaignLevel, startGame, tearDownOnlineDuel, timeScale, toggleLessonRepeat,
   trySkipBloomToThrow, undoMove,
   get blitz() { return blitz; },

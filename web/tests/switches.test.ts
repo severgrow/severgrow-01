@@ -101,5 +101,5 @@ it('there is no switch this file does not know', () => {
     'CALM_LIVE', 'CARD_OBJECTS_LIVE', 'DEPTH_LIVE', 'DESCENT_LIVE', 'GRADUAL_MODES_LIVE', 'HAND_WINDOW_LIVE', 'JUICE_PLUS_LIVE',
     'MOMENTS_LIVE', 'MUSIC_LIVE', 'SHORT_COURSE_LIVE', 'SKINS_LIVE', 'WIN_SCENE_LIVE',
   ]);
-  expect(on.filter(([, live]) => !live).map(([name]) => name).sort()).toEqual(['BAND_LIVE', 'FACE_DOWN_LIVE', 'NEW_START_LIVE', 'RANKED_LIVE']);
+  expect(on.filter(([, live]) => !live).map(([name]) => name).sort()).toEqual(['BAND_LIVE', 'FACE_DOWN_LIVE', 'NEW_START_LIVE', 'RANKED_LIVE', 'WIN_GLOBE_LIVE']);
 });

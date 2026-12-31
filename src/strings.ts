@@ -790,6 +790,9 @@ export const TAP_WHY = Object.freeze({
   connect: 'Connect to your tree',
   pick: 'Pick a card',
   target: 'Not this hex',
+  grow: 'Grow first',
+  throwCard: 'Throw a card',
+  home: 'Surround it',
 });
 
 /**

@@ -8,7 +8,7 @@ import type { Action, View } from '../../src/engine/index.js';
 import { TAP_WHY } from '../../src/strings.js';
 import { EMPTY_SEL } from '../src/logic/interaction.js';
 import type { Sel } from '../src/logic/interaction.js';
-import { whyNotTap } from '../src/logic/tap-why.js';
+import { sum, whyNotPile, whyNotTap } from '../src/logic/tap-why.js';
 import { playGame } from './ui-helpers.js';
 
 const sel = (card: number | null = null, kind: string | null = null): Sel => ({ ...EMPTY_SEL, card, kind });
@@ -101,5 +101,71 @@ describe('a tap that can do nothing says why', () => {
     const { v, legal } = actView();
     const empty = Object.keys(v.board).find((k) => !v.board[k] && v.terrain[k] !== 'rock')!;
     expect(whyNotTap(v, legal, sel(null, 'bloom-3-4.9.17'), empty)).toBeNull();
+  });
+
+  /** Every ACT and DISCARD position of a few whole games, with what the engine says is legal there. */
+  const positions = (phase: string, see: (v: View, legal: readonly Action[]) => void) => {
+    for (let seed = 1; seed < 6; seed++) playGame(seed, ({ after }) => {
+      if (after.phase !== phase || after.actor !== 0) return;
+      const v = viewFor(after, 0);
+      see(v, legalActions(v));
+    });
+  };
+
+  it('a held card that is too weak for a tile is answered with the sum', () => {
+    let sums = 0;
+    positions('ACT', (v, legal) => {
+      for (const card of v.hand) for (const key of Object.keys(v.board)) {
+        const tile = v.board[key], why = whyNotTap(v, legal, sel(card.id), key);
+        if (!why || !/[<=>]/.test(why)) continue;
+        sums++;
+        expect(tile && !tile.root && card.suit !== null).toBe(true);
+        expect(why).toBe(sum(card.rank, tile!.strength));
+        expect(why).not.toContain('>');
+        expect(legal.some((a) => a.t === 'Sprout' && a.card === card.id && `${a.coord.q},${a.coord.r}` === key)).toBe(false);
+      }
+    });
+    expect(sums).toBeGreaterThan(20);
+  });
+
+  it('with a card held, no wrong hex is ever met with silence, except my own home', () => {
+    let seen = 0;
+    positions('ACT', (v, legal) => {
+      for (const card of v.hand) for (const key of Object.keys(v.board)) {
+        const usable = legal.some((a) => (a.t === 'Bloom' ? a.hexes.some((h) => `${h.q},${h.r}` === key)
+          : a.t === 'Sprout' ? `${a.coord.q},${a.coord.r}` === key
+          : a.t === 'PlayFruit' || a.t === 'MegaBomb' ? `${a.target.q},${a.target.r}` === key : false));
+        if (usable || (v.board[key]?.root && v.board[key]!.owner === 0)) continue;
+        seen++;
+        expect(whyNotTap(v, legal, sel(card.id), key), `${key} with ${card.rank}`).toBeTruthy();
+      }
+    });
+    expect(seen).toBeGreaterThan(100);
+  });
+
+  it('their home says how it falls', () => {
+    positions('ACT', (v, legal) => {
+      const home = Object.keys(v.board).find((k) => v.board[k]?.root && v.board[k]!.owner === 1);
+      if (home) expect(whyNotTap(v, legal, sel(v.hand[0]!.id), home)).toBe(TAP_WHY.home);
+    });
+  });
+
+  it('the Throw step: an empty hex and the Draw pile say throw, the Throw pile says pick', () => {
+    let seen = 0;
+    positions('DISCARD', (v, legal) => {
+      seen++;
+      const empty = Object.keys(v.board).find((k) => !v.board[k] && v.terrain[k] !== 'rock');
+      if (empty) expect(whyNotTap(v, legal, EMPTY_SEL, empty)).toBe(TAP_WHY.throwCard);
+      expect(whyNotPile(v, legal, EMPTY_SEL, 'deck')).toBe(TAP_WHY.throwCard);
+      expect(whyNotPile(v, legal, EMPTY_SEL, 'discard')).toBe(TAP_WHY.pick);
+      expect(whyNotPile(v, legal, sel(v.hand[0]!.id), 'discard')).toBeNull();
+    });
+    expect(seen).toBeGreaterThan(0);
+  });
+
+  it('a pile in the Grow step says grow, and only while there is something to grow', () => {
+    positions('ACT', (v, legal) => {
+      expect(whyNotPile(v, legal, EMPTY_SEL, 'deck')).toBe(legal.some((a) => a.t === 'Sprout') ? TAP_WHY.grow : null);
+    });
   });
 });

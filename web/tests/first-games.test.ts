@@ -10,7 +10,8 @@ import { graduates, isTeaching, lessonBeat, lessonFor, lessonLegal, lessonLocked
 import type { BeatCtx, Lesson } from '../src/lessons/lessons.js';
 import { lessonOpponentAction } from '../src/lessons/opponent.js';
 import { FLUENT_MS, IDLE_STEPS_MS, QUICK_STEPS_MS, createIdleWatch, paceSteps } from '../src/lessons/idle.js';
-import { gestureFor, handWait, stagedTakes, sum, sumFor } from '../src/first-games/plan.js';
+import { gestureFor, handWait, stagedTakes, sumFor } from '../src/first-games/plan.js';
+import { sum } from '../src/logic/tap-why.js';
 import { stagedMove } from '../src/lessons/staged.js';
 
 const land = (s: State, p: 0 | 1): number => Object.entries(s.board)

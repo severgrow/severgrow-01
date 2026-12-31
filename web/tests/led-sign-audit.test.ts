@@ -46,6 +46,8 @@ const SIGN_MESSAGES: readonly (readonly [text: string, source: string])[] = [
   // answers to a tap that did nothing (src/strings.ts TAP_WHY)
   ['DRAW A CARD FIRST', 'TAP_WHY.draw'], ['BLOCKED BY ROCK', 'TAP_WHY.rock'],
   ['CONNECT TO YOUR TREE', 'TAP_WHY.connect'], ['PICK A CARD', 'TAP_WHY.pick'], ['NOT THIS HEX', 'TAP_WHY.target'],
+  ['GROW FIRST', 'TAP_WHY.grow'], ['THROW A CARD', 'TAP_WHY.throwCard'], ['SURROUND IT', 'TAP_WHY.home'],
+  ['3 < 6', 'tap-why sum'], ['8 > 3', 'tap-why sum'],
 ];
 
 /** True when every character has a glyph in the sign's one face (capitals; a space is a gap). */

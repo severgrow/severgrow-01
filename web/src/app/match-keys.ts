@@ -124,6 +124,7 @@ export type MatchKeysHooks = {
   readonly holdTap: (pile: 'deck' | 'discard') => boolean;
   readonly save: () => boolean | undefined;
   readonly saveSettings: () => boolean;
+  readonly sayWhyDrop: (card: number, key: string) => void;
   readonly session: Session | null;
   readonly setGoExtrasOpen: (open: boolean) => void;
   settings: Settings;
@@ -150,7 +151,7 @@ export function mountMatchKeys(app: MatchKeysHooks) {
     cancelDraw, cancelSel, canReplayLastTurn, closeFinishResult, currentAdvice, DRAW0, drawCombo, drawTap,
     fastForward, flyBack, hideGameOver, humanPlay, motion, myTurn, onCardTap, onHexTap, onlineReveal,
     openFinishResult, openReplayForFinish, paintDraw, pill, pump, randomSeed, refreshBoardDrag,
-    rememberRemoved, render, replayLastTurn, revealWaitNotice, save, saveSettings, setGoExtrasOpen, sheet,
+    rememberRemoved, render, replayLastTurn, revealWaitNotice, save, saveSettings, sayWhyDrop, setGoExtrasOpen, sheet,
     showScreen, sound, startBlitzMatch, startCampaignLevel, startGame, tearDownOnlineDuel, timeScale,
     toggleLessonRepeat, trySkipBloomToThrow, undoMove,
   } = app;
@@ -300,7 +301,8 @@ export function mountMatchKeys(app: MatchKeysHooks) {
       const hex = document.querySelector(`#board .hex-cell[data-key="${coordKey(a.coord)}"] > path.hex`);
       if (hex) flyLanding(from, hex, DROP_LAND.ms * timeScale());
     },
-    refused: (from, to) => {
+    refused: (from, to, card, key) => {
+      if (card !== null) sayWhyDrop(card, key);
       if (!juicePlusOn()) return false;
       // Juice pass 4: the same "no" a refused move gives (app/play.ts), plus the card's head-shake.
       if (app.settings.sound) sound.illegal();

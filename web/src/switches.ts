@@ -38,6 +38,10 @@ export const depthOnRoute = gate(DEPTH_LIVE);
 export const WIN_SCENE_LIVE = true;
 export const winSceneOnRoute = gate(WIN_SCENE_LIVE);
 
+/** ...and that land then curls up into the planet, with my real tiles on it (win-scene/globe.ts; owner, 2026-12-31). */
+export const WIN_GLOBE_LIVE = false;
+export const winGlobeOnRoute = gate(WIN_GLOBE_LIVE);
+
 /** One unbroken camera: the Planet flies down into your tile and becomes the board (descent/). */
 export const DESCENT_LIVE = true;
 export const descentOnRoute = gate(DESCENT_LIVE);

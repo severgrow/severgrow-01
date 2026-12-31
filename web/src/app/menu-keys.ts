@@ -111,6 +111,7 @@ export type MenuKeysHooks = {
   tipOpen: FirstTip | null;
   tipsSeen: ReturnType<typeof parseTips>;
   readonly tutorialReplay: boolean;
+  readonly sayWhyPile: (pile: 'deck' | 'discard') => void;
   readonly useFruitOn: (key: string) => void;
 };
 
@@ -121,7 +122,7 @@ export function mountMenuKeys(app: MenuKeysHooks) {
     look, motionOn, myTurn, onlineGateShut, openHowToReference, openPlayMenu, pinCard, randomSeed, render,
     renderSettingsLab, renderTutorialSheet, requestRestart, restartCurrentMatch, restoreLab, revealWaitNotice,
     save, saveSettings, sheet, showBreakdown, showScreen, sound, startCampaignLevel, startGame, startTutorial,
-    startTutorialFromMenu, syncMenuResume, syncResignMenu, theirsDim, theme, useFruitOn,
+    startTutorialFromMenu, syncMenuResume, syncResignMenu, theirsDim, theme, sayWhyPile, useFruitOn,
   } = app;
 
   // ---------- the product menu: SIGN IN + PLAY, and the PLAY submenu ----------
@@ -508,6 +509,7 @@ export function mountMenuKeys(app: MenuKeysHooks) {
     if (blocking()) fastForward();
     const a = myTurn() ? app.session!.legal.find((x) => x.t === 'Draw' && x.from === 'deck') : undefined;
     if (a) humanPlay(a);
+    else sayWhyPile('deck');
   });
   bind('discard', () => {
     if (onlineGateShut()) return revealWaitNotice();
@@ -519,6 +521,7 @@ export function mountMenuKeys(app: MenuKeysHooks) {
     if (toss) return humanPlay(toss);
     const a = myTurn() ? app.session!.legal.find((x) => x.t === 'Draw' && x.from === 'discard') : undefined;
     if (a) humanPlay(a);
+    else sayWhyPile('discard');
   });
   return { clearLessonSaveNotice, tearDownOnlineDuel, onlineEntryIntent };
 }
