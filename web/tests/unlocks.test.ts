@@ -6,6 +6,7 @@ import type { Mode, UnlockFacts } from '../src/logic/unlocks.js';
 import { UNLOCK_KEY, mountUnlocks, readVeteran, unlockFacts } from '../src/menu/unlocks.js';
 import { markDuelMet } from '../src/online/lobby/first-duel.js';
 import { UNLOCKS } from '../../src/strings.js';
+import { mountReviewDoor } from '../src/menu/review-door.js';
 
 const NEW: UnlockFacts = { veteran: false, account: false, level: 0, duels: 0, metOnline: false };
 const open = (f: Partial<UnlockFacts>) => (['practice', 'online', 'planet', 'face-down', 'ranked'] as Mode[]).filter((m) => modeOpen(m, { ...NEW, ...f }));
@@ -158,5 +159,31 @@ describe('the new start: doors you can see', () => {
     expect(menu(['c1-01'], false).shut('online')).toBeNull();
     expect(menu(['c1-01', 'c1-02', 'c1-03'], true).opened(3)).toBe('Practice is open.');
     expect(menu(['c1-01', 'c1-02', 'c1-03'], false).opened(3)).toBe('Practice and Play online are open.');
+  });
+});
+
+describe('the store reviewers\' door', () => {
+  const door = (inApp: boolean) => {
+    let tap: (() => void) | null = null, t = 0, opened = 0;
+    const kept = new Map<string, string>([[UNLOCK_KEY, 'new']]);
+    mountReviewDoor({
+      title: { addEventListener: (_: string, f: () => void) => { tap = f; } } as never,
+      storage: { set: (k, v) => kept.set(k, v) }, inApp, opened: () => { opened += 1; }, now: () => t,
+    });
+    return { tap: (after: number) => { t += after; tap?.(); }, all: () => kept.get(UNLOCK_KEY) === 'all', opened: () => opened };
+  };
+  it('seven quick taps on the Settings title open every mode in the app', () => {
+    const d = door(true);
+    for (let i = 0; i < 6; i++) d.tap(200);
+    expect(d.all()).toBe(false);
+    d.tap(200);
+    expect(d.all()).toBe(true);
+    expect(d.opened()).toBe(1);
+  });
+  it('slow taps never add up, and the website has no such door', () => {
+    const slow = door(true), web = door(false);
+    for (let i = 0; i < 20; i++) { slow.tap(1000); web.tap(100); }
+    expect(slow.all()).toBe(false);
+    expect(web.all()).toBe(false);
   });
 });

@@ -153,7 +153,11 @@ No. Apple then sets the rating; choose 13+ if it offers a choice.
 ## Notes for the reviewers (both stores)
 
 ```
-FUTASAKU works without an account: open the app and tap PLAY. Campaign and Practice work offline; online play starts as a guest automatically.
+FUTASAKU works without an account: open the app and tap PLAY. The first three levels teach the game by lighting what to tap.
+
+HOW TO REACH EVERYTHING AT ONCE: modes open as a player finishes levels. To open them all straight away, tap Settings, then tap the word "Settings" at the top seven times quickly. The menu then shows Practice, Play online and Planet.
+
+Campaign and Practice work offline; online play starts as a guest automatically. To try an online match alone, use a second device, or futasaku.com in a browser: Play online, invite a friend, and enter the code.
 
 Sign-in is optional and uses a one-time code sent to the email you enter (no password). There is no third-party sign-in in the app, so Sign in with Apple is not required.
 

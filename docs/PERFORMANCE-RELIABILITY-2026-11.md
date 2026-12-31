@@ -4323,3 +4323,21 @@ one 4 s window by chance of timing, so **read four windows, never one**. After i
 
 `motion-cost`, two runs each, main thread in ms for the whole moment: Blast 1124 to 1180 before, 1200 to 1253 after; Bomb 1205 to 1235, 1171 to 1547; Huge Cut
 1476 to 1501, 1368 to 1532; Bloom 621 to 631, 625 to 698; finish 3811 to 3836, 3681 to 3950. Blast reads about 6% higher in both runs; the other ranges overlap.
+
+### The bulb, two keys, games from an empty board, the Blast that waits, the tile that lands (2026-12-31, /test only)
+
+e32a6dba against 648afa2e, turn about, 390x844@3, processor slowed four times, two runs of four windows each; main thread in ms per second:
+
+| `performance-lifecycle` | Before | After |
+| --- | --- | --- |
+| Menu, globe turning (8 windows) | 912 to 954 | 912 to 936 |
+| Planet at rest | 2 to 9 | 3 to 9 (one of 30, garbage collection: script 0.6) |
+| Planet, 3,000 tiles of mine, at rest | 3 to 52 | 4 to 52 |
+| Menu asleep / page hidden | 2 / 2 to 3 | 2 / 2 |
+| Board at rest, four windows in a row | 38 7 3 18 and 10 3 8 19 | 9 7 3 18 and 44 2 9 16 |
+
+Zero frames and zero uploads at rest, as before. The one high window on the board is the known bump (above).
+
+`motion-cost`, two runs of two, main thread in ms for the whole moment: Bomb 1265 to 1470 before, 1311 to 1390 after; Huge Cut 1543 to 1675, 1502 to
+1682; Bloom 587 to 748, 659 to 780; finish 3806 to 3989, 3839 to 4077. **Blast 1127 to 1341, 1478 to 1504 on purpose**: the owner asked for a wait and a drop, so
+it lasts 2.85 s and not 2.2 s, and costs less per second than before (its first run read 2665 while a type check ran beside it).

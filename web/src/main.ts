@@ -220,6 +220,7 @@ import { mountDeskWindow, type DeskPaneMount } from './app/desk-window.js';
 import type { DeskPaneId } from './logic/desk-window-plan.js';
 import { mountFaceDown } from './face-down/index.js';
 import { mountRanked } from './ranked/index.js';
+import { mountReviewDoor } from './menu/review-door.js';
 import { mountUnlocks } from './menu/unlocks.js';
 import { mountCornerKey } from './accounts/corner-key.js';
 import { newStartOnRoute } from './switches.js';
@@ -627,6 +628,8 @@ const {
   get labCategory() { return labCategory; }, set labCategory(v) { labCategory = v; },
   get settings() { return settings; }, set settings(v) { settings = v; },
 });
+// In the store apps, a way for the stores' reviewers to try every mode at once (menu/review-door.ts).
+mountReviewDoor({ title: $('settings-title'), storage: store, inApp: isAppShell(), opened: () => { closeAllSheets(); layoutMenu(syncMenuResume()); } });
 
 
 /**

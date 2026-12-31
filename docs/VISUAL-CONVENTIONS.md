@@ -629,7 +629,7 @@ Player-facing punctuation: use a plain hyphen, never an em dash. Preserve text s
   behind (`glass-surface.ts` `tutorial()`, `tier:'guide'`): no stroke, no gap, never reshaping the
   tile, card, pile or key it lights.
 - **The turn guide's "?" waits its turn on the context key.** On the player's own turn it is there in
-  Draw and Throw; in Grow the key is Skip (one key, one action: "Calm and alive" below). No other new
+  Draw and Throw; in Grow the key is Skip (one key, one action: "Calm and alive" below). (With the two keys of 31 December 2026 the bulb answers instead and there is no "?".) No other new
   buttons for the guide, and no window.
 - **Screenshots never go in git.** `docs/screens/` is ignored; share pictures outside the repo.
 
@@ -705,6 +705,16 @@ screen look organic natural alive but calm", "the black thin frames around tiles
   else Skip, else the whole map, else "?". Nothing ever opens over the display. It is dark glass and
   round, as tall as the display's case; the square keys keep their analog frame. A Bloom of a run is
   reversed by tapping the card it should start with on the Bloom key.
+- **Two keys** (owner, 2026-12-31: "Build bulb and two keys"; `web/src/bulb/`, `docs/game/BULB.md`; /test only until the
+  owner says so). Under the display: Undo and the bulb, nothing else. The hand is always in number order, left to
+  right, whichever side the tools are on, so there is no sorting key; the round key never shows "?". A tap on the bulb
+  dims the room and the board answers: what to look at is lit by the lamp, one short line says why. In Blitz the clock is
+  the display's second line and stands exactly under it.
+- **Lit means lit by the lamp.** What a lesson or the bulb points at is left out of the dark AND catches the lamp's
+  warm light (`#first-lamp`), because a dark volcano tile that is only "not dimmed" cannot be told from its dimmed
+  neighbour. Nothing goes black and white: a card picked for the Throw steps out of the light in its own colour.
+- **A tile about to be cut has no outline** (owner, 2026-12-31: the red one "looks to cheap 2d"; `web/src/ui/doom-cue.ts`). It
+  loses the lamp's light, cracks from its rim to its number and glows faintly from beneath. The cost is a plain numeral.
 
 ### The Planet's voices, and the phone's match window
 
