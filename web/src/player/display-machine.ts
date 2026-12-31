@@ -1,6 +1,8 @@
 import type { DisplayEvent } from './display-readout.js';
 import { PINNED } from '../logic/motion.js';
 import { FlavourDeck, rivalCapFor } from './led-flavour.js';
+import type { Reaction } from './led-flavour.js';
+import { faceDuration } from './led-face.js';
 import { ArtDeck, artDuration } from './led-art.js';
 import type { LedArt } from './led-art.js';
 import type { LedMotif, LedTone } from './led-cells.js';
@@ -166,7 +168,9 @@ export class DisplayMachine {
       this.show(frame);
       return 0;
     }
-    if (opts?.force) {
+    // The score ticking on is the same readout, not another message: a stale number is never kept a second for its dwell.
+    const ticks = frame.mode === 'score' && this.frame.mode === 'score' && !frame.ambient && !this.frame.ambient && !!this.frame.text && !!frame.text;
+    if (opts?.force || ticks) {
       this.clearDwellQueue();
       this.displayNow(frame);
       return 0;
@@ -217,15 +221,41 @@ export class DisplayMachine {
     if (text === this.ambientWord && mode === this.ambientMode) return;
     this.ambientWord = text;
     this.ambientMode = mode;
+    this.glanceDue = text === 'WAIT' && ++this.waits >= this.nextGlance;
     if (this.active || this.held || this.urgency) return;
     this.clearTimers();
     this.clearDwellQueue();
+    if (this.glance()) return;
     this.rest();
     if (text) {
       // A state word is steady: no idle blink, no 2s blank beat.
       window.clearTimeout(this.idleTimer);
       window.clearTimeout(this.idleReturn);
     } else this.scheduleIdle();
+  }
+  /**
+   * NOW AND THEN THE DOT LOOKS UP AT THE TABLE while the opponent thinks (owner, 2026-12-31): never on the first two waits of
+   * a game, three times a game at most, once through, then the steady WAIT. It is not a message, so it holds nothing up:
+   * whatever the opponent does takes the glass at once. A wait often begins under your own last "+3", so it is due, not lost.
+   */
+  private waits = 0;
+  private glances = 0;
+  private nextGlance = 3;
+  private glanceDue = false;
+  private glance(): boolean {
+    if (!this.glanceDue || this.quiet || this.reduced() || this.glances >= 3) return false;
+    this.glanceDue = false;
+    this.glances++;
+    this.nextGlance = this.waits + 4 + (this.eventCount + this.scoreText.charCodeAt(0)) % 4;
+    const look = () => {
+      if (this.active || this.held || !this.ambientWord) return;
+      this.displayNow({ text: '', mode: 'ivory', motif: 'look' });
+      this.shownAt = 0;
+      this.idleReturn = window.setTimeout(() => this.rest(), faceDuration('look'));
+    };
+    const gate = this.delayUntilPaint();
+    if (gate > 0) this.idleReturn = window.setTimeout(look, gate); else look();
+    return true;
   }
   /** Scale a hold by Speed; never stretch under reduce-motion (caller already shortened). */
   private scaled(ms: number): number {
@@ -352,9 +382,9 @@ export class DisplayMachine {
     }, blinkAt);
     this.timer = window.setTimeout(() => this.finish(id), gate + hold);
   }
-  /** A flavour line for this moment, or null. Rare, and never twice in a row for one kind. */
-  private pickReaction(event: DisplayEvent): string | null {
-    if (!event.flavour) return null;
+  /** A face or a line for this moment, or null. Never twice in a row for one kind. */
+  private pickReaction(event: DisplayEvent): Reaction | null {
+    if (!event.flavour || this.quiet) return null;
     return this.flavour.draw(event.flavour.kind, event.flavour.pool, event.key ?? `${event.message}:${this.eventCount}`);
   }
   /** Drop alarm/pulse on the current face without resetting its dwell clock. */
@@ -384,6 +414,8 @@ export class DisplayMachine {
     this.clearUrgencyPaint();
     this.active = event;
     this.eventCount++;
+    // The match is over: its step went with it ("LOSS", the score, then a lost "THROW", 2026-12-31).
+    if (event.priority >= 100) { this.pendingStep = null; this.instruction = 'FUTASAKU'; }
     const id = ++this.epoch;
     const reaction = this.reduced() ? null : this.pickReaction(event);
     const tone = event.flavour?.pool.tone ?? event.mode ?? 'amber';
@@ -393,36 +425,20 @@ export class DisplayMachine {
       text: event.message, mode: event.mode ?? 'amber', compact: event.message.length <= 12,
       ...(event.accent ? { flash: event.accent } : {}), ...(event.pulse ? { pulse: true } : {}), ...(event.keep ? { keep: true } : {}),
     });
-    // The fact lands first and holds for its full duration. A flavour line may only follow it.
-    const motif = event.flavour?.pool.motif;
-    const factHold = gate + duration;
+    // The fact lands first and holds for its full duration. A picture (if one was earned) and a reaction may only follow it.
+    const steps: { frame: DisplayFrame; ms: number }[] = [];
     const art = this.pickArt(event);
-    // After the fact: a picture (if one was earned), then a line (if one was drawn). A picture
-    // replaces the line's own small motif, never the line.
-    const line = (after: () => void) => {
-      if (!reaction) { after(); return; }
-      this.emit({ text: reaction, mode: tone, compact: true });
-      this.timer = window.setTimeout(() => { if (id === this.epoch) after(); }, this.dwellMs());
+    if (art) steps.push({ frame: { text: '', mode: tone, motif: art }, ms: Math.max(this.dwellMs(), artDuration(art)) });
+    if (reaction && 'face' in reaction) steps.push({ frame: { text: '', mode: tone, motif: reaction.face }, ms: Math.max(this.dwellMs(), faceDuration(reaction.face)) });
+    else if (reaction) for (const beat of reaction.beats) steps.push({ frame: { text: beat, mode: tone, compact: true }, ms: this.dwellMs() });
+    const next = () => {
+      if (id !== this.epoch) return;
+      const step = steps.shift();
+      if (!step) { this.finish(id); return; }
+      this.emit(step.frame);
+      this.timer = window.setTimeout(next, step.ms);
     };
-    const end = () => this.finish(id);
-    if (art) {
-      this.timer = window.setTimeout(() => {
-        if (id !== this.epoch) return;
-        this.emit({ text: '', mode: tone, motif: art });
-        this.timer = window.setTimeout(() => { if (id === this.epoch) line(end); }, Math.max(this.dwellMs(), artDuration(art)));
-      }, factHold);
-    } else if (reaction && motif) {
-      this.timer = window.setTimeout(() => {
-        if (id !== this.epoch) return;
-        // Prior fact has dwelled ≥1s; these paints are immediate and each hold ≥1s.
-        this.emit({ text: '', mode: tone, motif });
-        this.timer = window.setTimeout(() => { if (id === this.epoch) line(end); }, this.dwellMs());
-      }, factHold);
-    } else if (reaction) {
-      this.timer = window.setTimeout(() => { if (id === this.epoch) line(end); }, factHold);
-    } else {
-      this.timer = window.setTimeout(end, factHold);
-    }
+    this.timer = window.setTimeout(next, gate + duration);
   }
   hint(text: string) { if (this.quiet) return; this.event({ message: text, priority: 20, duration: 1050, mode: 'amber' }); }
   /**
@@ -477,7 +493,7 @@ export class DisplayMachine {
     // its dim WAIT instead of a blank beat and a score the player is not looking at.
     if (this.ambientWord) {
       this.clearTimers();
-      this.rest();
+      if (!this.glance()) this.rest();
       return;
     }
     if (this.pendingStep) {
@@ -570,6 +586,10 @@ export class DisplayMachine {
     this.flavour.reset();
     this.art.reset();
     this.idleCycles = 0;
+    this.waits = 0;
+    this.glances = 0;
+    this.nextGlance = 3;
+    this.glanceDue = false;
     this.instruction = text;
     this.scoreText = `${you}:${opp}`;
     this.shownAt = 0;

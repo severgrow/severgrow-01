@@ -17,6 +17,13 @@ try {
    localStorage.setItem('futa05:severgrow.settings.v1',JSON.stringify({sound: false, soundOn: false, soundChosenAt: 4102444800000,music:false,coach:false,speed:'normal',reduceMotion:false,eyeCandy:true}));
    localStorage.setItem('futa05:severgrow.seen','1');
    (window as any).__centering=[];
+   const animate=Element.prototype.animate;
+   Element.prototype.animate=function(this:Element,frames:any,options:any){
+    const made=animate.call(this,frames,options);
+    const to=String((made.effect as KeyframeEffect).getKeyframes().at(-1)?.transform??'');
+    if(to.includes('rotate(720deg)')&&this.matches('.ritual-emblem-ring:not(.ritual-emblem-ripple)'))(window as any).__homeAsked={to,ms:Number(made.effect?.getTiming().duration??0)};
+    return made;
+   };
    let resized=false;
    const sample=()=>{
     if(!resized&&(window as any).__resizeRitual&&document.getElementById('starter-lottery')?.dataset.phase==='exit') {
@@ -44,12 +51,14 @@ try {
      const ends=(a:Animation)=>String((a.effect as KeyframeEffect).getKeyframes().at(-1)?.transform??'');
      const turn=anims.find(a=>ends(a).includes('rotate(390deg)'));
      const home=anims.find(a=>ends(a).includes('rotate(720deg)'));
-     // The way home is read from its own final frame the moment it exists: on a slow machine the ritual
-     // can be put away before a frame lands on its very end (CI, 2026-11-17).
-     if(ring&&home&&!(window as any).__home){
-      const probe=document.createElement('div');probe.style.transform=ends(home);document.body.append(probe);
+     // The way home is read from its own final frame the moment it is ASKED FOR (the page's own call, below): on a
+     // slow machine the ritual can be put away before a frame lands on its very end (CI, 2026-11-17), and one frame
+     // can be longer than the whole 440 ms of it (CI, 2026-12-31: at 1024 no frame saw it at all).
+     const asked=(window as any).__homeAsked as {to:string;ms:number}|undefined;
+     if((home||asked)&&!(window as any).__home){
+      const probe=document.createElement('div');probe.style.transform=asked?.to??ends(home!);document.body.append(probe);
       const m=new DOMMatrix(getComputedStyle(probe).transform);probe.remove();
-      (window as any).__home={angle:Math.atan2(m.b,m.a)*180/Math.PI,scale:Math.hypot(m.a,m.b),ms:Number(home.effect?.getTiming().duration??0)};
+      (window as any).__home={angle:Math.atan2(m.b,m.a)*180/Math.PI,scale:Math.hypot(m.a,m.b),ms:asked?.ms??Number(home!.effect?.getTiming().duration??0)};
      }
      if(tile&&ring&&turn&&!(window as any).__emblem&&turn.playState==='finished'){
       const probe=document.createElement('div');probe.style.transform=ends(turn);document.body.append(probe);

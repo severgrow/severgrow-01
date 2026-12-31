@@ -106,6 +106,23 @@ try {
     });
     check(`${tag} planet: the title and the wordmark share one top edge`, Math.abs(head.ink - head.mark) <= 1, head);
     check(`${tag} planet: the back arrow is on the title's line`, Math.abs(head.arrow - head.middle) <= 1.5, head);
+    // ONE PLACE FOR THE MARK (owner, 2026-12-31: "symmetry, alignment, intentional design, across any game, any menu"):
+    // before a match, in a match and on the Planet it keeps one middle line, and in a match it mirrors the menu key.
+    const markLine = (id: string) => page.evaluate((q) => { const r = document.querySelector(q)!.getBoundingClientRect(); return { mid: r.top + r.height / 2, ink: innerWidth - r.right + r.height * 0.0846 }; }, id);
+    const planet = await markLine('#online-brand');
+    await page.goto(`${fixture.origin}/test/`);
+    await page.waitForFunction('window.__severgrow?.ready?.()');
+    await page.locator('#menu-play').click();
+    await page.waitForTimeout(400);
+    const play = await markLine('#hud-brand');
+    await page.locator('#menu-new').click();
+    await page.locator('.difficulty-tile').first().click();
+    await page.waitForFunction('window.__severgrow.state() && !window.__severgrow.busy()');
+    await page.waitForTimeout(400);
+    const match = await markLine('#hud-brand');
+    const key = await page.evaluate(() => { const g = document.querySelector<SVGGraphicsElement>('#hud-menu path')!, r = g.getBoundingClientRect(), half = parseFloat(getComputedStyle(g).strokeWidth) * g.getScreenCTM()!.d / 2; return { mid: r.top + r.height / 2, ink: r.left - half }; });
+    check(`${tag} header: the mark is on the menu key's middle line, as far from its edge as the key's ink`, Math.abs(match.mid - key.mid) <= 0.6 && Math.abs(match.ink - key.ink) <= 0.6, { match, key });
+    check(`${tag} header: the mark never moves from PLAY to a match to the Planet`, Math.abs(play.mid - match.mid) <= 0.6 && Math.abs(play.ink - match.ink) <= 0.6 && Math.abs(planet.mid - match.mid) <= 0.6, { play: play.mid, match: match.mid, planet: planet.mid });
     await context.close();
   }
 } finally { await browser.close(); await fixture.close(); }

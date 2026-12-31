@@ -34,7 +34,7 @@ import { RECORDER, arrivalOver, centre, settledBox, stillPoint, takeGrows } from
 import { SCREEN_GROW } from '../src/ui/screen-grow.js';
 import { buildPage } from './helpers/build-page.js';
 
-const DIST = process.env.FUTA_DIST ?? 'web/dist';
+const DIST = process.env.FUTA_DIST ?? process.env.FUTA_OUT ?? 'web/dist';
 const SHOTS = process.env.SHOTS === '1';
 // A LOCAL, unreachable target (the repo's convention for a build that must carry an online config
 // without being able to reach a real project). Using a *.supabase.co literal here would mark this

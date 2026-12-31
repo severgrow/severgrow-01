@@ -52,7 +52,7 @@ export function displayEventForPlay(before: State, after: State, steps: readonly
   }
   if (mega) {
     const mine = mega.player===human;
-    return make('mega',`${mine?'+':'-'}${mega.destroyed.length}`,96,1150,mine?'green':'red',
+    return make('mega',mine?`BOOM ${mega.destroyed.length}`:`-${mega.destroyed.length}`,96,1150,mine?'green':'red',
       {flavour:as(mine?'mega':'mega-hit'),accent:'cut',...(art?{anim:!mine&&voice==='rival'?['blast','kanji'] as const:['blast'] as const}:{})});
   }
   // A cut of 6 or more may earn the snake; the opponent's big cut may earn the 点 instead.
@@ -60,7 +60,7 @@ export function displayEventForPlay(before: State, after: State, steps: readonly
     !art || n < 6 ? {} : { anim: theirs && voice === 'rival' ? ['kanji', 'snake'] : ['snake'] };
   if (cutMine>=3) return make('loss',`CUT-${cutMine}`,90,1050,'red',
     {flavour:as('cut-mine'),accent:'cut',...bite(cutMine,true)});
-  if (cutTheirs>=3) return make('cut',`+${cutTheirs}`,88,1050,'green',
+  if (cutTheirs>=3) return make('cut',`CUT ${cutTheirs}`,88,1050,'green',
     {flavour:as('cut-theirs'),accent:'cut',...bite(cutTheirs,false)});
 
   const wasLead = Math.sign(a.score-a.opponentScore), nowLead = Math.sign(b.score-b.opponentScore);

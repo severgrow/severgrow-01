@@ -118,7 +118,7 @@ export function mountContinueGame(app: ContinueGameHooks) {
         return advanceTutorialChapter(chapter, tutorialTrackFor(chapter));
       }
     }
-    app.log = ['Welcome back.'];
+    app.log = []; // "What happened" lists moves: a match just opened has none yet
     app.watching = null;
     if (IS_TEST) {
       document.body.classList.remove('lab-watching');

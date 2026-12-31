@@ -705,3 +705,22 @@ screen look organic natural alive but calm", "the black thin frames around tiles
 The Bloom combinations stand in centred rows, longest first, on one pane of dark glass above
 everything beside the cockpit; they scroll down, never sideways (owner, 2026-12-22).
 
+## One middle line for the header (owner, 2026-12-31)
+
+"Symmetry, alignment, intentional design, across any game, any menu, any open window."
+
+- The menu key and the kanji mark share one middle line on every screen: menu, match, Planet, windows. The mark's right edge
+  is as far from the screen's right edge as the key's drawing is from the left one, and it does not move between screens.
+  `player/branding.ts align()` measures it once; everything else reads its variables. `web/e2e/menu-family.ts` checks both.
+- An empty list says so in the middle of its window ("Moves show here"). A fact we do not have is a quiet dash, never lit gold.
+
+## The dot display: opponent, referee, spectator (owner, 2026-12-31)
+
+- **Referee.** Facts, first and for a full second. A number stands on its owner's side, as in the score: yours left, the
+  opponent's right. Green is good for you, red is not. `CUT 6` and `BOOM4` are yours, `-6` is what you lost; LEAD, BEHIND.
+- **Reads at once.** Up to nine letters stand still, a little smaller; only longer words scroll. A line is said in beats of
+  at most eight letters, one second each, so nothing is taken off half read.
+- **The Dot.** Its voice is ivory: two eyes (`player/led-face.ts`) or a short line, never both, about twice a game, only
+  after the fact. Offline from level 10 it is your opponent; online and in levels 4 to 9 it is on your side. Three times a
+  game at most it looks up at the table while the opponent thinks.
+- Nothing moves at rest, in Reduce motion, or in the first three games. New faces are a few pictures built once.

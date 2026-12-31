@@ -12,17 +12,17 @@
 // opponent (the display, as the opponent, says "RUDE."); 'cut-mine' is the opponent cutting the
 // player (it says "GOT U").
 export const VOICE = Object.freeze({
-  'cut-theirs': { tone: 'green', lines: ['Auch!', 'damn!', 'RUDE.', 'NOTED.', 'I SAW THAT', 'OK. WAR.', 'WHY THO', 'FILED: RUDE'] },
-  'cut-mine': { tone: 'red', lines: ['GOT U', 'hehehe', 'SNIP.', 'MINE NOW', 'AS PREDICTED', 'TEXTBOOK.', 'YOINK'] },
-  'loss': { tone: 'red', lines: ['GOT U', 'hehehe', 'TIDY.', 'NOTHING PERSONAL', 'EXPECTED.'] },
-  'mega': { tone: 'green', lines: ['Heeey easy girl', 'Auch!', 'damn!', 'EXCESSIVE.', 'OK THAT HURT'] },
-  'mega-hit': { tone: 'red', lines: ['hehehe', 'GOT U', 'BOOM. SORRY.', 'NOT SORRY', 'PHYSICS.'] },
-  'bloom': { tone: 'green', lines: ['SHOW-OFF', 'PRETTY. ANNOYING.', 'OK FLORIST', 'NOTED.'] },
-  'comeback': { tone: 'pink', lines: ['damn!', 'PLOT TWIST', 'WAIT WHAT', 'RECALCULATING'] },
-  'lead-you': { tone: 'green', lines: ['TEMPORARY.', 'I ALLOW IT', 'STILL FINE', 'ENJOY IT. BRIEFLY.'] },
-  'lead-them': { tone: 'red', lines: ['hehehe', 'COMFY.', 'AS EXPECTED', 'SCORE: CORRECT'] },
-  'win': { tone: 'green', lines: ['GG. RESPECT.', 'damn!', 'REMATCH. NOW.', 'I LET YOU. NO.'] },
-  'lose': { tone: 'red', lines: ['GOT U', 'GG. NEXT.', 'hehehe', 'AS CALCULATED'] },
+  'cut-theirs': { tone: 'ivory', lines: ['Auch!', 'damn!', 'RUDE.', 'NOTED.', 'I SAW THAT', 'OK. WAR.', 'WHY THO', 'FILED: RUDE', 'HEY! MINE!', 'BRUH.'] },
+  'cut-mine': { tone: 'ivory', lines: ['GOT U', 'hehehe', 'SNIP.', 'MINE NOW', 'CALLED IT', 'SO CLEAN', 'YOINK', 'TIMBER!', 'SNACK.'] },
+  'loss': { tone: 'ivory', lines: ['GOT U', 'hehehe', 'TIDY.', 'NOTHING PERSONAL', 'TOLD YOU', 'OOPS.'] },
+  'mega': { tone: 'ivory', lines: ['Heeey easy girl', 'Auch!', 'damn!', 'TOO MUCH', 'OK THAT HURT', 'MY EARS'] },
+  'mega-hit': { tone: 'ivory', lines: ['hehehe', 'GOT U', 'BOOM. SORRY.', 'NOT SORRY', 'PHYSICS.', 'TADA!'] },
+  'bloom': { tone: 'ivory', lines: ['SHOW-OFF', 'PRETTY. RUDE.', 'OK FLORIST', 'NOTED.', 'FANCY.', 'OH WOW.'] },
+  'comeback': { tone: 'ivory', lines: ['damn!', 'PLOT TWIST', 'WAIT WHAT', 'NEW PLAN', 'HOW?'] },
+  'lead-you': { tone: 'ivory', lines: ['FOR NOW.', 'ALLOWED.', 'STILL FINE', 'ENJOY IT. BRIEFLY.', 'HMM. OK.'] },
+  'lead-them': { tone: 'ivory', lines: ['hehehe', 'COMFY.', 'AS USUAL', 'LOOKING GOOD'] },
+  'win': { tone: 'ivory', lines: ['GG. RESPECT.', 'damn!', 'REMATCH. NOW.', 'I LET U. NO.', 'TEACH ME'] },
+  'lose': { tone: 'ivory', lines: ['GOT U', 'GG. NEXT.', 'hehehe', 'TOO EASY', 'AGAIN?'] },
 } as const);
 
 export type VoiceKind = keyof typeof VOICE;

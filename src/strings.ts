@@ -385,6 +385,8 @@ export const PAUSE = Object.freeze({
   mainMenu: 'Main menu',
   /** The compact turn-history helper (the reference's own title is HELP.howToTitle). */
   history: 'What happened',
+  /** …and before there is a move to tell (a saved match opened again starts its list anew). */
+  historyEmpty: 'Moves show here',
   /** The words under the pause panel's icon tools (their spoken labels are the full names). */
   howToShort: 'Rules',
   historyShort: 'History',
@@ -925,8 +927,8 @@ export const INTEL = Object.freeze({
       case 'UP': return `${who} strengthened a tile ${detail ?? ''}.`.replace(' .', '.');
       case 'BLOOM': return `${who} bloomed ${detail ?? 'three'} tiles at once.`;
       case 'BOMB': return `${who} played a Bomb.`;
-      case 'BLAST': return `${who} blasted ${detail ?? 'several'} tiles.`;
-      case 'CUT': return `${who} cut off ${detail ?? 'some'} tiles.`;
+      case 'BLAST': return `${who} blasted ${detail ?? 'several'} tile${detail === '1' ? '' : 's'}.`;
+      case 'CUT': return `${who} cut off ${detail ?? 'some'} tile${detail === '1' ? '' : 's'}.`;
       case 'WIN': return `${who} surrounded the home.`;
       default: return `${who}: ${verb.toLowerCase()}${detail ? ` ${detail}` : ''}.`;
     }

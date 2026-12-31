@@ -581,7 +581,8 @@ html.slim-hud .game > .hud:has(> .live-pill:not([hidden])) + .duel-hud { padding
 .online-world .online-inner {
   box-sizing: border-box;
   width: 100%; max-width: none; height: 100dvh; min-height: 0;
-  padding: max(12px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right))
+  --online-top: max(12px, env(safe-area-inset-top));
+  padding: var(--online-top) max(16px, env(safe-area-inset-right))
     max(16px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
   gap: 8px;
 }
@@ -593,35 +594,29 @@ html.slim-hud .game > .hud:has(> .live-pill:not([hidden])) + .duel-hud { padding
   display: grid;
   /* Equal ends, so the title is on the screen's own centre whatever the mark measures. */
   grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
-  /* The row stays 44px - the in-game HUD's own row height - so the two headers keep the same rhythm.
-     The title and the wordmark hang from the top edge; the chevron stays CENTRED, exactly as it is in
-     the game's own header, where #hud-menu sits at the row top and #hud-brand is pushed 18px down. */
+  /* The row stays 44px - the in-game HUD's own row height - so the two headers keep the same rhythm. */
   align-items: center;
   column-gap: 8px;
   min-height: 44px;
   max-width: 720px; width: 100%; margin-inline: auto;
+  /* THE HEADER'S ONE MIDDLE LINE (owner, 2026-12-31): the row's middle is the mark's middle everywhere else, so nothing
+     steps down when the Planet opens. Key, arrow, title and mark are all centred on it, and the key's 44px stay on the glass. */
+  margin-top: calc(var(--futasaku-logo-top, 16px) + var(--futasaku-logo-height, 22px) / 2 - var(--online-top) - 22px);
 }
 .online-world .online-head > .icon-only { justify-self: start; }
-/* The key keeps its place and its 44px; the arrow drawn in it sits on the title's own middle line. */
-.online-world .online-head > .icon-only > .i { translate: 0 calc(var(--window-title) * .5 - 6.5px); }
+/* The arrow drawn in the key sits on the title's own middle line. */
+.online-world .online-head > .icon-only > .i { translate: 0 calc(var(--window-title) * .5 - 13.5px); }
 /* THE TITLE AND THE WORDMARK SHARE ONE TOP EDGE (owner, 2026-10-16: "the world map top border is
    aligned with right top logo's top border"). It was wrong because the wordmark had been moved to the
    in-game HUD position (18px down) while the title stayed vertically centred, so the title sat 6px
    ABOVE the logo. The two have different shapes: the wordmark's ink fills its 22px box, while the
-   title's letters start lower in their line. Both inks top out at header + 18, measured in a real
-   browser; change one and you must change the other. */
+   title's letters start lower in their line. Both inks top out at header + 11 (the 22px mark is the middle of
+   the 44px row, 2026-12-31), measured in a real browser; change one and you must change the other. */
 .online-world .online-head > .online-brand {
   align-self: start;
   justify-self: end;
-  margin-top: 18px;
+  margin-top: 11px;
 }
-/* THE WORDMARK SITS WHERE THE LIVE GAME PUTS IT (owner, 2026-10-16: "logo on top right sitting
-   where normally during live game"). The game's #hud-brand is align-self:start with margin-top:18px
-   (web/src/player/branding.ts), NOT centred in its row - so its top is safe-area-top + 18. Centring
-   it in this 44px row instead put it at safe-top + 11: measured 52px too low before the double-inset
-   fix, and 7px too low after it. Repeating the game's two declarations is what makes the two headers
-   agree exactly rather than approximately. Its margin-top now lives with the other two offsets in the
-   aligned group above, so there is ONE place that owns the header's top edge. */
 /* The title reads on ONE line at 360px and wider. It uses the world screen's own small UI caps —
    the size this rule always asked for; it silently lost the cascade to the typography stylesheet
    (equal specificity, injected later), so it is scoped by id now. nowrap plus a size that genuinely
@@ -634,7 +629,7 @@ html.slim-hud .game > .hud:has(> .live-pill:not([hidden])) + .duel-hud { padding
      so the offset follows the letters: half this 22px line, less the capitals' half height. MEASURED
      in a real browser by web/e2e/menu-family.ts, ink against ink. */
   align-self: start;
-  margin-top: calc(7px + .365em);
+  margin-top: .365em;
   padding-top: 0;
   font-family: var(--font-ui, 'Fragment Mono', ui-monospace, monospace);
   font-size: 1.05rem;
@@ -810,7 +805,7 @@ html.reduce-motion .world-claim-button.working { animation: none; }
    selection bar, so the map keeps the room it needs without the column reading as cramped. */
 @media (max-height: 650px) { .online-world .online-inner { gap: 6px; } }
 /* The installed app's status bar blur (owner, 2026-12-03; player/branding.ts --app-edge-clear). */
-html.home-screen-app .online-world .online-inner { padding-top: max(12px, calc(env(safe-area-inset-top) + var(--app-edge-clear))); }
+html.home-screen-app .online-world .online-inner { --online-top: max(12px, calc(env(safe-area-inset-top) + var(--app-edge-clear))); }
 html.home-screen-app .duel-hud { top: calc(env(safe-area-inset-top, 0px) + var(--app-edge-clear)); }
 @media (prefers-reduced-motion: reduce) { .world-hex, .world-hex-face { transition: none; } .world-selection { animation: none; } }
 html.reduce-motion .world-selection { animation: none; }

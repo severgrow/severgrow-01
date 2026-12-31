@@ -4,7 +4,7 @@
 // where it used to run. `app` carries main.ts's functions and getters (setters where input writes)
 // for its live state; nothing here keeps a copy.
 import type { Action, Player, Tile } from '../../../src/engine/index.js';
-import { TAP_WHY } from '../../../src/strings.js';
+import { PAUSE, TAP_WHY } from '../../../src/strings.js';
 import { FEATURES, IS_FUTA04 } from '../channel.js';
 import type { Lesson } from '../lessons/lessons.js';
 import type { AnimQueue } from '../logic/anim.js';
@@ -86,9 +86,11 @@ export function mountInput(app: InputHooks) {
   // ---------- history ----------
 
   function renderHistory() {
+    const none = !app.log.length;
     $('history').replaceChildren(
-      ...app.log.map((line) => {
+      ...(none ? [PAUSE.historyEmpty] : app.log).map((line) => {
         const li = document.createElement('li');
+        if (none) li.className = 'history-empty';
         li.textContent = line;
         return li;
       }),

@@ -745,7 +745,7 @@ export const mountAccounts = async (): Promise<void> => {
     }
     const p = privacyLink();
     p.style.alignSelf = 'flex-start';
-    p.style.paddingLeft = '0';
+    p.style.marginLeft = '-8px'; // the links' own 8px of touch room hangs outside: the words start on the column's edge
     box.append(p);
   };
 

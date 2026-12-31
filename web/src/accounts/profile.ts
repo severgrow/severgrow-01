@@ -255,7 +255,7 @@ export const installProfileUI = (doc: Document = document): ProfileUI => {
    */
   const onlineRows = (record: Record3 | null, blitz?: { best: number | null }) =>
     recordRows(record).map((row, i) => (i === 2 && blitz
-      ? { label: PROFILE.blitzStreak, value: count(blitz.best), key: true }
+      ? { label: PROFILE.blitzStreak, value: count(blitz.best), key: count(blitz.best) !== PROFILE.unknown }
       : { ...row, key: false }));
 
   /**

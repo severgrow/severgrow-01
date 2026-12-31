@@ -235,8 +235,11 @@ export function mountFirstGames(h: FirstGamesHooks) {
     game: h.game, lively: h.lively,
     place: () => {
       const box = (q: string): DOMRect | undefined => { const r = document.querySelector(q)?.getBoundingClientRect(); return r?.width ? r : undefined; };
-      const wrap = box('#board-wrap')!, menu = box('#hud-menu'), brand = box('#hud-brand'), led = box('#smart-led'), deck = box('#deck');
+      const wrap = box('#board-wrap');
+      if (!wrap) return null;
+      const menu = box('#hud-menu'), brand = box('#hud-brand'), led = box('#smart-led'), deck = box('#deck');
       const drawn = ['#board .hex-cell > path.hex', '#board .lm-volcano'].flatMap((q) => [...document.querySelectorAll(q)].map((e) => e.getBoundingClientRect()));
+      if (!drawn.length) return null;
       const top = Math.min(...drawn.map((r) => r.top)), edge = Math.max(...drawn.map((r) => r.right));
       return sayPlace({ screen: { w: innerWidth, h: innerHeight }, wrap, edge, menu, brand, led, deck, top });
     },

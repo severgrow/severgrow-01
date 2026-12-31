@@ -118,12 +118,13 @@ describe('the world map rests on the ONE shared page surface', () => {
   });
 
   it('the world wordmark sits where the live game puts it', () => {
-    // The game's #hud-brand is align-self:start + margin-top:18px (not centred in its row), so its
-    // top is safe-top + 18. Centring it in the world's 44px row instead put it 7px low.
+    // OWNER CHANGED THE RULE (2026-12-31, "symmetry, alignment … any menu"): every header has ONE middle line, the mark's.
+    // The 44px row's middle is put on it, and the 22px mark is the middle of the row (11px down).
     const brand = bodyOf(onlineCss, '.online-world .online-head > .online-brand');
     expect(brand, 'the world wordmark rule must exist').not.toBeNull();
     expect(brand!, 'must not centre in the row').toContain('align-self: start');
-    expect(brand!.replace(/\s+/g, ''), 'must carry the game own 18px offset').toContain('margin-top:18px');
+    expect(brand!.replace(/\s+/g, ''), 'the middle of its 44px row').toContain('margin-top:11px');
+    expect(onlineCss).toContain('margin-top: calc(var(--futasaku-logo-top, 16px) + var(--futasaku-logo-height, 22px) / 2 - var(--online-top) - 22px);');
   });
 
   it('the map keeps its contained window (a bounded inset surface, not a bare area)', () => {

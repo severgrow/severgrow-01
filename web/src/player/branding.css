@@ -35,10 +35,16 @@ html.futa04-branding[data-layout='stack'] .board-wrap {
 html.futa04-branding[data-layout='side'] .dock { align-self: center; row-gap: 8px; }
 html.futa04-branding .dock { padding-bottom: 4px; }
 html.futa04-branding[data-thumb] .dock { padding: 0; }
+/* Until a match has laid the menu key out and measured it (branding.ts), a phone's mark stands where it will: on
+   the middle line of the 44px header. */
+html.futa04-branding:not([data-quad='1']) { --futasaku-logo-top: calc(env(safe-area-inset-top, 0px) + 11px); }
+html.futa04-branding.home-screen-app:not([data-quad='1']) { --futasaku-logo-top: calc(env(safe-area-inset-top, 0px) + var(--app-edge-clear) + 11px); }
 html.futa04-branding #hud-brand {
   position: fixed;
   top: var(--futasaku-logo-top, 16px);
-  right: calc(env(safe-area-inset-right, 0px) + 6px);
+  /* The mirror of the menu glyph on every screen (owner, 2026-12-31: "symmetry, alignment, intentional design,
+     across any game, any menu"): its ink ends as far from the right edge as the glyph's ink starts from the left. */
+  right: max(calc(env(safe-area-inset-right, 0px) + 6px), calc(var(--futasaku-menu-ink-left, 19px) - var(--futasaku-logo-height, 22px) * 0.0846));
   z-index: 74;
   height: var(--futasaku-logo-height, 22px);
   width: auto;
@@ -58,7 +64,7 @@ html.futa04-branding.brand-mark {
 }
 html.futa04-branding.brand-mark.has-planet-screen,
 html.futa04-branding.brand-mark.has-install-prompt { --window-top-clear: 0px; }
-/* THE DESKTOP HEADER (Steam pass D5, owner 2026-12-16: "a lot of amazing alignment and symmetry
+/* THE HEADER (every screen since 2026-12-31; the computer first, Steam pass D5, owner 2026-12-16: "a lot of amazing alignment and symmetry
    wherever possible, everything looks intentional"). On a computer the two corner marks mirror each
    other: the wordmark's ink ends as far from the right edge as the menu glyph's ink starts from the
    left, and both inks share one centre line (branding.ts publishes the glyph's ink and puts the
@@ -101,6 +107,7 @@ html.futa04-branding #gameover[data-fresh='1'] #go-brand {
 @media (max-height: 660px) {
   html.futa04-branding #hud-brand,
   html.futa04-branding #go-brand { height: calc(var(--futasaku-logo-height, 22px) * 0.82); }
+  html.futa04-branding #hud-brand { top: calc(var(--futasaku-logo-top, 16px) + var(--futasaku-logo-height, 22px) * 0.09); } /* the same middle line */
   html.futa04-branding #go-brand { margin-bottom: 9px; }
 }
 html.futa04-branding #menu #terrarium { display: none !important; }

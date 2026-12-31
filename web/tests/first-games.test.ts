@@ -407,6 +407,25 @@ describe('one line after another', () => {
     } finally { vi.useRealTimers(); vi.unstubAllGlobals(); }
   });
 
+  // The random player found it (walk 1, 2026-12-31): the menu opened over the first game, a look came due, and there was no board to measure.
+  it('a line whose board has gone off the screen keeps its place and says nothing wrong', () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'performance'] });
+    let there: { x: number; top: number; board: number; width: number; small: boolean } | null = null;
+    const made: any[] = [], node = (): any => { const el: any = { dataset: {}, style: {}, children: [], classList: { toggle: () => undefined }, offsetHeight: 24, append: () => undefined, setAttribute: () => undefined, remove: () => undefined, animate: () => ({ finished: Promise.resolve() }) }; made.push(el); return el; };
+    vi.stubGlobal('window', globalThis);
+    vi.stubGlobal('document', { createElement: node });
+    try {
+      const say = mountSay({ game: { append: () => undefined, querySelectorAll: () => [] } as unknown as HTMLElement, lively: () => true, place: () => there });
+      expect(() => { say.sync({ id: 'rock', text: FIRST_WORDS.rock }); }).not.toThrow();
+      there = { x: 0, top: 0, board: 90, width: 300, small: false }; // the board is back: the next look seats it
+      vi.advanceTimersByTime(500);
+      expect(made[0]!.style.top).toBe(`${saysAt({ top: 0, board: 90, height: 24 })}px`);
+      there = null;
+      expect(() => { say.settle(); vi.advanceTimersByTime(3000); }).not.toThrow();
+      expect(made[0]!.style.top).toBe(`${saysAt({ top: 0, board: 90, height: 24 })}px`);
+    } finally { vi.useRealTimers(); vi.unstubAllGlobals(); }
+  });
+
   it('a line follows a board that is still flying into its place, then rests', () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'performance'] });
     let board = 90;

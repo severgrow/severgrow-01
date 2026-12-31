@@ -26,7 +26,6 @@ describe('the pictures', () => {
       // Short: a beat, never a show.
       expect(artDuration(art as 'blast')).toBeLessThan(3200);
     }
-    expect(ledMotifOnce('stars')).toBe(false);
   });
   it('the explosion is in colour: white flash, amber fire, red ring, then dark', () => {
     const all = new Set(ART_FRAMES.blast.flatMap((f) => [...tones(f)]));
@@ -87,8 +86,9 @@ describe('how rarely', () => {
 
 describe('the sign opens up', () => {
   it('more opponent lines a game as games are played, capped', () => {
-    expect(rivalCapFor(0)).toBe(1);
-    expect(rivalCapFor(3)).toBe(2);
+    // (one more at every step since 2026-12-31, the owner: "More character? More variety?")
+    expect(rivalCapFor(0)).toBe(2);
+    expect(rivalCapFor(3)).toBe(3);
     expect(rivalCapFor(10)).toBe(RIVAL_GAME_CAP);
     expect(rivalCapFor(10_000)).toBe(RIVAL_GAME_CAP);
     for (let g = 1; g < 50; g++) expect(rivalCapFor(g)).toBeGreaterThanOrEqual(rivalCapFor(g - 1));

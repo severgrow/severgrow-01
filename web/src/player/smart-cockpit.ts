@@ -1,7 +1,7 @@
 import { ONLINE } from '../../../src/strings.js';
 /** Futasaku 0.4 cockpit presentation. Game-owned buttons remain the action source. */
 import './led-art.js'; // registers the sign's pictures (explosion, snake, 点)
-import { BLOOM_PAD, LED_ADVANCE, drawLedBloom, drawLedCells, drawLedHot, ledBloomSprite, ledFitScale, ledHotSprite, ledMarqueeSpan, ledMarqueeTravel, ledMessageWidth, ledMotifFrames, ledMotifOnce, ledStaticMessage, ledCompactMessage, ledToken } from './led-cells.js';
+import { BLOOM_PAD, LED_ADVANCE, LED_STILL_LETTERS, drawLedBloom, drawLedCells, drawLedHot, ledBloomSprite, ledFitScale, ledHotSprite, ledMarqueeSpan, ledMarqueeTravel, ledMessageWidth, ledMotifFrames, ledMotifOnce, ledStaticMessage, ledCompactMessage, ledToken } from './led-cells.js';
 import type { LedTone } from './led-cells.js';
 import { publishDisplayLight, LIGHT_CAPS } from './light.js';
 import { BLITZ_CLOCK_EVENT } from '../logic/blitz-clock-event.js';
@@ -282,9 +282,9 @@ export function mountSmartCockpit(options: { heldMove?: () => string | null; gui
       // A recognised caption/banner gets its short token even with motion on; other copy keeps its scroll.
       const token = ledToken(value);
       // A word that does not fit SCROLLS (owner, 2026-11-12): with motion on, a compact readout keeps its
-      // designed shorthand or shows the whole message, and the marquee below runs on width alone.
+      // designed shorthand or shows the whole message; up to nine letters stand still, a little smaller (2026-12-31).
       const shown = token ?? (reduced ? ledStaticMessage(value) : frame.compact ? ledCompactMessage(value) : value);
-      const scrolling = animated && !frame.motif && mode !== 'score' && ledMessageWidth(shown) > windowEl.clientWidth - 2;
+      const scrolling = animated && !frame.motif && mode !== 'score' && shown.length > LED_STILL_LETTERS && ledMessageWidth(shown) > windowEl.clientWidth - 2;
       // THE STILL PATH NEVER CUTS: with motion off (Reduce Motion, Speed Off) there is no marquee, so a
       // readout one or two glyphs wider than the glass (REPLAY, CANCEL) is shrunk to fit instead of
       // losing its first and last columns. No effect on anything that already fits.

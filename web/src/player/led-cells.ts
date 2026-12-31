@@ -71,7 +71,9 @@ export const SCORE_SEPARATOR_INK: LightTone = 'amber';
  */
 export const SCORE_INK_YOU: LightTone = 'green';
 export const SCORE_INK_OPP: LightTone = 'red';
-export type LedMotif = 'stars' | 'heart' | 'shock' | 'scatter' | 'eyes' | 'blast' | 'snake' | 'kanji';
+/** The Dot's faces (player/led-face.ts). */
+export type LedFace = 'look' | 'grin' | 'wide' | 'wince' | 'smug' | 'wink' | 'tear';
+export type LedMotif = 'blast' | 'snake' | 'kanji' | LedFace;
 /** Pixel-art motifs (player/led-art.ts): whole-window pictures on the glass's own dot grid,
  *  each dot with its own colour, played once (no loop). A frame is ART_MARK + rows joined by '/',
  *  one character per dot: '.' is dark, and a letter is a tone (see ART_TONES). */
@@ -79,14 +81,8 @@ export const ART_MARK = '\u0001';
 export const ART_TONES: Record<string, LedTone> = { a: 'amber', r: 'red', g: 'green', i: 'ivory', p: 'pink', c: 'cyan' };
 const ART_MOTIFS = new Map<string, readonly string[]>();
 export const registerArtMotif = (motif: LedMotif, frames: readonly string[]) => { ART_MOTIFS.set(motif, frames); };
-export const ledMotifFrames = (motif: LedMotif): readonly string[] => ART_MOTIFS.get(motif) ?? ({
-  stars:['• ✦ •','✦ • ✦','• ✦ •','✦ ✦','• ✦ •'],
-  heart:['•','♥','♥','•'],
-  shock:['•','• •','✦ • ✦','• •','•'],
-  scatter:['•••','• •','•  •','• •','•••'],
-  eyes:['• •','• •','••','• •'],
-} as Record<string, readonly string[]>)[motif] ?? ['•'];
-/** Pixel-art motifs play once and hold their last frame; the small motifs loop. */
+export const ledMotifFrames = (motif: LedMotif): readonly string[] => ART_MOTIFS.get(motif) ?? ['•'];
+/** Pictures play once and hold their last frame. */
 export const ledMotifOnce = (motif: LedMotif) => ART_MOTIFS.has(motif);
 /* The glyph inks live in the LIGHT contract (player/light.ts) so the dots and the light
    they cast can never drift into two palettes. */
@@ -97,6 +93,12 @@ const ADVANCE = LED_ADVANCE;
 const DOT_X = 2.3;
 const SEPARATOR = ' • ';
 export const ledMessageWidth = (message: string) => Math.max(1, message.length * ADVANCE - 1);
+/**
+ * A WORD OF UP TO NINE LETTERS STANDS STILL (owner, 2026-12-31: "should the text be smaller to fit more?"): five fill
+ * the glass at full size; six to nine are drawn a little smaller instead of scrolling, so the whole word is read
+ * at once: "YOUR TURN" had one second to scroll by, and read "JR TUR" at the start of every turn. Longer than that would be too small to read, and scrolls (owner, 2026-11-12).
+ */
+export const LED_STILL_LETTERS = 9;
 /**
  * THE STILL PATH NEVER CUTS. With motion off (Reduce Motion, Speed Off) there is no marquee, so a
  * readout one or two glyphs wider than the glass is shrunk to fit instead of losing its first and
@@ -156,8 +158,13 @@ function ledShorthand(message: string): string | null {
   if (message === 'OPP WINS') return 'LOSS';
   if (message === 'DRAW GAME') return 'DRAW';
   if (message === 'YOU LEAD') return 'LEAD';
-  if (message === 'OPP LEADS') return 'OPP';
-  if (/^OPP \+\d+$/.test(message)) return `O+${message.slice(5)}`;
+  if (message === 'OPP LEADS') return 'BEHIND';
+  // A NUMBER STANDS ON ITS OWNER'S SIDE, exactly as in the score: yours on the left, the opponent's on the right (owner,
+  // 2026-12-31: "is it ever confusing?" It was: O+4 is nobody's word). So a colour is never the only thing that tells.
+  if (/^OPP \+\d+$/.test(message)) return message.slice(4).padStart(5);
+  if (/^[+-]\d+$/.test(message)) return message.padEnd(5);
+  if (/^CUT-\d+$/.test(message)) return message.slice(3).padEnd(5);
+  if (/^BOOM \d+$/.test(message)) return message.replace(' ', '');
   const score = /^YOU (\d+) • (\d+) OPP$/.exec(message);
   if (score) {
     const both = `${score[1]}:${score[2]}`;
@@ -174,8 +181,7 @@ function ledShorthand(message: string): string | null {
   if (message.startsWith('OPP LEADS +')) return `O+${message.slice(11)}`;
   if (message.startsWith('CUT -')) return `CUT-${message.slice(5)}`;
   if (message.startsWith('TURN +')) return `T+${message.slice(6)}`;
-  if (message.startsWith('OPP +')) return `O+${message.slice(5)}`;
-  if (message.startsWith('FINAL TURNS')) return 'LAST2';
+  if (message.startsWith('FINAL TURNS')) return 'LAST 2';
   if (message.startsWith('FINAL TURN')) return 'FINAL';
   if (message.startsWith('LAST TURN')) return 'LAST';
   if (message === 'MEGA BOMB') return 'MEGA';
@@ -183,8 +189,6 @@ function ledShorthand(message: string): string | null {
   if (message === 'UNDONE') return 'UNDO';
   if (message === 'FUTASAKU') return 'FUTA';
   if (message === 'CANCEL') return 'CANCEL';
-  const cut = /^CUT-(\d+)$/.exec(message);
-  if (cut) return cut[1]!.length < 2 ? `CUT-${cut[1]}` : `C-${cut[1]}`;
   if (message.length <= 5) return message;
   return null;
 }
@@ -198,11 +202,11 @@ export function ledToken(message: string): string | null {
   const m = message.toUpperCase().replace(/\s+/g, ' ').trim();
   const num = (re: RegExp, index = 1): string | null => { const g = re.exec(m); return g ? g[index]! : null; };
   let n: string | null;
-  if ((n = num(/^YOU CUT OFF (\d+) (?:OPPONENT )?TILES?!?$/))) return `CUT+${n}`;
-  if ((n = num(/^YOUR OPPONENT CUT OFF (\d+) OF YOUR TILES$/))) return `CUT-${n}`;
+  if ((n = num(/^YOU CUT OFF (\d+) (?:OPPONENT )?TILES?!?$/))) return `CUT ${n}`;
+  if ((n = num(/^YOUR OPPONENT CUT OFF (\d+) OF YOUR TILES$/))) return `-${n}`.padEnd(5);
   if ((n = num(/^YOU OVERGREW (\d+) (?:OPPONENT )?SPOTS?!?$/))) return `+${n}`;
   if ((n = num(/^YOUR OPPONENT OVERGREW (\d+) OF YOUR SPOTS?$/))) return `-${n}`;
-  if ((n = num(/^YOUR OPPONENT GREW (\d+) TILES?$/))) return `OPP+${n}`;
+  if ((n = num(/^YOUR OPPONENT GREW (\d+) TILES?$/))) return `+${n}`.padStart(5);
   if (m === 'YOUR TREE IS SURROUNDED!' || m === "OPPONENT'S VOLCANO IS SURROUNDED!") return 'CAUGHT';
   if ((n = num(/^STRENGTHENED (\d+) . (\d+)$/, 2))) return `UP${n}`;
   if ((n = num(/^YOUR OPPONENT STRENGTHENED A (\d+) TO A (\d+)$/, 2))) return `UP${n}`;
@@ -212,7 +216,7 @@ export function ledToken(message: string): string | null {
   if (m === 'PLAY IT IN YOUR GROW STEP.') return 'GROW';
   if (m === 'FRUIT IS BACK NEXT TURN' || m === 'BOMB IS BACK NEXT TURN') return 'NEXT';
   if (m === 'NO OPPONENT TILE BY YOURS') return 'NONE';
-  if (m === 'HOME IN DANGER') return 'WARN';
+  if (m === 'HOME IN DANGER') return 'HOME!';
   if (m === 'STRANGLED!') return 'ENDED';
   if (m === 'BIG GROW!') return 'GROW+';
   if ((n = num(/^CUT OFF (\d+)!$/))) return `CUT-${n}`;

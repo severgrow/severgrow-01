@@ -295,6 +295,13 @@ describe('the desktop header mirrors (owner, 2026-12-16)', () => {
     expect(css).toMatch(/html\.futa04-branding\[data-quad='1'\] #hud-brand \{[^}]*right: calc\(var\(--futasaku-menu-ink-left, 20px\) - var\(--futasaku-logo-height, 22px\) \* 0\.0846\);/);
   });
 
+  it('a phone mirrors the same way, and before a match its mark already stands where the match will put it', () => {
+    const base = css.match(/html\.futa04-branding #hud-brand \{([^}]*)\}/)![1]!;
+    expect(base).toContain('right: max(calc(env(safe-area-inset-right, 0px) + 6px), calc(var(--futasaku-menu-ink-left, 19px) - var(--futasaku-logo-height, 22px) * 0.0846));');
+    // the 44px header's middle, less half the mark
+    expect(css).toContain("html.futa04-branding:not([data-quad='1']) { --futasaku-logo-top: calc(env(safe-area-inset-top, 0px) + 11px); }");
+  });
+
   it('the full-screen glyph steps out by the difference between the two bearings', () => {
     // app-window.ts: the expand / collapse corners end at x = 20 of 24 with a round 1.6 stroke, so
     // their ink stops 24 - 20 - 0.8 = 3.2 units short of the key's right end.
@@ -326,12 +333,13 @@ describe('the desktop header mirrors (owner, 2026-12-16)', () => {
     // The glyph on screen: box top 20, left 30, 12 tall; its own height 10 with a stroke of 2, drawn
     // at 1.5x. So its ink is (10 + 2) x 1.5 = 18 tall, half a stroke is 1.5, and the mark is 18 x 1.82.
     const height = 18 * 1.82;
-    // a phone: the mark's top stays on the glyph's ink top, as it always was
+    // OWNER CHANGED THE RULE (2026-12-31, "symmetry, alignment, intentional design, across any game, any menu"): a phone's
+    // header mirrors too. Its mark hung from the glyph's ink top (5 px low); now both share one middle line.
     const phone = brandPage({ inGame: true });
     expect(phone.mark()).toEqual({ height: null, top: null, inkLeft: null });
     phone.settle();
     expect(phone.mark().height).toBeCloseTo(height, 6);
-    expect(phone.mark().top).toBeCloseTo(20 - 1.5, 6);
+    expect(phone.mark().top).toBeCloseTo(20 + 12 / 2 - height / 2, 6);
     expect(phone.mark().inkLeft).toBeCloseTo(30 - 1.5, 6);
     // a computer: the mark's middle is the glyph's middle; the glyph's left ink is published the same
     const desk = brandPage({ inGame: true, quad: true });
@@ -351,7 +359,7 @@ describe('the desktop header mirrors (owner, 2026-12-16)', () => {
     expect(watch.map((ob) => ob.options)).toEqual([{ attributes: true, attributeFilter: ['data-quad'] }]);
     delete desk.html.dataset.quad;
     watch[0]!.run();
-    expect(desk.mark().top).toBeCloseTo(20 - 1.5, 6);
+    expect(desk.mark().top).toBeCloseTo(20 + 12 / 2 - height / 2, 6);
     desk.html.dataset.quad = '1';
     watch[0]!.run();
     expect(desk.mark().top).toBeCloseTo(20 + 12 / 2 - height / 2, 6);
@@ -408,9 +416,9 @@ describe('the desktop header mirrors (owner, 2026-12-16)', () => {
     expect(bigUi).toMatch(/html\[data-quad='1'\] \{ --head-k: calc\(var\(--big-size, 1\) \* 1\.25\); \}/);
   });
 
-  it('the phone header is untouched: every mirror rule is behind the desktop layout', () => {
-    for (const rule of css.match(/[^{}]*\{[^}]*--futasaku-menu-ink-left[^}]*\}|[^{}]*\{[^}]*3\.2px \* var\(--head-k[^}]*\}/g) ?? []) {
-      expect(rule.trim()).toMatch(/^html\.futa04-branding\[data-quad='1'\]/);
-    }
+  it('only a computer has the full-screen key, so only there does it step out to the mark (the mark mirrors everywhere since 2026-12-31)', () => {
+    const rules = css.match(/[^{}]*\{[^}]*3\.2px \* var\(--head-k[^}]*\}/g) ?? [];
+    expect(rules.length).toBeGreaterThan(0);
+    for (const rule of rules) expect(rule.trim()).toMatch(/^html\.futa04-branding\[data-quad='1'\]/);
   });
 });

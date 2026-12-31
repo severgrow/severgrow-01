@@ -267,7 +267,7 @@
   width: 100%;
   min-height: var(--gm-row);
   height: auto;
-  padding: 4px 10px;
+  padding: 0 10px; /* the words sit in the middle: the height is the row's, never the padding's */
   border: 1px solid var(--gm-hair);
   border-radius: 10px;
   background: color-mix(in srgb, var(--c-text) 4%, transparent);

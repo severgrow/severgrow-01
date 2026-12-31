@@ -38,7 +38,7 @@ const SIGN_MESSAGES: readonly (readonly [text: string, source: string])[] = [
   ['PICK 3 MORE', 'main hintBloomPick'], ['GROW 1', 'interaction heldMoveWord'], ['BLOOM 3', 'interaction heldMoveWord'],
   ['BLOOM 5', 'interaction heldMoveWord'], ['BOMB', 'interaction heldMoveWord'], ['REPLAY', 'main replay sign'],
   // play facts
-  ['+3', 'display-readout'], ['-3', 'display-readout'], ['CUT-6', 'display-readout'], ['OPP +4', 'display-readout'],
+  ['+3', 'display-readout'], ['-3', 'display-readout'], ['CUT-6', 'display-readout'], ['CUT 6', 'display-readout'], ['CUT 12', 'display-readout'], ['BOOM 4', 'display-readout'], ['OPP +4', 'display-readout'],
   ['YOU LEAD', 'display-readout'], ['OPP LEADS', 'display-readout'], ['YOU WIN', 'display-readout'],
   ['OPP WINS', 'display-readout'], ['DRAW GAME', 'display-readout'], ['YOUR TURN', 'main cueTurnHandOff'],
   ['TIME', 'main blitzTimeoutTurn'], ['FINAL TURN', 'main deckFinal'], ['FINAL TURNS', 'main deckFinal'],

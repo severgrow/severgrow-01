@@ -617,6 +617,9 @@
   font-size: 0.9rem;
 }
 /* No rule between steps: the numbered list and the extra air do the separation (owner, 2026-11-02). */
+.history li.history-empty { list-style: none; margin-left: 0; text-align: center; color: var(--c-muted); }
 .history li {
   padding: 6px 0;
 }
+/* centred like the title above it and every other window (owner, 2026-12-31) */
+#sheet-tutorial #tutorial-hint { text-align: center; text-wrap: balance; }

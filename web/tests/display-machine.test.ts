@@ -3,11 +3,21 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { DISPLAY_MIN_DWELL_MS, LESSON_MIN_DWELL_MS, DisplayMachine, type DisplayFrame } from '../src/player/display-machine.js';
 import { ledMessageWidth, ledStaticMessage } from '../src/player/led-cells.js';
 import { FLAVOUR_POOLS, FlavourDeck, flavourGate } from '../src/player/led-flavour.js';
+import { faceDuration } from '../src/player/led-face.js';
 
 /** A key the reproducible gate lets through, so flavour tests are not flaky. */
 const firingKey = (seed: string) => {
   for (let i = 0; i < 500; i++) { const key = `${seed}:${i}`; if (flavourGate(key)) return key; }
   throw new Error('no flavour-firing key found');
+};
+
+/** …and one that starts a game with a line, or with a face. */
+const reactionKey = (want: 'line' | 'face') => {
+  for (let i = 0; i < 500; i++) {
+    const key = `${want}:${i}`, got = new FlavourDeck().draw('test', { lines: ['X'], tone: 'ivory', face: 'grin' }, key);
+    if (got && ('face' in got) === (want === 'face')) return key;
+  }
+  throw new Error('none found');
 };
 
 const isStep = (text: string | undefined) =>
@@ -173,17 +183,69 @@ describe('match display state', () => {
     vi.advanceTimersByTime(2000);
     vi.advanceTimersByTime(DISPLAY_MIN_DWELL_MS); // score dwell before the cut flash
     sign.event({
-      message: 'CUT+4', priority: 90, duration: 900, mode: 'green', key: firingKey('reaction'),
-      flavour: { kind: 'test', pool: { lines: ['NICE'], tone: 'green', motif: 'stars' } }, accent: 'cut',
+      message: 'CUT+4', priority: 90, duration: 900, mode: 'green', key: reactionKey('line'),
+      flavour: { kind: 'test', pool: { lines: ['NICE ONE. REALLY'], tone: 'ivory', face: 'grin' } }, accent: 'cut',
     });
     expect(frames.at(-1)).toMatchObject({ text: 'CUT+4', mode: 'green', flash: 'cut' });
-    // Fact floors to 1s, then motif and reaction each dwell 1s.
+    // Fact floors to 1s, then ONE reaction (owner, 2026-12-31: "ultra quick"): a face or a line, and a line comes in
+    // beats, every one whole on the glass and there for its second.
     vi.advanceTimersByTime(DISPLAY_MIN_DWELL_MS);
-    expect(frames.at(-1)).toMatchObject({ motif: 'stars' });
-    vi.advanceTimersByTime(DISPLAY_MIN_DWELL_MS);
-    expect(frames.at(-1)?.text).toBe('NICE');
-    vi.advanceTimersByTime(DISPLAY_MIN_DWELL_MS);
+    for (const beat of ['NICE', 'ONE.', 'REALLY']) {
+      expect(frames.at(-1)).toMatchObject({ text: beat, mode: 'ivory' });
+      vi.advanceTimersByTime(DISPLAY_MIN_DWELL_MS);
+    }
     expect(frames.at(-1)).toMatchObject({ text: '9:10', mode: 'score' });
+  });
+
+  it('a face is the whole reaction: one second of eyes, then the score', () => {
+    const frames: DisplayFrame[] = [];
+    const sign = new DisplayMachine(frame => frames.push(frame));
+    sign.reset('GROW!', 9, 10);
+    vi.advanceTimersByTime(3000);
+    sign.event({ message: 'CUT 4', priority: 90, duration: 900, mode: 'green', key: reactionKey('face'), flavour: { kind: 'test', pool: { lines: ['NICE'], tone: 'ivory', face: 'grin' } } });
+    vi.advanceTimersByTime(DISPLAY_MIN_DWELL_MS);
+    expect(frames.at(-1)).toMatchObject({ motif: 'grin', mode: 'ivory' });
+    vi.advanceTimersByTime(faceDuration('grin'));
+    expect(frames.at(-1)).toMatchObject({ text: '9:10', mode: 'score' });
+    expect(frames.some((f) => f.text === 'NICE')).toBe(false);
+  });
+
+  it('looks up at the table now and then while the opponent thinks, and never holds a fact up', () => {
+    const frames: DisplayFrame[] = [];
+    const sign = new DisplayMachine(frame => frames.push(frame));
+    sign.reset('DRAW!', 0, 0);
+    vi.advanceTimersByTime(4000);
+    const looksIn = (wait: number) => { const from = frames.length; sign.setAmbient('WAIT'); vi.advanceTimersByTime(wait); const got = frames.slice(from).some((f) => f.motif === 'look'); return got; };
+    let looks = 0, first = true;
+    for (let turn = 0; turn < 30; turn++) {
+      const got = looksIn(6000);
+      if (first) expect(got, 'never on the first wait').toBe(false);
+      first = false;
+      if (got) looks++;
+      expect(frames.at(-1), 'then the steady WAIT').toMatchObject({ text: 'WAIT', ambient: true });
+      sign.setAmbient(null);
+      vi.advanceTimersByTime(1500);
+    }
+    expect(looks).toBe(3);
+    // your own last fact is still on the glass when the wait begins: the look comes after it, not never
+    sign.reset('DRAW!', 0, 0);
+    vi.advanceTimersByTime(4000);
+    for (let i = 0; i < 2; i++) { expect(looksIn(4000)).toBe(false); sign.setAmbient(null); vi.advanceTimersByTime(1500); }
+    sign.event({ message: '+3', priority: 40, duration: 900, mode: 'green' });
+    expect(looksIn(5000)).toBe(true);
+    sign.setAmbient(null); vi.advanceTimersByTime(1500);
+    // a fact lands on it at once
+    sign.reset('DRAW!', 0, 0);
+    vi.advanceTimersByTime(4000);
+    for (let turn = 0; turn < 12; turn++) {
+      sign.setAmbient('WAIT');
+      for (let t = 0; t < 12 && frames.at(-1)?.motif !== 'look'; t++) vi.advanceTimersByTime(100);
+      if (frames.at(-1)?.motif === 'look') break;
+      vi.advanceTimersByTime(4000); sign.setAmbient(null); vi.advanceTimersByTime(1500);
+    }
+    expect(frames.at(-1)?.motif).toBe('look');
+    sign.event({ message: 'CUT-5', priority: 90, duration: 1050, mode: 'red' });
+    expect(frames.at(-1)?.text).toBe('CUT-5');
   });
 
   it('holds a steady dim WAIT while the opponent thinks, and a real message still wins', () => {
@@ -280,11 +342,11 @@ it('keeps compact readouts legible at full dot size', () => {
 });
 
 describe('cockpit flavour stays sparse and never repeats', () => {
-  it('fires on roughly one eligible moment in seven, reproducibly', () => {
+  it('fires on roughly one eligible moment in three, reproducibly (owner, 2026-12-31: more character; it was one in seven)', () => {
     let fired = 0;
     for (let i = 0; i < 4000; i++) if (flavourGate(`seed:${i}`)) fired++;
-    expect(fired / 4000).toBeGreaterThan(0.10);
-    expect(fired / 4000).toBeLessThan(0.20);
+    expect(fired / 4000).toBeGreaterThan(0.25);
+    expect(fired / 4000).toBeLessThan(0.35);
     expect(flavourGate('same:key')).toBe(flavourGate('same:key'));
   });
 

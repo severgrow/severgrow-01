@@ -31,12 +31,13 @@ export const sayPlace = (o: { screen: { w: number; h: number }; wrap: Box; /** T
 
 const LOOKS = [420, 900, 1_500, 2_400];
 
-export function mountSay(h: { game: HTMLElement; lively: () => boolean; place: () => SayPlace }) {
+export function mountSay(h: { game: HTMLElement; lively: () => boolean; /** null while there is no board on the screen to stand over (a menu is up). */ place: () => SayPlace | null }) {
   let el: HTMLElement | null = null, now: Words | null = null, next: Words | null | undefined, since = 0, freeAt = 0, timer = 0, looks = 0;
   const said = new Set<string>(); // each line once a game
 
   const paint = (): void => {
     const at = h.place();
+    if (!at) return;
     el!.classList.toggle('is-small', at.small);
     el!.style.maxWidth = `${Math.round(at.width)}px`;
     el!.style.left = `${Math.round(at.x)}px`;

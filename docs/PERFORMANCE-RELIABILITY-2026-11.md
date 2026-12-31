@@ -4224,3 +4224,22 @@ Lifecycle at `/test/`: no frame and no picture upload on the idle board, the sle
 **A wrong pile, found on the way, in every build since the piles began to swell (the live one too).** When your Draw step starts, the two piles slide
 about 50 px left in 300 ms. A tap aimed at the Draw pile in that moment landed on the Throw pile, and drew from it. `web/src/app/pile-aim.ts` gives a tap in the
 first 400 ms to the pile that stood under the finger when the step began: two boxes read once, no timers at rest. `desktop-input` presses it at 1440 x 900 and 844 x 390.
+
+**Two reds on GitHub (722978a1).** One was the game's: in the first three games, a menu opened over the board while a line of words was up left the words
+nowhere to stand, and the page threw an error (`wander` found it at 320 x 568). The line now keeps its place until the board is back
+(`first-games.test.ts`). The other was the check's: `ritual-centering` looked for the opening ring's spin frame by frame, and on GitHub at 1024 x 768 one
+frame was longer than the whole 440 ms spin; it now reads the spin the page asks for.
+
+## The dot display's faces and shorter lines (2026-12-31, /test only)
+
+390 x 844 at 3x, processor slowed twice, 45 s of a practice game played by the test hook, one build after the other, two runs each. The games are not
+move for move the same, so the work is read against the turns played.
+
+| | 722978a1 | this work |
+| --- | --- | --- |
+| page work, ms a second (turns reached) | 422 (11), 333 (7) | 468 (12), 288 (6) |
+| ms a second for each turn | 38, 48 | 39, 48 |
+| canvas resizes in the glass | 96, 69 | 93, 81 |
+
+At rest (`performance-lifecycle`, 390 x 844 at 3x, processor slowed four times): no frame on an idle board, the settled Planet, a sleeping menu or a hidden page,
+before and after. A face is at most eight pictures, played once; the sprite cache holds them like any word.

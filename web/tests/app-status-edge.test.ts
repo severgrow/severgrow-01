@@ -29,6 +29,8 @@ describe('the installed app keeps its top keys clear of the status bar blur', ()
     expect(MENU_SOUND_CSS, 'the browser is unchanged').toMatch(/#menu-sound \{\s*position: absolute; top: max\(14px, env\(safe-area-inset-top\)\);/);
   });
   it('the Planet header (back key and logo) starts below it', () => {
-    expect(online).toMatch(/html\.home-screen-app \.online-world \.online-inner \{ padding-top: max\(12px, calc\(env\(safe-area-inset-top\) \+ var\(--app-edge-clear\)\)\); \}/);
+    // (the name for the inset since 2026-12-31: the header rises from it to the mark's one line)
+    expect(online).toMatch(/\.online-world \.online-inner \{[^}]*padding: var\(--online-top\)/);
+    expect(online).toMatch(/html\.home-screen-app \.online-world \.online-inner \{ --online-top: max\(12px, calc\(env\(safe-area-inset-top\) \+ var\(--app-edge-clear\)\)\); \}/);
   });
 });

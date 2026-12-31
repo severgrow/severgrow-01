@@ -2,27 +2,34 @@
 // only. The engine's RNG is never read and no game state or rule depends on any of this.
 //
 // Two rules keep it feeling like one instrument instead of a quote machine:
-//   1. It is rare: roughly FLAVOUR_RATE percent of eligible moments show a line at all.
+//   1. It is a treat: roughly FLAVOUR_RATE percent of eligible moments get a reaction, a face or a line, after the fact.
 //   2. It never repeats: a line cannot come back until its whole pool has been seen, a kind
 //      never speaks twice in a row, and a refilled pool keeps its last line out of the first slot.
-import type { LedMotif, LedTone } from './led-cells.js';
+import type { LedFace, LedTone } from './led-cells.js';
 
-export type FlavourPool = { lines: readonly string[]; tone: LedTone; motif?: LedMotif; rival?: true };
+/** `face`: what the Dot's eyes do instead of a line, about every other time. */
+export type FlavourPool = { lines: readonly string[]; face: LedFace; tone: LedTone; rival?: true };
 
-/** Share of eligible moments that may show a flavour line instead of the plain token (%). */
-export const FLAVOUR_RATE = 14;
+/**
+ * Share of eligible moments that earn a reaction after their fact (%). It was 14, about one a game: the owner asked for
+ * "more character, more variety" (2026-12-31).
+ */
+export const FLAVOUR_RATE = 30;
 
-/** Short pools (1-6 characters) for every kind of moment that can earn an aside. */
+/** The Dot speaks in ivory: green and red are the referee's numbers, amber is the step. */
+const VOICE = 'ivory';
+
+/** THE SPECTATOR: short words (1-6 characters) and faces, on the player's side. Online, and levels 1-9. */
 export const FLAVOUR_POOLS = {
-  'cut-theirs': { tone: 'green', motif: 'stars', lines: ['NICE', 'CLEAN', 'SNAP', 'CLIP', 'ZAP', 'NIP', 'SWISH', 'GOOD', 'YES', 'HA.'] },
-  'cut-mine': { tone: 'red', motif: 'scatter', lines: ['OUCH', 'RIP', 'RUDE.', 'OOF', 'YIKES', 'HURT', 'UGH', 'NOPE', 'CREAK', 'OW.'] },
-  'loss': { tone: 'red', motif: 'scatter', lines: ['OUCH', 'RIP', 'OOF', 'UGH', 'NOPE', 'YIKES', 'HURT', 'OW.'] },
-  'mega': { tone: 'green', motif: 'shock', lines: ['BOOM', 'OH.', 'BOOM!', 'BIG', 'WOW', 'CRASH', 'HA.', 'YES', 'WHOOM', 'YEAH'] },
-  'mega-hit': { tone: 'red', motif: 'shock', lines: ['RUDE.', 'OH.', 'YIKES', 'OOF', 'NO.', 'UGH', 'WHY.', 'OW.', 'HEY.', 'WOW'] },
-  'bloom': { tone: 'green', motif: 'stars', lines: ['NICE', 'OOOH', 'CLEAN', 'LUSH', 'POP', 'SNAP', 'YES', 'OH.', 'GROW', 'WOW'] },
-  'comeback': { tone: 'pink', motif: 'heart', lines: ['BACK', 'HELLO', '♥', 'PHEW', 'YES', 'UP', 'CLIMB', 'HOLD', 'NICE', 'GOOD'] },
-  'lead-you': { tone: 'green', lines: ['BOLD', 'AHEAD', 'UP', 'YES', 'NICE', 'OOOH', 'LEAD', 'GOOD', 'PUSH', 'MOVE'] },
-  'lead-them': { tone: 'red', lines: ['UH OH', 'TRAIL', 'DOWN', 'NO.', 'OOF', 'WATCH', 'FALL', 'HMM', 'LOST', 'HOLD'] },
+  'cut-theirs': { tone: VOICE, face: 'grin', lines: ['NICE', 'CLEAN', 'SNAP', 'CLIP', 'ZAP', 'NIP', 'SWISH', 'GOOD', 'YES', 'HA.'] },
+  'cut-mine': { tone: VOICE, face: 'wince', lines: ['OUCH', 'RIP', 'RUDE.', 'OOF', 'YIKES', 'HURT', 'UGH', 'NOPE', 'CREAK', 'OW.'] },
+  'loss': { tone: VOICE, face: 'wince', lines: ['OUCH', 'RIP', 'OOF', 'UGH', 'NOPE', 'YIKES', 'HURT', 'OW.'] },
+  'mega': { tone: VOICE, face: 'wide', lines: ['BOOM', 'OH.', 'BOOM!', 'BIG', 'WOW', 'CRASH', 'HA.', 'YES', 'WHOOM', 'YEAH'] },
+  'mega-hit': { tone: VOICE, face: 'wince', lines: ['RUDE.', 'OH.', 'YIKES', 'OOF', 'NO.', 'UGH', 'WHY.', 'OW.', 'HEY.', 'WOW'] },
+  'bloom': { tone: VOICE, face: 'grin', lines: ['NICE', 'OOOH', 'CLEAN', 'LUSH', 'POP', 'SNAP', 'YES', 'OH.', 'GROW', 'WOW'] },
+  'comeback': { tone: VOICE, face: 'wink', lines: ['BACK', 'HELLO', '♥', 'PHEW', 'YES', 'UP', 'CLIMB', 'HOLD', 'NICE', 'GOOD'] },
+  'lead-you': { tone: VOICE, face: 'wink', lines: ['BOLD', 'AHEAD', 'UP', 'YES', 'NICE', 'OOOH', 'GOOD', 'PUSH'] },
+  'lead-them': { tone: VOICE, face: 'tear', lines: ['UH OH', 'NO.', 'OOF', 'WATCH', 'HMM', 'HOLD'] },
 } as const satisfies Record<string, FlavourPool>;
 
 /**
@@ -31,29 +38,45 @@ export const FLAVOUR_POOLS = {
  * moments as the neutral sign (kind names read from the player's side: 'cut-theirs' = you cut the
  * opponent), plus the end of a game. Online games and levels 1-9 keep the neutral pools above.
  * The owner's own lines are kept exactly as given (the sign shows capitals).
+ *
+ * SAID IN BEATS (2026-12-31): a line is one to three words-at-a-time, a second each, whole on the glass (beatsOf). Long
+ * lines used to scroll and were taken off after one second, so "NOTHING PERSONAL" was only ever "NOTHI".
  */
 export const RIVAL_POOLS = {
-  'cut-theirs': { tone: 'green', motif: 'stars', rival: true, lines: ['Auch!', 'damn!', 'RUDE.', 'NOTED.', 'I SAW THAT', 'OK. WAR.', 'WHY THO', 'FILED: RUDE'] },
-  'cut-mine': { tone: 'red', motif: 'scatter', rival: true, lines: ['GOT U', 'hehehe', 'SNIP.', 'MINE NOW', 'AS PREDICTED', 'TEXTBOOK.', 'YOINK'] },
-  'loss': { tone: 'red', motif: 'scatter', rival: true, lines: ['GOT U', 'hehehe', 'TIDY.', 'NOTHING PERSONAL', 'EXPECTED.'] },
-  'mega': { tone: 'green', motif: 'shock', rival: true, lines: ['Heeey easy girl', 'Auch!', 'damn!', 'EXCESSIVE.', 'OK THAT HURT'] },
-  'mega-hit': { tone: 'red', motif: 'shock', rival: true, lines: ['hehehe', 'GOT U', 'BOOM. SORRY.', 'NOT SORRY', 'PHYSICS.'] },
-  'bloom': { tone: 'green', motif: 'stars', rival: true, lines: ['SHOW-OFF', 'PRETTY. ANNOYING.', 'OK FLORIST', 'NOTED.'] },
-  'comeback': { tone: 'pink', motif: 'heart', rival: true, lines: ['damn!', 'PLOT TWIST', 'WAIT WHAT', 'RECALCULATING'] },
-  'lead-you': { tone: 'green', rival: true, lines: ['TEMPORARY.', 'I ALLOW IT', 'STILL FINE', 'ENJOY IT. BRIEFLY.'] },
-  'lead-them': { tone: 'red', rival: true, lines: ['hehehe', 'COMFY.', 'AS EXPECTED', 'SCORE: CORRECT'] },
-  'win': { tone: 'green', motif: 'stars', rival: true, lines: ['GG. RESPECT.', 'damn!', 'REMATCH. NOW.', 'I LET YOU. NO.'] },
-  'lose': { tone: 'red', motif: 'scatter', rival: true, lines: ['GOT U', 'GG. NEXT.', 'hehehe', 'AS CALCULATED'] },
+  'cut-theirs': { tone: VOICE, face: 'wince', rival: true, lines: ['Auch!', 'damn!', 'RUDE.', 'NOTED.', 'I SAW THAT', 'OK. WAR.', 'WHY THO', 'FILED: RUDE', 'HEY! MINE!', 'BRUH.'] },
+  'cut-mine': { tone: VOICE, face: 'smug', rival: true, lines: ['GOT U', 'hehehe', 'SNIP.', 'MINE NOW', 'CALLED IT', 'SO CLEAN', 'YOINK', 'TIMBER!', 'SNACK.'] },
+  'loss': { tone: VOICE, face: 'smug', rival: true, lines: ['GOT U', 'hehehe', 'TIDY.', 'NOTHING PERSONAL', 'TOLD YOU', 'OOPS.'] },
+  'mega': { tone: VOICE, face: 'wide', rival: true, lines: ['Heeey easy girl', 'Auch!', 'damn!', 'TOO MUCH', 'OK THAT HURT', 'MY EARS'] },
+  'mega-hit': { tone: VOICE, face: 'grin', rival: true, lines: ['hehehe', 'GOT U', 'BOOM. SORRY.', 'NOT SORRY', 'PHYSICS.', 'TADA!'] },
+  'bloom': { tone: VOICE, face: 'wide', rival: true, lines: ['SHOW-OFF', 'PRETTY. RUDE.', 'OK FLORIST', 'NOTED.', 'FANCY.', 'OH WOW.'] },
+  'comeback': { tone: VOICE, face: 'wide', rival: true, lines: ['damn!', 'PLOT TWIST', 'WAIT WHAT', 'NEW PLAN', 'HOW?'] },
+  'lead-you': { tone: VOICE, face: 'smug', rival: true, lines: ['FOR NOW.', 'ALLOWED.', 'STILL FINE', 'ENJOY IT. BRIEFLY.', 'HMM. OK.'] },
+  'lead-them': { tone: VOICE, face: 'grin', rival: true, lines: ['hehehe', 'COMFY.', 'AS USUAL', 'LOOKING GOOD'] },
+  'win': { tone: VOICE, face: 'tear', rival: true, lines: ['GG. RESPECT.', 'damn!', 'REMATCH. NOW.', 'I LET U. NO.', 'TEACH ME'] },
+  'lose': { tone: VOICE, face: 'grin', rival: true, lines: ['GOT U', 'GG. NEXT.', 'hehehe', 'TOO EASY', 'AGAIN?'] },
 } as const satisfies Record<string, FlavourPool>;
 
-/** The opponent speaks at most this many times in one game (on top of the rare gate). */
-export const RIVAL_GAME_CAP = 3;
+/** A beat is a second long, so it stays bigger than the longest still word. */
+const BEAT_LETTERS = 8;
+/** A line as the glass says it: sentence by sentence, and as many words at a time as stand still on it. */
+export const beatsOf = (line: string): string[] => line.replace(/([.:!]) /g, '$1\n').split('\n').flatMap((sentence) => sentence.split(' ').reduce<string[]>((beats, word) => {
+  const last = beats.at(-1);
+  if (last !== undefined && `${last} ${word}`.length <= BEAT_LETTERS) beats[beats.length - 1] = `${last} ${word}`;
+  else beats.push(word);
+  return beats;
+}, []));
+
+/** What a moment earned: the Dot's eyes, or a line in beats. */
+export type Reaction = { face: LedFace } | { beats: readonly string[] };
+
+/** The opponent reacts at most this many times in one game (on top of the gate). */
+export const RIVAL_GAME_CAP = 4;
 /**
  * The sign OPENS UP as the player plays (owner, 2026-11-11: "he'd get more personality as player plays
  * more games but capped - keep it"): the opponent's lines a game grow with finished games, to the cap.
  */
 export const rivalCapFor = (gamesPlayed: number) =>
-  gamesPlayed < 2 ? 1 : gamesPlayed < 6 ? 2 : RIVAL_GAME_CAP;
+  gamesPlayed < 2 ? 2 : gamesPlayed < 6 ? 3 : RIVAL_GAME_CAP;
 
 const fnv = (text: string) => {
   let hash = 2166136261;
@@ -80,18 +103,22 @@ export class FlavourDeck {
   /** How many opponent lines this player has earned per game (rivalCapFor). */
   setRivalCap(cap: number) { this.rivalCap = Math.max(0, Math.min(RIVAL_GAME_CAP, Math.floor(cap))); }
 
-  reset() { this.bags.clear(); this.lastLine = ''; this.lastKind = ''; this.salt = 1; this.rivalShown = 0; }
+  reset() { this.bags.clear(); this.lastLine = ''; this.lastKind = ''; this.salt = 1; this.rivalShown = 0; this.faceLast = false; }
 
-  /** A flavour line for this eligible moment, or null to stay on the plain token. */
-  draw(kind: string, pool: FlavourPool, key: string): string | null {
-    if (pool.lines.length === 0) return null;
+  /** The last reaction was a face: the next one is a line, and so on. One of the two, never both: a reaction is quick. */
+  private faceLast = false;
+
+  /** A reaction for this eligible moment, or null to stay on the plain fact. */
+  draw(kind: string, pool: FlavourPool, key: string): Reaction | null {
     const backToBack = kind === this.lastKind;
     this.lastKind = kind;
     if (backToBack || !flavourGate(key)) return null;
     if (pool.rival && this.rivalShown >= this.rivalCap) return null;
-    const line = this.next(kind, pool.lines);
-    if (line && pool.rival) this.rivalShown++;
-    return line;
+    if (pool.rival) this.rivalShown++;
+    // (the first one of a game is either: by the moment's own key)
+    this.faceLast = this.lastLine === '' && !this.faceLast ? fnv(`face:${key}`) % 2 === 0 : !this.faceLast;
+    if (this.faceLast) return { face: pool.face };
+    return { beats: beatsOf(this.next(kind, pool.lines) ?? '') };
   }
 
   /** Raw bag draw (no gate). Returns a line, refilling a fresh shuffled bag when spent. */

@@ -31,6 +31,9 @@ describe('a or an before a spoken card', () => {
     expect(INTEL.move(true, 'DREW', '8')).toBe('You drew an 8 from the Draw pile.');
     expect(INTEL.move(false, 'GREW', '8')).toBe('They grew an 8.');
     expect(INTEL.move(false, 'THREW', '5')).toBe('They threw a 5.');
+    expect(INTEL.move(false, 'CUT', '1')).toBe('They cut off 1 tile.');
+    expect(INTEL.move(true, 'CUT', '4')).toBe('You cut off 4 tiles.');
+    expect(INTEL.move(true, 'BLAST', '1')).toBe('You blasted 1 tile.');
     expect(INTEL.move(false, 'THREW', 'BOMB')).toBe('They threw a Bomb.');
     expect(INTEL.move(false, 'DREW', null)).toBe('They drew a card from the Draw pile.');
   });
