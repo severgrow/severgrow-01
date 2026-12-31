@@ -4,7 +4,7 @@
 // Bomb and Blast: a short freeze, the board settles, the light dips, a firmer buzz, a few specks of
 // dust. Blast alone shakes. Everything scales gently with size and stays inside hard ceilings.
 import { describe, expect, it } from 'vitest';
-import { DUST_MAX, IMPACT_LIMITS, dustSpecks, impactPlan } from '../src/logic/impact.js';
+import { boardGive, DUST_MAX, GIVE_MS, IMPACT_LIMITS, dustSpecks, impactPlan } from '../src/logic/impact.js';
 import { PINNED } from '../src/logic/motion.js';
 
 const on = { effects: 'normal' as const, reduceMotion: false, extras: true };
@@ -36,6 +36,15 @@ describe('one heavy impact for Bomb and Blast', () => {
     expect(p.settle).toBeLessThan(impactPlan('blast', 3, on).settle);
     expect(p.dust).toBeGreaterThan(0);
     expect(p.dust).toBeLessThan(impactPlan('blast', 3, on).dust);
+  });
+
+  it('a Bloom of five or six, and a home closing, make the board give a little: less than a Blast, nothing for a small Bloom', () => {
+    expect([3, 4].map((n) => boardGive('bloom', n, on))).toEqual([0, 0]);
+    expect(boardGive('bloom', 6, on)).toBeGreaterThan(boardGive('bloom', 5, on));
+    expect(boardGive('home', 1, on)).toBeGreaterThan(boardGive('bloom', 6, on));
+    expect(boardGive('home', 1, on)).toBeLessThan(impactPlan('blast', 3, on).settle);
+    expect(GIVE_MS).toBeLessThanOrEqual(500); // inside the finish's own two seconds
+    for (const o of [{ ...on, reduceMotion: true }, { ...on, extras: false }, { ...on, effects: 'low' as const }]) expect(boardGive('home', 1, o)).toBe(0);
   });
 
   it('low key: the board never moves more than a few pixels or dims more than a shade', () => {

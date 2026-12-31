@@ -818,7 +818,7 @@ Owner: "20 things you'd do in a juice pass" then "do all". Same contract as the 
 | 5 | Each further cut of one move shakes a quarter harder (ceiling 6 px) | wired |
 | 6 | A picked whole Bloom's cards hop together once | wired |
 | 7 | Hand closes the gap with a spring | already existed (weight-scaled overshoot, 2026-11); unchanged |
-| 8 | A thin link from the hand to the hex a single Grow claims | wired (starts at the hand's middle, not the exact card) |
+| 8 | A thin link from the hand to the hex a single Grow claims | removed 2026-12-31 on the owner's word ("a straight line from hand to board ... I don't really like it") |
 | 9 | Two Bombs with a Blast available hop together once | wired |
 | 10 | A Throw-pile draw is flatter than a deck draw (same 312 ms) | wired |
 | 11 | A home shivers when a tile beside it is cut; the new leader's home perks up | wired |

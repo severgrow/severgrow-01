@@ -126,6 +126,12 @@ describe('desk window: how it behaves', () => {
     expect(ts).not.toMatch(/storage\?\.set\((?!PANE_KEY)/);
   });
 
+  it('offers nothing of the Planet in a match before the Planet itself has opened', () => {
+    // OWNER, 2026-12-31: "planet view window shouldn't be available until level 5 during the game". With no pane to
+    // offer there is no mark either (web/e2e/first-games.ts looks for it on a wide screen).
+    expect(read('../src/main.ts')).toContain("const lobby = unlocks.open('planet') ? onlineLobbyCtl : null;");
+  });
+
   it('measures only on change (resize, the cockpit moving, the dock resizing), never on a timer', () => {
     expect(ts).not.toMatch(/setInterval|MutationObserver/);
     expect(ts).toContain("window.addEventListener('resize', schedule)");

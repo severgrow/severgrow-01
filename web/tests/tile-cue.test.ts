@@ -153,6 +153,16 @@ describe('the little card under the finger', () => {
   it('is a real mini card: a dark plate with a hairline, not a bare shadow', () => {
     expect(drag).toMatch(/\.drag-ghost\.drag-mini\.futa04-mini-card \{[^}]*background:rgba\(10, ?14, ?11, ?\.9\);[^}]*border:1px solid /);
   });
+  it('is the card itself, small, whenever it has a picture; the plate is only for one without', () => {
+    const layer = readFileSync(new URL('../src/ui/drag-layer.ts', import.meta.url), 'utf8');
+    expect(layer).toContain("ghost.classList.toggle('futa04-mini-card', mini && !ghost.querySelector('.futa04-card-art'));");
+    expect(drag).not.toMatch(/\.futa04-card-art \{ display: none/);
+    // the card's own shape (95 x 121), and the aim where a finger has learnt it: about 66 px over the touch
+    const n = (name: string) => Number(new RegExp(`const ${name} = ([\\d.]+)`).exec(layer)![1]);
+    expect(n('MINI_W') / n('MINI_H')).toBeCloseTo(94.8 / 121.5, 1.5);
+    const lift = Number(/mini \? ([\d.]+) : 1\.15/.exec(layer)![1]);
+    expect(Math.round(n('MINI_H') * lift + n('CHEVRON_H') * .35)).toBe(66);
+  });
   it('its aim mark is a fine chevron, not a filled triangle', () => {
     const rule = /\.drag-ghost \.drag-chevron \{[^}]*\}/.exec(drag)![0];
     expect(rule).not.toMatch(/polygon\(50% 0, ?100% 100%, ?0 100%\)/);

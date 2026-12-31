@@ -17,7 +17,7 @@ import type { CutInput } from '../logic/cut.js';
 import type { Beats } from '../logic/emptyturn.js';
 import { hapticFor, settleFor } from '../logic/feedback.js';
 import { chainShake, cutCountTicks, JUICE, leadChange, narrowWin } from '../logic/flourish.js';
-import { impactPlan } from '../logic/impact.js';
+import { boardGive, GIVE_MS, impactPlan } from '../logic/impact.js';
 import type { ImpactKind } from '../logic/impact.js';
 import { COMBO, comboStep, comboTracker, goodStep } from '../juice-plus/combo.js';
 import { LEAD_POP, leadPopFrames, leadPopTarget } from '../juice-plus/lead-pop.js';
@@ -347,6 +347,11 @@ export function mountStepPlayer(app: StepPlayerHooks) {
   /** Beta 0.8: the effect settings a heavy impact is planned with (logic/impact.ts). */
   const impactOptions = () => ({ effects: app.settings.effects, reduceMotion: app.settings.reduceMotion || motion() === 0, extras: extrasOn() });
 
+  /** The board gives under a big moment and comes back, once (logic/impact.ts, boardGive). */
+  function give(by: number, f: number) {
+    if (by > 0) anim($('board-wrap'), [{ scale: '1' }, { scale: String(1 - by), offset: 0.24 }, { scale: '1' }], { duration: GIVE_MS * Math.max(f, 0.5), easing: EASE.out });
+  }
+
   /**
    * Beta 0.8: the one heavy impact Bomb and Blast share: the board sinks a fraction and settles back
    * (the `scale` property, so it composes with the shake's `transform` and the opponent lean's
@@ -534,7 +539,7 @@ export function mountStepPlayer(app: StepPlayerHooks) {
             await wait(i + 1 < step.tiles.length ? (bloom ? PINNED.bloomGap : GROW_OVERLAP) * MOTION.move * f : MOTION.move * f, my);
           }
           if (bloom && anchor && m > 0 && !b.fadeOnly) flash(anchor, f, false, { ink: moments.ink(by === HUMAN) });
-          if (bloom && !b.fadeOnly) flourish.bow(step.tiles.map((t) => t.key), f);
+          if (bloom && !b.fadeOnly) { flourish.bow(step.tiles.map((t) => t.key), f); if (IS_FUTA04) give(boardGive('bloom', step.tiles.length, impactOptions()), f); }
           // the run resolves: the Bloom's ring lands with the bow
           if (bloom) sound.from(boardPanOf(board.boardKeys, step.tiles.map((t) => t.key)), () => sound.bloom(step.tiles.length, by === HUMAN));
           comboAfter(step, 0);
@@ -957,6 +962,8 @@ export function mountStepPlayer(app: StepPlayerHooks) {
         const winnerEl = board.homeEls[step.loser === HUMAN ? BOT : HUMAN];
         const beats = strangleFinish({ speed: f, reduceMotion: app.settings.reduceMotion }, step.loser === HUMAN ? 'tree' : 'volcano');
         const rc = centerOf(root);
+        // The room goes quiet while the ring closes, and stays quiet until the win or the loss is heard.
+        if (app.settings.sound && beats.length) sound.hush(beats.reduce((n, b) => n + b.ms, 0) + 900 * f);
         if (beats.length && moments.on()) {
           // THE BOARD HOLDS ITS BREATH (moments/closing.ts): the rest of the board dims
           // around the surrounded home and the winner's land pours into it, inside these same beats.
@@ -991,6 +998,7 @@ export function mountStepPlayer(app: StepPlayerHooks) {
           } else if (b.k === 'smother' || b.k === 'wither') {
             loserEl?.classList.add('strangled');
             loserEl?.classList.remove('idle', 'danger', 'worried');
+            give(boardGive('home', 1, impactOptions()), f);
             if (b.k === 'smother') sound.sigh();
             else sound.grind();
           } else if (b.k === 'bloom' || b.k === 'roar') {

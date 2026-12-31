@@ -28,6 +28,15 @@ export type ImpactPlan = {
 export const IMPACT_LIMITS = Object.freeze({ shakePx: 5, settle: 0.018, dim: 0.3 });
 export const DUST_MAX = 9;
 
+/**
+ * THE BOARD TAKES THE WEIGHT of the other two big moments (owner, 2026-12-31: "any other ideas like that"): the last tile
+ * of a Bloom of five or six, and a home as it closes. The board gives and comes back, once. No freeze, no shake, no
+ * dust: those stay the Bomb's and the Blast's. How far it gives, as a scale; 0 = nothing.
+ */
+export const GIVE_MS = 460;
+export const boardGive = (what: 'bloom' | 'home', size: number, o: ImpactOptions): number =>
+  o.reduceMotion || !o.extras || o.effects === 'low' ? 0 : what === 'home' ? 0.009 : size >= 6 ? 0.006 : size === 5 ? 0.0045 : 0;
+
 export const impactPlan = (kind: ImpactKind, size: number, o: ImpactOptions): ImpactPlan => {
   const blast = kind === 'blast';
   // 0 for the smallest, 1 for a Blast that clears a big area (about 19 tiles: two rings)

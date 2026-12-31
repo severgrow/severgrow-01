@@ -252,6 +252,9 @@ jobs:
           # The first three games without words (/test only): follow the light, wrong taps play nothing, the shut keys
           - { suite: first-games, artifact: futa05-sphere }
           - { suite: first-games-ios, artifact: futa05-sphere }
+          # The bulb: one tap, one answer lit on the board, both engines (docs/game/BULB.md).
+          - { suite: bulb, artifact: futa05-sphere }
+          - { suite: bulb-ios, artifact: futa05-sphere }
           # Ranked (/test only): the key opens after five online games, two searches become one live game, the rank
           - { suite: ranked, artifact: futa05-sphere }
           - { suite: ranked-ios, artifact: futa05-sphere }

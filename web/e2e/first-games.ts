@@ -211,6 +211,7 @@ const mouse = async () => {
     return Math.min(...holes.map((b) => Math.hypot(b.x + b.width / 2 - card.x - card.width / 2, b.y + b.height / 2 - card.y - card.height / 2)));
   });
   assert.ok(await off() < 3, 'the light is on the card');
+  assert.equal(await page.evaluate(() => [...document.querySelectorAll('#hud-desk, #desk-window')].filter((e) => (e as HTMLElement).getClientRects().length).length), 0, 'no Planet window in a match before the Planet has opened');
   const at = await page.evaluate(() => { const id = (window as any).__severgrow.lesson().beat.lit.id, b = document.querySelector(`#hand .card[data-card="${id}"]`)!.getBoundingClientRect(); return { x: b.x + 30, y: b.bottom - 12 }; });
   for (let i = 0; i < 3; i++) {
     await page.mouse.move(at.x, at.y, { steps: 3 }); await page.waitForTimeout(900);

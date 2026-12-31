@@ -20,35 +20,54 @@ Switch: `NEW_START_LIVE` in `web/src/switches.ts` (/test only until the owner sa
 4. **The display does sums.** `8 > 3` when a card can take a tile, `3 < 6` when it cannot.
 5. **No is a shake of the head.** A wrong tap shakes what was touched, with a dull knock, and the hand shows the
    right thing again.
-6. **The road.** In games 1 and 3 the plan is a line of dots to their home, and each move of yours fills one in.
 
 A Bloom and a Blast are started from their key on the cockpit: the key is lit, its cards and tiles half lit. Then
 the tiles are lit, and each one goes dark as it is laid. They may be laid in any order.
 
 Screen readers get a sentence for every step.
 
-## The games
+## From scratch, and quick
+
+Owner, the same evening: the games "should play off from start rather than jumping in into an existing board ...
+finishing kinda quick, esp lvl1 and 2 --- all written, player just follows each draw grow and throw with less and less
+supervision", and the text "sparingly and smart". So every game opens with two homes on an empty board.
 
 Every move of both sides is written (`web/src/lessons/first-games.ts`, played by `staged.ts`), each one a legal move
 of the real engine. Only the lit move can be played; a held card may be put back. The hand grows: 4 cards, 5, 7.
 
-| Game | Turn | What happens | The words (`FIRST_WORDS`, `src/strings.ts`) |
+| Game | Turn | What happens | Words: at once **bold**, the rest only to a player who waits or taps wrong |
 | --- | --- | --- | --- |
-| **1 Grow** (small map) | 1 | Draw, put a card beside home, throw one | Surround their home to win · Grow from your home · Throw a card to end your turn |
+| **1 Grow** (small map) | 1 | Draw, put a card beside home, throw one | **Surround their home to win** · Grow from your home · Throw a card to end your turn |
 | | 2 | The same again, reaching the middle | none: it is the player's to repeat |
-| | 3 | The third 7 comes: a **Bloom** over all three sides of their home. **Knock-out** | Three of one number make a Bloom |
-| **2 Cut** (full board, they lead) | 1 | Grow on gold. Then they take a weak 2 and the gold falls: **the first loss** | Gold is worth two points · Tiles cut off from home fall |
-| | 2 | An 8 takes one tile of their road and all behind it falls: **the first Cut** | A higher card takes the tile |
-| | 3 | A 9 no card beats. The **Bomb** does | A Bomb beats any tile |
-| | 4 | Three 3s **Bloom** over the lost ground, and one more tile. The pile runs out: a win on points | Last card, most points wins · A Bloom is extra, you can still grow |
-| **3 Plan** (a rock wall, one gate) | 1 | A 9 on their own 4 in the golden gate: nobody passes | Nothing grows on rock · A higher card makes your tile stronger |
-| | 2 | They throw a 5. Take it: 5, 6, 7 **Bloom** behind the wall | You can take the card they threw · 5, 6, 7 of one kind Bloom too |
-| | 3 | Two Bombs, a **Blast**. Then three 8s round their home. **Knock-out** | Two Bombs make a Blast · Your move, finish it |
+| | 3 | The third 7 comes: a **Bloom** over all three open sides of their home. **Knock-out** | **Three of one number make a Bloom** |
+| **2 Cut** (gold in the middle) | 1 | Grow beside home | none |
+| | 2 | A 7 on the gold | **Gold is worth two points** |
+| | 3 | They have Bloomed out of one tile. An 8 takes it and all behind it falls: **the first Cut** | A higher card takes the tile · **Tiles cut off from home fall** |
+| | 4 | Their 9 no card beats. The **Bomb** does; three 3s **Bloom** in the same turn. The pile runs out: a win on points | **Last card, most points wins** · A Bomb beats any tile · A Bloom is extra, you can still grow |
+| **3 Plan** (a rock wall, one gold gate) | 1 | Grow towards the gate | Nothing grows on rock |
+| | 2 | Take the gate, two points | none |
+| | 3 | A 9 on their own tile in the gate: nobody passes | **A higher card makes your tile stronger** |
+| | 4 | They Bloom, then throw a 5. Take it: 5, 6, 7 **Bloom** | **You can take the card they threw** · **5, 6, 7 of one kind Bloom too** |
+| | 5 | Two Bombs, a **Blast**. Then three 8s round their home. **Knock-out** | **Two Bombs make a Blast** · Your move, finish it |
 
 Level 4 opens with one last line: *Your game now, play your way*.
 
-Later in each game the steps the player already knows are left to them first (`leaveMs`): the light and the hand come
-after a pause, or at once after a wrong tap.
+## Less and less supervision
+
+`supervise` in `first-games/plan.ts` (pure). A move met for the first time is shown at once: dark, light, hand. A move
+the player knows is left to them: first the thing to touch glows with the lights still on, and only then the lights
+go down and the hand does it. A wrong tap brings the show at once.
+
+| | It glows after | The lights and the hand after |
+| --- | --- | --- |
+| Game 1, from turn 2 | at once | 2 s |
+| Game 2, known moves | 0.6 s | 3.4 s |
+| Game 3, known moves | 2.6 s | 5.4 s |
+
+## Where the words stand
+
+In the free space nearest the hand (`first-games/say.ts`): just above the cockpit on a computer, over the empty edge of
+the board on a phone. The board gives up no room for them.
 
 ## Levels 4-10: the light keeps your pace
 

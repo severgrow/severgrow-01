@@ -51,14 +51,11 @@
   display: block;
 }
 .drag-ghost.drag-mini.drag-legal .drag-chevron { opacity: .9; }
-/* The little card under the finger is a real mini card (the Bloom tray's): a dark plate with a
-   hairline and a lit top edge. It used to be a bare shadow around nothing. */
+/* Without a card picture: the Bloom tray's plate, a dark one with a hairline and a lit top edge. */
 .drag-ghost.drag-mini.futa04-mini-card {
   box-sizing: border-box; background:rgba(10, 14, 11, .9); border:1px solid color-mix(in srgb, var(--instrument-selection, #f2e5c5) 58%, transparent);
   border-radius: 4px; box-shadow: inset 0 1px 0 rgba(242, 237, 228, .13), 0 8px 18px rgba(0, 0, 0, .4);
 }
-/* Grow/Bloom ghost: bloom-menu mini look (number + suit, no deck art). */
-.drag-ghost.futa04-mini-card .futa04-card-art { display: none !important; }
 .drag-ghost.futa04-mini-card :is(.c-num,.c-suit) { opacity: 1 !important; }
 /* Soft amber wash on the aimed pile — never a white outline rectangle. */
 #deck.drag-target .pile-card, #discard.drag-target .pile-card {

@@ -153,10 +153,11 @@ export function mountDragLayer(hooks: DragLayerHooks) {
   };
 
   /** How far above the finger the ghost sits (card height multiples). Mini sits higher so the thumb clears it. */
-  const ghostLift = (mini: boolean) => (mini ? 1.4 : 1.15);
+  const ghostLift = (mini: boolean) => (mini ? 1.31 : 1.15); // (mini: the aim stays 66 px over the finger, where it has always been)
   /** Logical mini size — prefer over getBoundingClientRect during the morph transition. */
-  const MINI_H = 44;
-  const MINI_W = 28;
+  // (the card's own shape: 95 to 121)
+  const MINI_H = 47;
+  const MINI_W = 37;
   /** Chevron sits this many px above the mini card; aim uses the tip cluster. */
   const CHEVRON_H = 12;
 
@@ -196,7 +197,8 @@ export function mountDragLayer(hooks: DragLayerHooks) {
     a.sourceEl.setAttribute('data-drag-dim', '');
   };
 
-  /** Mid-drag: bloom-menu mini look (number/suit, no deck art) so the card stays readable above the thumb.
+  /** Mid-drag: the same card, smaller, so the tile it goes to stays in sight (owner's standard, 2026-12-31: "nothing can
+   *  look or feel cheap"; it was a see-through plate with a number on it). A card without a picture gets the Bloom tray's plate.
    *  The white aim chevron appears only in this mini grow state (CSS: .drag-mini .drag-chevron). */
   const morphGhost = (a: Active, overBoard: boolean) => {
     if (!ghost || a.source.kind !== 'hand') return;
@@ -209,7 +211,7 @@ export function mountDragLayer(hooks: DragLayerHooks) {
     // Only WRITE on a real change: setting the same width/height every move still invalidates style.
     if (ghost.classList.contains('drag-mini') !== mini) {
       ghost.classList.toggle('drag-mini', mini);
-      ghost.classList.toggle('futa04-mini-card', mini);
+      ghost.classList.toggle('futa04-mini-card', mini && !ghost.querySelector('.futa04-card-art'));
       ghost.style.width = `${mini ? MINI_W : fullW}px`;
       ghost.style.height = `${mini ? MINI_H : fullH}px`;
       ghostW = mini ? MINI_W : fullW;
