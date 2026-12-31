@@ -176,7 +176,13 @@ const walk = async (seed: number) => {
     } else if (roll < 0.39 && !desk) { side = !side; log.push('turn'); await p.setViewportSize(side ? { width: size.height, height: size.width } : size); }
     else if (roll < 0.41) { log.push('away'); await hidden(true); await p.waitForTimeout(rand() < 0.5 ? 60 : 900); await hidden(false); }
     else if (roll < 0.44) { log.push('Esc'); await p.keyboard.press('Escape'); }
-    else if (roll < 0.455) { log.push('Back'); await p.evaluate(() => history.back()).catch(() => undefined); await p.waitForTimeout(500); if (!await p.waitForFunction('window.__severgrow?.ready?.()', undefined, { timeout: 8000 }).then(() => true, () => false)) await p.goto(f.origin + route); if (!await up()) say('after Back the game never got ready'); }
+    else if (roll < 0.455) { log.push('Back'); 
+      // Back either closes a window (the page hears it) or leaves the game. Leaving takes 0.5 to 2 s on a busy machine: opening the game
+      // before the browser has left is cut off by the walker's own Back (GitHub, 60c01127).
+      // A Close just before it takes a step back too, so where the browser ends up is asked, not guessed from the page's events.
+      await p.evaluate(() => history.back()).catch(() => undefined);
+      if (await p.waitForURL('about:blank', { timeout: 5000 }).then(() => true, () => false)) await p.goto(f.origin + route);
+      if (!await up()) say('after Back the game never got ready'); }
     else if (roll < 0.47) { log.push('reload'); await p.reload(); // (Linux's WebKit now and then loses its graphics thread while a page closes: SkiaGPUWorker, not the game)
       if (await p.reload().then(() => false, (e) => /crash/i.test(String(e)))) { log.push('(engine lost)'); trouble.length = 0; break; }
       if (!await up()) { say('after a reload the game never got ready');

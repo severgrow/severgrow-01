@@ -4202,3 +4202,8 @@ The live address (`/`) paints no planet: 1,723 and 1,808 ms against 1,627 and 1,
 Tap budget passes unchanged. Lifecycle passes: no frame on an idle board, a sleeping menu or a hidden page.
 Six finished games kept 15.1, 16.1, 16.2, 16.4, 16.8, 17.0 MB, the slope recorded before (under 0.2 MB a game). The surprises load after a match has begun, the first time one is due: 0.35 kB of styles and
 about 1.4 kB of script, zipped; each is a few of the browser's own animations of opacity and place and removes itself.
+
+**Two reds on GitHub (60c01127), neither the game's.** `wander` opened the game half a second after its own Back, while the browser was still leaving
+(leaving takes 0.6 s in the middle and 2 s at most on a machine slowed four times; the live code reads the same); it now follows where Back led.
+`short-course-ios` lost the page at a win twice, at `/`, where nothing of this work is painted, and passed on the same commit's other run: Linux's
+drawing library, as above.
