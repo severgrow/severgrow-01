@@ -36,7 +36,7 @@ export const showLiveStrike = (
   const svg = layer.ownerSVGElement;
   for (const key of strike.area) {
     if (!svg?.querySelector(`.hex-cell[data-key="${key}"]`)) continue;
-    el('path', { d: hexPath(key,S*.98,'flat'), fill: `url(#${id})`, stroke: 'rgba(255,120,72,.85)', 'stroke-width': 1.5, 'vector-effect': 'non-scaling-stroke' }, area);
+    el('path', { d: hexPath(key,S*.98,'flat'), fill: `url(#${id})` }, area);
   }
   const at = centerOf(strike.target);
   const anchor = el('g', { transform: `translate(${at.x} ${at.y})` }, root);

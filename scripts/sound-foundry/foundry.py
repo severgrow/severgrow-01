@@ -431,6 +431,7 @@ def build(BIG=1.0, HUGE=0.8, ME=1.8, BOMB=1.5, BLAST=0.6, NO_TOP=2.6, DECK_W=0.5
     # (the fifth, the octave, the bright third above it) with a soft shimmer falling back through them
     grand = mix((glass(note(8, 1), dur=0.6, seed=174, ring=1.0), 0, 0.75), (glass(note(10, 1), dur=1.2, seed=175, ring=2.0), 0.06, 0.95), (glass(note(11, 1), dur=1.32, seed=176, ring=2.5), 0.13, 1.0),
                 (wood(note(5), dur=0.4, seed=177), 0.06, 0.5), (wood(note(6), dur=0.4, seed=178), 0.13, 0.35),
+                (thump(150, note(1) / 4, 0.24, 0.8, seed=187, drop=0.016, speak=0.5), 0.13, 0.34),   # the floor under it (owner, 2026-12-31: "a bit bossy too in big moments")
                 (glass(note(11, 2), dur=0.4, seed=179, ring=0.7), 0.30, 0.14), (glass(note(10, 2), dur=0.4, seed=180, ring=0.7), 0.38, 0.10))
     S['bloom-grand'] = (loud(room(grand, 0.12), MOMENT), 'moment')
     # SPECIAL: taking the lead: two quick glass notes rising a fourth, light as a nod
@@ -449,22 +450,30 @@ def build(BIG=1.0, HUGE=0.8, ME=1.8, BOMB=1.5, BLAST=0.6, NO_TOP=2.6, DECK_W=0.5
     big = mix((snap, 0, 0.8), (thump(190, note(0) / 2, 0.11, 0.42, seed=183, drop=0.016, speak=BIG), 0.002, 1.0), (modal(note(0), [(1, 0.5, 0.10), (2.0, 0.6, 0.085), (3.0, 0.5, 0.07), (3.98, 0.5, 0.06)], 0.4, seed=184), 0.002, 1.0))
     S['cut-big'] = (loud(room(shape(big, 60, 7000), 0.09), MOMENT - 1), 'moment')
     # SPECIAL: a Huge cut (eight tiles or half their network): the big cut with a darker plate ringing under it
-    huge = mix((big, 0, 1.0), (thump(150, note(3) / 4, 0.2, 0.7, seed=185, drop=0.016, speak=HUGE), 0.004, 0.4), (plate(note(0) * 2, 1.3, 0.42, seed=186), 0.01, 0.34))
-    S['cut-huge'] = (loud(room(soft(shape(huge, 45, 7000), 1.2), 0.11), MOMENT), 'moment')
+    huge = mix((big, 0, 1.0), (thump(150, note(3) / 4, 0.2, 0.7, seed=185, drop=0.016, speak=HUGE), 0.004, 0.62), (plate(note(0) * 2, 1.3, 0.42, seed=186), 0.01, 0.34))
+    S['cut-huge'] = (loud(room(soft(shape(huge, 45, 7000), 1.4), 0.11), MOMENT + 1), 'moment')
     # they cut me: one low, dull knock; no drama
     cut_me = mix((thump(140, note(0) / 2, 0.07, 0.3, seed=191, drop=0.016, speak=ME), 0, 0.8), (knock(193, mid=1.4, tuned=True), 0.002, 1.0), (modal(note(0) * 2, [(1, 0.8, 0.055), (1.5, 0.6, 0.045), (2.0, 0.35, 0.035)], 0.3, bend=0.01, seed=194), 0.002, 0.7), (burst(8, 250, 1100, 5, 192), 0, 0.35))
     S['cut-me'] = (loud(room(shape(cut_me, 60, 2000), 0.06), MOMENT - 5), 'moment')
     # the Bomb: a dense low thump, a mid body a phone can play, a short metal ring
     # (its thump landed on 62 Hz, the Blast's on 46 and 92: numbers, not notes. Each is now the nearest
     # note of the key: C under the Bomb, G and its octave under the Blast.)
-    bomb = mix((thump(210, note(1) / 4, 0.15, 0.6, seed=201, drop=0.016, speak=BOMB), 0, 0.8), (burst(40, 300, 3200, 16, 202), 0, 0.8),
+    bomb = mix((thump(210, note(1) / 4, 0.15, 0.6, seed=201, drop=0.016, speak=BOMB), 0, 0.8), (thump(230, note(1) / 4, 0.24, 0.9, seed=205, drop=0.016), 0, 0.4), (burst(40, 300, 3200, 16, 202), 0, 0.8),
                (modal(note(0), [(1, 0.6, 0.12), (1.5, 0.35, 0.10), (2.0, 0.6, 0.10), (3.0, 0.75, 0.09), (4.0, 0.5, 0.07)], 0.5, bend=0.02, seed=203), 0, 1.0), (plate(note(5), 1.1, 0.36, seed=204), 0.008, 0.30))
-    S['bomb'] = (loud(room(soft(shape(bomb, 45, 6500), 1.2), 0.10), MOMENT), 'moment')
+    S['bomb'] = (loud(room(soft(shape(bomb, 45, 6500), 1.4), 0.10), MOMENT + 1), 'moment')
+    # HEAVIER (owner, 2026-12-31: "sound could be a bit bossy too in big moments"): the low parts are longer and louder in the
+    # mix and the hit is pressed harder, so it is weight that is added, not sharpness; the ground settles after the Blast.
+    # The breath before it: a low swell that stops dead when the Bombs start to fall, so the fall itself is silent.
+    t = t_axis(0.42); up = (t / 0.42) ** 2.2
+    # (a fifth in four octaves: the low ones are the weight, the upper ones are what a phone can play)
+    brew = sum(a * np.sin(2 * np.pi * f * t + p) for f, a, p in ((note(0) / 2, 0.5, 0), (note(3) / 2, 0.4, 0.6), (note(0), 0.55, 1.0), (note(3), 0.5, 0.2), (note(5), 0.6, 0.9), (note(8), 0.5, 0.3), (note(10), 0.28, 1.4))) * up
+    air = shape(rng(218).standard_normal(len(t)), 260, 1500) * up * 0.5
+    S['brew'] = (loud(fade(shape(brew + air, 90, 3000), 30, 26), GROWTH - 4), 'growth')
     # the Blast: two Bombs' worth. Lower, longer, a wider burst, a darker plate that rings a second.
-    blast = mix((thump(170, note(4) / 8, 0.30, 1.1, seed=211, drop=0.016, speak=BLAST), 0, 0.8), (thump(260, note(4) / 4, 0.16, 0.7, seed=212, drop=0.016), 0.012, 0.6),
+    blast = mix((thump(170, note(4) / 8, 0.30, 1.1, seed=211, drop=0.016, speak=BLAST), 0, 0.8), (thump(150, note(4) / 8, 0.46, 1.4, seed=219, drop=0.010), 0, 0.3), (thump(260, note(4) / 4, 0.18, 0.8, seed=212, drop=0.016), 0.012, 0.66), (burst(300, 200, 800, 70, 217), 0.02, 0.3),
                 (burst(120, 260, 2800, 45, 213), 0, 0.95), (burst(260, 1500, 6000, 110, 214), 0.02, 0.10),
                 (modal(note(0), [(1, 0.5, 0.2), (1.5, 0.4, 0.16), (2.0, 0.65, 0.16), (3.0, 0.65, 0.13), (4.0, 0.45, 0.10)], 0.8, bend=0.03, seed=215), 0, 1.0), (plate(note(0) * 2, 1.42, 0.55, seed=216), 0.01, 0.34))
-    S['blast'] = (loud(room(soft(shape(blast, 38, 6000), 1.5), 0.12), MOMENT + 1), 'moment')
+    S['blast'] = (loud(room(soft(shape(blast, 38, 6000), 1.8), 0.12), MOMENT + 2.5), 'moment')
 
     # THE MOTIF "fu-ta-sa-ku": four glass notes over wood. A minor pentatonic is also C major
     # pentatonic, so the same four notes can land bright (on C: a win), hang (stop early: a draw)

@@ -158,9 +158,6 @@ export const JUICE = Object.freeze({
   /** 6 and 9: the joint hop of cards that just became a playable group. */
   clickMs: 180,
   clickRisePx: 4,
-  /** 8: the link from the played card to its hex. */
-  linkMs: 220,
-  linkAlpha: 0.5,
   /** 11: the home's shiver. */
   shiverMs: 240,
   shiverPx: 1.6,

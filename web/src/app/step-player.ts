@@ -31,7 +31,9 @@ import { breakdownOf, raceShare, raceWords } from '../logic/race.js';
 import { scheduler } from '../logic/scheduler.js';
 import type { Session } from '../logic/session.js';
 import type { Settings } from '../logic/settings.js';
+import { BLAST_FLOOR, blastBeat } from '../logic/blast-beat.js';
 import { STRIKE_TIMING } from '../logic/strike.js';
+import { showBlastDrop } from '../ui/blast-drop.js';
 import { throwFlight } from '../logic/throw-pile.js';
 import { redrawFollows } from '../logic/redraw-follows.js';
 import { mark as markTiming } from '../logic/timing.js';
@@ -74,7 +76,6 @@ const GROW_OVERLAP = PINNED.growOverlap;
 const GROW_HOLD_MS = PINNED.growHold;
 /** How heavily a tile lands. One lying face down lands like any middle card: its sound and its bounce tell nothing. */
 const weightOf = (strength: number | undefined): number => (strength === 0 ? 5 : strength ?? 1);
-const BLAST_MIN_MS = 640;
 const TURN_HANDOVER_MS = 260;
 const OPP_DRAW_MS = 200;
 
@@ -106,7 +107,7 @@ export type StepPlayerHooks = {
   readonly flinch: (key: string, origin: string, ms: number) => void;
   readonly floatCount: (ticks: readonly { at: number; n: number; }[], key: string, tone: string, f: number, payoffAt: number, stamp: boolean, alive: () => boolean) => void;
   readonly floatText: (text: string, key: string, tone: string, f: number, force?: boolean, stamp?: boolean) => void;
-  readonly flourish: { fuse(origin: string, tiles: readonly { key: string; at: number; }[], f: number): void; blade(origin: string, f: number): void; surge(blade: string, who: Player, f: number): void; bloomPeak: (index: number, count: number) => number; bow(keys: readonly string[], f: number): void; gold(key: string, f: number, delay?: number): void; shove(key: string, by: Player, f: number, delay?: number): void; topRank(key: string, delay?: number): void; pressure(target: string, destroyed: readonly string[], blast: boolean, f: number, delay?: number): void; closing(home: string, around: readonly string[], beatMs: number, pull: number): boolean; victory(home: string, who: Player, f: number): void; cardsClick(ids: readonly number[], f: number): void; bloomReady: (ids: readonly number[] | null) => readonly number[]; blastReady: (ids: readonly number[] | null) => readonly number[]; link(from: { x: number; y: number; }, key: string, f: number): void; homeShiver(home: Element | null | undefined, f: number): void; homePerk(home: Element | null | undefined, f: number, px?: number): void; goldHint(keys: readonly string[], f: number): void; homePulse(from: string, home: string, who: Player, f: number): void; edge(target: string, f: number): void; lead(kind: "taken" | "lost", f: number): void; tell(home: Element | null | undefined, f: number): void; homeSway(side: Player, tile: string, f: number, delay?: number): void; };
+  readonly flourish: { fuse(origin: string, tiles: readonly { key: string; at: number; }[], f: number): void; blade(origin: string, f: number): void; surge(blade: string, who: Player, f: number): void; bloomPeak: (index: number, count: number) => number; bow(keys: readonly string[], f: number): void; gold(key: string, f: number, delay?: number): void; shove(key: string, by: Player, f: number, delay?: number): void; topRank(key: string, delay?: number): void; pressure(target: string, destroyed: readonly string[], blast: boolean, f: number, delay?: number): void; closing(home: string, around: readonly string[], beatMs: number, pull: number): boolean; victory(home: string, who: Player, f: number): void; cardsClick(ids: readonly number[], f: number): void; bloomReady: (ids: readonly number[] | null) => readonly number[]; blastReady: (ids: readonly number[] | null) => readonly number[]; homeShiver(home: Element | null | undefined, f: number): void; homePerk(home: Element | null | undefined, f: number, px?: number): void; goldHint(keys: readonly string[], f: number): void; homePulse(from: string, home: string, who: Player, f: number): void; edge(target: string, f: number): void; lead(kind: "taken" | "lost", f: number): void; tell(home: Element | null | undefined, f: number): void; homeSway(side: Player, tile: string, f: number, delay?: number): void; };
   readonly flyBack: (from: HTMLElement, to: HTMLElement, f: number, home?: boolean) => void;
   readonly flyCard: (c: Card, from: DOMRect, to: DOMRect, f: number, onLand?: () => void, boardTarget?: boolean, beatMs?: number) => number | undefined;
   readonly impact: (m: Moment, f: number, my: number) => Promise<void>;
@@ -548,10 +549,7 @@ export function mountStepPlayer(app: StepPlayerHooks) {
           await wait(GROW_HOLD_MS * f, my);
           return;
         }
-        // Juice pass 2, item 8: where my hand is, read before the redraw, for the card-to-tile link.
-        const handBox = IS_FUTA04 && by === HUMAN && step.tiles.length === 1 && m > 0 ? $('hand').getBoundingClientRect() : null;
         if (!show()) return;
-        if (handBox && handBox.width > 1 && !b.fadeOnly) flourish.link({ x: handBox.left + handBox.width / 2, y: handBox.top + 8 }, step.tiles[0]!.key, f);
         // Legacy / single-tile path: stagger wave for non-Futa04 blooms.
         const home = parseKey(board.rootKey(by));
         const firstDistance = Math.min(...step.tiles.map(tile => hexDistance(home,parseKey(tile.key))));
@@ -657,17 +655,24 @@ export function mountStepPlayer(app: StepPlayerHooks) {
         const center = parseKey(step.target);
         const mine = step.player === HUMAN;
         quietAmbient(true);
-        // one dark pulse from the target, sized to the destroyed set (opacity ≤0.4, duration quick)
         let lastRing = 0;
         for (const key of step.destroyed) lastRing = Math.max(lastRing, hexDistance(parseKey(key), center));
-        // Beta 0.8 (owner, 2026-11-06: "slow down big blasts ... put some heaviness on bomb and blast"):
-        // one heavy impact (logic/impact.ts), then the tiles fall a ring at a time, slower for bigger Blasts.
         const ip = impactPlan('blast', step.destroyed.length, impactOptions());
-        const fallStart = IS_FUTA04 ? ip.hitStopMs : 0;
+        // IT WAITS, THEN IT DROPS (owner, 2026-12-31; logic/blast-beat.ts): two Bombs hang over the tile while the light and
+        // the music go down; the hit, a tenth of a second of nothing, then the land goes a ring at a time.
+        const beat = blastBeat(lastRing, m === 0);
+        const fallStart = IS_FUTA04 ? beat.fallAt(0) - beat.hit : 0;
         const ringMs = IS_FUTA04 ? PINNED.blastRing : 36;
-        const hold = Math.max(BLAST_MIN_MS, Math.min(IS_FUTA04 ? PINNED.blastMax : 840, fallStart + lastRing * ringMs + MOTION.move * 1.15 + (IS_FUTA04 ? 120 : 0))) * f;
-        if (IS_FUTA04 && !mine) showLiveStrike(board.fx, step, hold, m === 0);
-        else flash(step.target, f, false, { dark: true, ms: MOTION.quick * 1.25 * f, radius: Math.min(4.4, lastRing + 1.15) });
+        const hold = (IS_FUTA04 ? beat.hold - beat.hit : Math.max(BLAST_FLOOR, Math.min(840, lastRing * ringMs + MOTION.move * 1.15))) * f;
+        if (IS_FUTA04 && beat.hit) {
+          const at = board.screenPoint(step.target), next = board.screenPoint(coordKey(allNeighbors(center)[0]!));
+          const clear = showBlastDrop({ x: at.x, y: at.y, r: Math.hypot(next.x - at.x, next.y - at.y) / Math.sqrt(3) }, beat, f, app.settings.effects !== 'low');
+          if (app.settings.sound) { sound.hush((beat.hit + 700) * f); sound.from(boardPan(board.boardKeys, step.target), () => sound.blastRise(beat.drop * f, mine)); }
+          await wait(beat.hit * f, my);
+          if (my !== app.epoch) { clear(); return; }
+        }
+        // one dark pulse from the target, sized to the destroyed set (opacity ≤0.4, duration quick)
+        flash(step.target, f, false, { dark: true, ms: MOTION.quick * 1.25 * f, radius: Math.min(4.4, lastRing + 1.15) });
         if (app.settings.sound) sound.from(boardPan(board.boardKeys, step.target), () => sound.megaBomb(mine));
         if (mine) vibrate(app.settings.vibration, IS_FUTA04 ? ip.buzzMs : 22);
         if (IS_FUTA04) heavyImpact('blast', step.target, step.destroyed.length, f);
@@ -693,12 +698,10 @@ export function mountStepPlayer(app: StepPlayerHooks) {
           // one soft ash mote per tile (Beta 0.8: was three; the impact's dust carries the rest)
           if (!thrown) drift(key, delay + MOTION.move * 0.4 * f, f, IS_FUTA04 ? 0 : 1);
         }
-        // Blast is the heaviest move: it holds the screen long enough to register (at least 640ms)
-        // even when it only clears one ring, which used to be gone in ~430ms.
         // The PLANNED hold, published for the motion suite (a diagnostic, like every animLog mark).
         // Tests used to tax the wall clock to the end of the busy gate, which also counts this
         // runner's frame and pump-wake latency; the plan is what the product actually intends.
-        animLog('megaBomb:hold', { ms: Math.round(hold), ring: lastRing });
+        animLog('megaBomb:hold', { ms: Math.round(hold + (IS_FUTA04 ? beat.hit * f : 0)), ring: lastRing });
         await wait(hold, my);
         quietAmbient(false);
         show();

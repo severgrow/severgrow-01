@@ -35,6 +35,7 @@ import { faGoldLooks } from './forestAsh.js';
 import type { GoldLook } from './forestAsh.js';
 import { hexAtPoint } from '../logic/draw.js';
 import { EASE, MOTION } from '../logic/motion.js';
+import { drawDoom, mountDoomDefs } from './doom-cue.js';
 import { CUE_HALO, cornerBrackets, cueKind, glint, mountCueDefs } from './tile-cue.js';
 import { HEARTBEAT_FOCUS, SEED, branchFrame, heartbeatStops, startTerritoryLight } from './territory-pulse.js';
 
@@ -364,6 +365,7 @@ export class BoardView {
       svg.style.setProperty('--fx-dust', this.url('fx-dust'));
       // The light every pointed-at tile wears (ui/tile-cue.ts): a well, a lit rim and a halo per kind.
       mountCueDefs(defs, svg, this.id, this.url);
+      mountDoomDefs(defs, svg, this.id, this.url);
     }
     // Bot fill patterns (colour-blind safe: the bot's tiles always carry a pattern).
     const hatch = el('pattern', { id: this.id('pat-hatch'), width: 6, height: 6, patternUnits: 'userSpaceOnUse', patternTransform: 'rotate(45)' }, defs);
@@ -799,27 +801,29 @@ export class BoardView {
       const since = now - this.inviteT0;
       for (const key of o.targets) {
         const kind = o.targetKinds?.[key] ?? 'grow';
+        // (a tile this move would cut off shows that, and not that it could be taken as well)
+        const falls = IS_FUTA04 && o.cutKeys.includes(key);
         // A legal empty socket gets a recessed inner edge beneath the existing target hitbox.
-        if (IS_FUTA04) this.hl(el('path', { d: hexPath(key, S - 5, 'flat'), class: `receptive-well kind-${kind}`, 'aria-hidden': 'true' }, over), key);
+        if (IS_FUTA04 && !falls) this.hl(el('path', { d: hexPath(key, S - 5, 'flat'), class: `receptive-well kind-${kind}`, 'aria-hidden': 'true' }, over), key);
         // ...and a soft light that breathes in it, a step later the further it is from home:
         // "tap here", said quietly. Light only — no scale, so the board's proportions never move.
-        if (IS_FUTA04) this.hl(el('path', {
+        if (IS_FUTA04 && !falls) this.hl(el('path', {
           d: hexPath(key, S - 3, 'flat'), class: `target-invite kind-${kind}`, 'aria-hidden': 'true',
           style: `animation-delay:${(220 + Math.max(0, hexDistance(parseKey(key), from) - 1) * 160 - since).toFixed(0)}ms`,
         }, over), key);
-        this.hl(el('path', { d: hexPath(key, S - 3, IS_FUTA04 ? 'flat' : st.tileShape), class: `target kind-${kind}${o.coachHexes.includes(key) ? ' coached' : ''}`, 'data-key': key, 'data-kind': kind }, over), key);
+        this.hl(el('path', { d: hexPath(key, S - 3, IS_FUTA04 ? 'flat' : st.tileShape), class: `target kind-${kind}${falls ? ' falls' : ''}${o.coachHexes.includes(key) ? ' coached' : ''}`, 'data-key': key, 'data-kind': kind }, over), key);
         // a shape, not only a colour: + strengthens my tile, ⇆ replaces a bot tile
         // (a Fruit card's targets keep a calm ring, no badge)
         if (!IS_FUTA04 && kind !== 'grow' && kind !== 'fruit') this.markBadge(over, key, kind === 'strengthen' ? '+' : '⇆', kind);
       }
     }
     for (const key of o.cutKeys) {
-      if (IS_FUTA04) this.hl(el('path', { d: hexPath(key, S - 5, 'flat'), class: 'receptive-well kind-replace' }, over), key);
-      this.hl(el('path', { d: hexPath(key, IS_FUTA04 ? S - 3 : S * .7, IS_FUTA04 ? 'flat' : st.tileShape), class: 'will-cut' }, over), key);
+      // the ground under it is giving way (ui/doom-cue.ts): never an outline
+      if (IS_FUTA04) drawDoom(key, over, (node, k) => this.hl(node, k)).classList.add('will-cut');
+      else this.hl(el('path', { d: hexPath(key, S * .7, st.tileShape), class: 'will-cut' }, over), key);
     }
     for (const key of o.blastKeys ?? []) {
-      if (IS_FUTA04) this.hl(el('path', { d: hexPath(key, S - 5, 'flat'), class: 'receptive-well kind-replace' }, over), key);
-      this.hl(el('path', { d: hexPath(key, S - 3, 'flat'), class: 'blast-affected', 'data-key': key }, over), key);
+      drawDoom(key, over, (node, k) => this.hl(node, k)).classList.add('blast-affected');
     }
     // overhaul item 10: the veins the move would grow, drawn on before the tiles
     for (const [a, b] of IS_FUTA04 ? [] : (o.ghostLinks ?? [])) {
@@ -836,7 +840,7 @@ export class BoardView {
       const { x, y } = centerOf(g.key);
       if (IS_FUTA04) drawSeedStone(gg, g.key, x, y, g.strength, 0);
       else el('text', { x, y: y + 1, class: 'ghost-num' }, gg).textContent = String(g.strength);
-      if (g.replaces) el('path', { d: star(x + S * 0.5, y - S * 0.5, 6), class: 'spark-mark' }, gg);
+      if (g.replaces && !IS_FUTA04) el('path', { d: star(x + S * 0.5, y - S * 0.5, 6), class: 'spark-mark' }, gg);
     }
     // The coach's hint is a circle (not a hex outline), so it never looks like gold.
     for (const key of o.coachHexes) {
@@ -1074,6 +1078,8 @@ export class BoardView {
   private badge(parent: SVGGElement, key: string, text: string, kind: 'weak' | 'opp' | 'weak pulse' | 'weak at-risk' | 'opp cut-gain') {
     const { x, y } = centerOf(key);
     const g = el('g', { class: `badge ${kind}` }, parent);
+    // The game's own small numeral, as the cut itself writes it (ui/cut-number.ts): no pill, no ring.
+    if (IS_FUTA04) { el('text', { x, y: y - S * 0.56, class: 'badge-text' }, g).textContent = text; return; }
     el('path', { d: hexPath(key, S - 3, this.shape()), class: 'badge-ring' }, g);
     el('rect', { x: x + 2, y: y - S * 0.95, width: 22, height: 15, rx: 7.5, class: 'badge-bg' }, g);
     el('text', { x: x + 13, y: y - S * 0.95 + 8, class: 'badge-text num' }, g).textContent = text;

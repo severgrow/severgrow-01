@@ -22,7 +22,7 @@ import { mountRootFlags } from './ui/root-flags.js';
 import { mountCardTip } from './ui/card-tip.js';
 import { mountEveningWarmth } from './ui/evening.js';
 import { mountMatchChat } from './online/chat/view.js';
-import { getOnlineSession, isOnlineDuel } from './online/duel-runtime.js';
+import { getOnlineMatchId, getOnlineSession, isOnlineDuel } from './online/duel-runtime.js';
 // Futasaku in the browser. You (player 1) against the computer. All rules come from the
 // engine in src/engine; this file only draws, animates and listens. The game state
 // lives in a Session; the board on screen is shown through an AnimQueue whose last
@@ -648,6 +648,8 @@ let outcomeLight: OutcomeLight | null = null;
 let guideMod: ReturnType<typeof import('./player/guide.js').mountGuide> | null = null;
 /** The in-game guide: "?" in the cockpit, the HOW TO PLAY label, the LED's pointer (player/how-to-guide.ts). */
 let turnGuide: import('./player/turn-guide.js').TurnGuide | null = null;
+/** The bulb that answers on the board (bulb/, /test only). */
+let bulb: import('./bulb/mount.js').Bulb | null = null;
 let thumbMod: { side: (w: number, h: number) => 'right' | 'left' | null; cockpit: () => 'left' | 'right'; tip: (t: string | null, thumbOn: boolean) => void } | null = null;
 /** The thumb layout in use (test copy, phones in portrait), or null. */
 let thumbLayout: Thumb | null = null;
@@ -757,6 +759,10 @@ const { mountPlayerEnhancements } = mountEnhancements({
   get smartCockpit() { return smartCockpit; }, set smartCockpit(v) { smartCockpit = v; },
   get thumbMod() { return thumbMod; }, set thumbMod(v) { thumbMod = v; },
   get turnGuide() { return turnGuide; }, set turnGuide(v) { turnGuide = v; },
+  get bulb() { return bulb; }, set bulb(v) { bulb = v; },
+  bulbMode: () => (document.documentElement.classList.contains('blitz-match') || !!ranked?.is(getOnlineMatchId()) ? 'off' : isOnlineDuel() || faceDown?.active() ? 'rules' : 'moves'),
+  lessonScreen: () => lessonScreen(), lessonForBulb: () => lessonForBulb(), lessonRepaint: () => lessonRepaint(),
+  faceDown,
   get tutorialGate() { return tutorialGate; }, set tutorialGate(v) { tutorialGate = v; },
   get watching() { return watching; }, set watching(v) { watching = v; },
 });
@@ -1288,7 +1294,8 @@ let onlineLobbyCtl: OnlineLobbyCtl | null = null;
 let activeMatchChat: ReturnType<typeof mountMatchChat> | null = null;
 /** The desk window's panes for the match on screen: each one its own feature's (asked on every paint). */
 function deskPanesForMatch(): Partial<Record<DeskPaneId, DeskPaneMount | null>> {
-  const lobby = onlineLobbyCtl;
+  // The Planet has not opened for a new player yet: nothing of it is offered in a match either (owner, 2026-12-31).
+  const lobby = unlocks.open('planet') ? onlineLobbyCtl : null;
   return {
     chat: activeMatchChat ? (host) => activeMatchChat?.deskPane(host) ?? null : null,
     planet: lobby?.mountDeskPlanet ? (host) => lobby.mountDeskPlanet?.(host, () => campaignLevel?.number ?? null) ?? null : null,
@@ -1393,6 +1400,7 @@ const {
   get smartCockpit() { return smartCockpit; },
   get thumbLayout() { return thumbLayout; },
   get turnGuide() { return turnGuide; },
+  get bulb() { return bulb; },
   get turnWasMine() { return turnWasMine; }, set turnWasMine(v) { turnWasMine = v; },
   get watching() { return watching; },
 });
@@ -1401,11 +1409,12 @@ const {
 let lessonRepeatOpen = false;
 const {
   resetLessonRepeat, hideLessonPlate, lessonActive, updateFuta04Help, resetLessonRuntime, placeLessonPlate,
-  toggleMatchIntel, saveLessonMeta, startLessonStage, saveLessonMastery, lessonOpponentCueOwnsDisplay,
+  toggleMatchIntel, lessonScreen, lessonForBulb, lessonRepaint, saveLessonMeta, startLessonStage, saveLessonMastery, lessonOpponentCueOwnsDisplay,
   renderHud, lessonStageActive, renderLessonGuide, note, renderOnboardingGuide, renderGuide, intelModel,
   bloomsShown, canRepeatLesson, discardEndsTurn, LESSON_REPEAT_LABEL, lessonCtx, paintLessonRepeatCue,
   openHowToReference, openAllRules, toggleLessonRepeat,
 } = mountLessons({
+  get bulb() { return bulb; },
   faceDown,
   deskWindow,
   banner, board, busy, currentAdvice, currentMatchLabel, guidanceOff, hideOnboardingWindow,
@@ -1596,6 +1605,7 @@ const { settleSeedsForCard, presentResult } = mountResult({
   get sheetExit() { return sheetExit; }, set sheetExit(v) { sheetExit = v; },
   get sheetOpener() { return sheetOpener; }, set sheetOpener(v) { sheetOpener = v; },
   get turnGuide() { return turnGuide; },
+  get bulb() { return bulb; },
 });
 /** The RESULT window is up (the planet's paint loop is frozen while it is). */
 let finishResultOpen = false;

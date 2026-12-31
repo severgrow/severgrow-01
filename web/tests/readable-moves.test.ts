@@ -7,6 +7,7 @@
 //   3. as a match opens, one ring on each home says who is who.
 // Everything lives in web/src/readable/ behind ONE switch. This file holds the switch, the pure
 // rules, and the handful of wiring lines in files that existed before.
+import { blastBeat } from '../src/logic/blast-beat.js';
 import { readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Step } from '../src/logic/anim.js';
@@ -15,7 +16,7 @@ import { doomedKeys } from '../src/readable/doomed.js';
 import { FLIGHT, flightPlan, hexClip } from '../src/readable/flight.js';
 import { READABLE_CSS, ensureReadableCss } from '../src/readable/css.js';
 import { CUES, mountReadableMoves } from '../src/readable/board-cues.js';
-import { MOTION, PINNED } from '../src/logic/motion.js';
+import { MOTION } from '../src/logic/motion.js';
 import { descendantsOf, makeEl, type FakeEl } from './helpers/fake-dom.js';
 import { mainSource } from './helpers/main-source.js';
 
@@ -140,7 +141,8 @@ describe('1. which tiles get the red warning', () => {
     const doomed = page.rings('rm-doom');
     expect(doomed.map((r) => r.getAttribute('data-key'))).toEqual(['3,0', '4,0']);
     for (const ring of doomed) {
-      expect(ring.tag).toBe('path');
+      // the ground giving way (ui/doom-cue.ts), never an outline (owner, 2026-12-31)
+      expect(ring.tag).toBe('g');
       expect(ring.getAttribute('aria-hidden')).toBe('true');
       expect(ring.played).toHaveLength(1);
       // the warning waits for the new tile to start landing, draws in, then holds, capped
@@ -180,7 +182,7 @@ describe('1. which tiles get the red warning', () => {
     page.cues!.step(blast, [], 1);
     const fall = page.rings('rm-doom');
     expect(fall.map((r) => r.getAttribute('data-key'))).toEqual(['0,0', '1,0']);
-    for (const ring of fall) expect(ring.played[0]!.opts).toMatchObject({ delay: 0, duration: PINNED.hitStop + MOTION.move });
+    for (const ring of fall) expect(ring.played[0]!.opts).toMatchObject({ delay: 0, duration: blastBeat(1).fallAt(0) + MOTION.move });
     // my own Blast warns nobody
     const mine = cuePage();
     mine.cues!.step({ k: 'megaBomb', player: ME, target: '0,0', destroyed: ['0,0'] }, [], 1);
@@ -276,7 +278,8 @@ describe('3. who is who', () => {
     page.cues!.matchOpened();
     const homes = page.rings('rm-home');
     expect(homes.map((r) => r.className)).toEqual(['rm-ring rm-home rm-me', 'rm-ring rm-home rm-them']);
-    expect(homes[0]!.getAttribute('d')).not.toBe(homes[1]!.getAttribute('d'));
+    expect(homes.map((r) => r.tag)).toEqual(['circle', 'circle']);
+    expect(homes[0]!.getAttribute('cy')).not.toBe(homes[1]!.getAttribute('cy'));
     for (const ring of homes) {
       expect(ring.getAttribute('aria-hidden')).toBe('true');
       expect(ring.played).toHaveLength(1);
@@ -317,7 +320,7 @@ describe('the rules every effect in the game keeps (docs/VISUAL-CONVENTIONS.md, 
     expect(all).not.toMatch(/setInterval|requestAnimationFrame|iterations:\s*Infinity|infinite/);
   });
 
-  it('no blur and no filter on anything that moves: rings are painted strokes', () => {
+  it('no blur and no filter on anything that moves: painted shapes only', () => {
     const css = read('../src/readable/css.ts');
     expect(css).not.toMatch(/filter\s*:|backdrop-filter|drop-shadow|blur\(/);
   });
@@ -344,17 +347,17 @@ describe('the rules every effect in the game keeps (docs/VISUAL-CONVENTIONS.md, 
     page.cues!.matchOpened();
     page.cues!.step(grow(THEM, '2,0'), [sever(THEM, ['3,0'])], 1);
     // every ring is a direct child of the effects layer and nothing else was added to the page
-    expect(page.fx.children.map((node) => node.className)).toEqual(['rm-ring rm-home rm-me', 'rm-ring rm-home rm-them', 'rm-ring rm-doom']);
+    expect(page.fx.children.map((node) => node.className)).toEqual(['rm-ring rm-home rm-me', 'rm-ring rm-home rm-them', 'doom rm-doom']);
     expect(page.head.children.map((node) => node.id)).toEqual(['readable-style']);
     // a skipped turn empties the layer: the next step meets no ring and simply warns again
     for (const node of [...page.fx.children]) node.remove();
     page.cues!.step(grow(THEM, '2,0'), [sever(THEM, ['3,0'])], 1);
-    expect(page.fx.children.map((node) => node.className)).toEqual(['rm-ring rm-doom']);
+    expect(page.fx.children.map((node) => node.className)).toEqual(['doom rm-doom']);
     expect(read('../src/readable/board-cues.ts')).not.toMatch(/setTimeout/);
   });
 
   it('its styles are its own, under its own ids, injected once', () => {
-    const rules = READABLE_CSS.split('}').map((r) => r.trim()).filter(Boolean);
+    const rules = READABLE_CSS.replace(/\/\*.*?\*\//gs, '').split('}').map((r) => r.trim()).filter(Boolean);
     expect(rules.length).toBeGreaterThan(4);
     for (const rule of rules) expect(rule, rule).toMatch(/^(#board \.rm-|#tile-flight)/);
     // One injector, shared by the board cues and the flight, that never adds a second sheet.

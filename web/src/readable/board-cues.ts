@@ -7,10 +7,12 @@
 // and nothing plays while a lesson or the tutorial is teaching: they have their own one highlight.
 import type { Player } from '../../../src/engine/index.js';
 import type { Step } from '../logic/anim.js';
-import { EASE, MOTION, PINNED } from '../logic/motion.js';
+import { blastBeat } from '../logic/blast-beat.js';
+import { EASE, MOTION } from '../logic/motion.js';
 import type { BoardView } from '../ui/board.js';
 import { anim, removeAfter } from '../ui/effects.js';
-import { S, el, hexPath } from '../ui/geom.js';
+import { drawDoom } from '../ui/doom-cue.js';
+import { S, centerOf, el } from '../ui/geom.js';
 import { ensureReadableCss } from './css.js';
 import { doomedKeys } from './doomed.js';
 import { readableMoves } from '../switches.js';
@@ -46,7 +48,7 @@ export const CUES = Object.freeze({
   warnCap: 2600,
 });
 
-type Warning = { node: SVGPathElement; hold: Animation };
+type Warning = { node: SVGElement; hold: Animation };
 
 export const mountReadableMoves = (deps: ReadableDeps): ReadableMoves | null => {
   if (!readableMoves()) return null;
@@ -72,12 +74,13 @@ export const mountReadableMoves = (deps: ReadableDeps): ReadableMoves | null => 
    * the Blast's impact and into the fall); every other warning holds until its tiles' step comes.
    */
   const warn = (key: string, f: number, delay: number, life?: number): void => {
-    const node = el('path', { d: hexPath(key, S * 0.9, 'flat'), class: 'rm-ring rm-doom', 'data-key': key, 'aria-hidden': 'true' }, deps.board.fx);
+    const node = drawDoom(key, deps.board.fx);
+    node.classList.add('rm-doom');
     const cap = life ?? CUES.warnCap * speed(f);
     const hold = anim(node, [
-      { transform: 'scale(1.3)', opacity: 0 },
-      { transform: 'scale(1)', opacity: 1, offset: Math.min(0.4, (CUES.warnIn * speed(f)) / cap) },
-      { transform: 'scale(1)', opacity: 1 },
+      { opacity: 0 },
+      { opacity: 1, offset: Math.min(0.4, (CUES.warnIn * speed(f)) / cap) },
+      { opacity: 1 },
     ], { duration: cap, delay, easing: 'linear', fill: 'both' });
     if (!hold) { node.remove(); return; }
     warned.set(key, { node, hold });
@@ -94,7 +97,8 @@ export const mountReadableMoves = (deps: ReadableDeps): ReadableMoves | null => 
       deps.board.fx.querySelectorAll('.rm-home').forEach((node) => node.remove());
       const ms = CUES.homePulse * Math.max(deps.timeScale(), 0.5);
       for (const [seat, whose] of [[deps.me, 'rm-me'], [deps.opponent, 'rm-them']] as const) {
-        const node = el('path', { d: hexPath(deps.board.rootKey(seat), S * 0.92, 'flat'), class: `rm-ring rm-home ${whose}`, 'aria-hidden': 'true' }, deps.board.fx);
+const at = centerOf(deps.board.rootKey(seat));
+        const node = el('circle', { cx: at.x, cy: at.y, r: S * 1.02, class: `rm-ring rm-home ${whose}`, 'aria-hidden': 'true' }, deps.board.fx);
         const a = anim(node, [
           { transform: 'scale(0.96)', opacity: 1 },
           { transform: 'scale(1.12)', opacity: 0.9, offset: 0.4 },
@@ -114,7 +118,7 @@ export const mountReadableMoves = (deps: ReadableDeps): ReadableMoves | null => 
       // cause reads first and the warning still has about half a second before the tiles fall.
       const delay = step.k === 'grow' ? MOTION.move * 0.5 * speed(f) : 0;
       const blast = step.k === 'megaBomb' && step.player === deps.opponent ? step.destroyed : [];
-      const life = (PINNED.hitStop + MOTION.move) * speed(f);
+      const life = (blastBeat(1).fallAt(0) + MOTION.move) * speed(f); // while the Bombs hang over them, and into the fall
       for (const key of doomed) {
         if (warned.has(key) || (going.includes(key) && !blast.includes(key))) continue;
         warn(key, f, delay, blast.includes(key) ? life : undefined);

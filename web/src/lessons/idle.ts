@@ -20,8 +20,12 @@ export const FLUENT_MS = 2_600;
 export const paceSteps = (level: number, last: readonly number[]): readonly number[] =>
   last.length >= 3 && last.slice(-3).every((ms) => ms < FLUENT_MS) ? PACE[10]! : PACE[level] ?? PACE[10]!;
 
-/** A staged game (1-3): what is lit is lit at once, or after `leave` ms when the step is left to the player first. */
-export const stagedSteps = (leave: number): readonly number[] => [leave || IDLE_STEPS_MS[0], IDLE_STEPS_MS[1], IDLE_STEPS_MS[2]];
+/**
+ * A staged game (1-3). A new step is lit at once, so its first step is a reminder: the hand again, and a line of words
+ * if it has one. A known step (`leave`, first-games/plan.ts): the glow, then the hand and the words, then once more.
+ */
+export const stagedSteps = (leave: { glow: number; show: number } | null): readonly number[] =>
+  leave ? [leave.glow, leave.show, leave.show + 8_000] : [4_500, 10_000, 20_000];
 
 export type IdleStage = 0 | 1 | 2 | 3;
 

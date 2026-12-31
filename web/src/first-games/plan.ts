@@ -59,14 +59,25 @@ export const goesTo = (lit: Lit, move: Action | null): readonly string[] => {
 };
 
 /**
- * LEFT TO THE PLAYER, ms: the lights stay on and nothing is shown until this has passed (or a wrong tap). A game opens
- * with the lights on, for a look at the table. In game 3 the Draw is known by now, and the last move is the player's own.
+ * LESS AND LESS SUPERVISION (owner, 2026-12-31: "player just follows each draw grow and throw with less and less
+ * supervision"). A step nobody has met yet is shown at once: the dark, the light, the hand. A step the player knows is
+ * left to them first: `glow`, ms until the thing to touch glows with the lights still on; `show`, ms until the lights go
+ * down and the hand does it. A wrong tap asks for the show at once.
  */
-export const leaveMs = (o: { level: number; id: string; opening: boolean; last: boolean }): number => {
-  if (o.opening) return o.level === 1 ? 1700 : 1400;
-  if (o.level !== 3) return 0;
-  if (o.id === 'draw') return 1600;
-  return o.last && o.id === 'bloom' ? 4500 : 0;
+export type Leave = { glow: number; show: number };
+const KNOWN: Readonly<Record<number, Leave>> = Object.freeze({ 1: { glow: 1, show: 2_000 }, 2: { glow: 600, show: 3_400 }, 3: { glow: 2_600, show: 5_400 } });
+/** The first time a move is met, by game and turn (from 0). Everything in the very first turn is new. */
+const NEW = new Set(['1:2:bloom', '2:2:pick', '2:3:bomb-card', '3:2:pick', '3:3:pile', '3:3:bloom', '3:4:blast']);
+/** A move's second half belongs to the step it began with. */
+export const stepOf = (id: string): string => id.split(':')[0]!.replace(/^tile$|^can-win$/, 'pick').replace(/^throw-pile$/, 'throw')
+  .replace(/^bloom-tiles$/, 'bloom').replace(/^bomb-tile$/, 'bomb-card').replace(/^blast-tile$/, 'blast');
+export const supervise = (o: { level: number; turn: number; id: string }): Leave | null => {
+  // a game opens with the lights on, for a look at the table
+  if (o.turn === 0 && o.id === 'draw') return { glow: 1_000, show: o.level === 1 ? 1_900 : 3_000 };
+  if (o.level === 1 && o.turn === 0 || NEW.has(`${o.level}:${o.turn}:${stepOf(o.id)}`)) return null;
+  const known = KNOWN[o.level] ?? KNOWN[3]!;
+  // the hand holds the card already: where it goes glows at once
+  return /^(tile|can-win|throw-pile|bloom-tiles|bomb-tile|blast-tile)/.test(o.id) ? { glow: 1, show: known.show } : known;
 };
 
 /** How long the hand waits before it shows a step, ms: at once in game 1, later as the player knows more. */

@@ -1,7 +1,7 @@
 // THE FIRST THREE GAMES (/test only; owner, 2026-12-31: "for player not to be able to play something else", "use the lights
 // turned off style", "show text but in a pop up way over the screen", "track where the hand is showing to click in each
 // stage"). Each game is played on an empty phone by somebody who touches exactly where the hand's fingertip presses.
-// Before every right touch they touch something wrong, which must change nothing. Then:
+// Before every right touch they touch something wrong, which must change nothing (and asks for the words of the step). Then:
 //   the fingertip is always on the lit thing; the lights are down on my step and up on theirs;
 //   the words pop up once each, never over the board, the header or a dot character, and never take a tap;
 //   no window is ever on the screen, every game is won, each small surprise comes once and leaves;
@@ -90,7 +90,7 @@ const fingertip = (page: Page) => page.evaluate(({ dot, tip }) => {
 }, { dot: DOT, tip: TIP.x });
 
 const WORDS: Record<number, string[]> = {
-  1: ['aim', 'grow', 'toss', 'bloom'], 2: ['gold', 'fell', 'take', 'bomb', 'points', 'extra'], 3: ['rock', 'strong', 'pile', 'row', 'blast', 'finish'],
+  1: ['aim', 'grow', 'toss', 'bloom'], 2: ['gold', 'take', 'fell', 'points', 'bomb', 'extra'], 3: ['rock', 'strong', 'pile', 'row', 'blast', 'finish'],
 };
 const play = async (level: number, surprises: string[], size = { width: 390, height: 844 }) => {
   const name = `game ${level} at ${size.width}`, { page, errors, done } = await open(level, size);
@@ -134,7 +134,7 @@ const play = async (level: number, surprises: string[], size = { width: 390, hei
       assert.equal((await look(page)).light, 'mine', `${name}: at "${s.id}" the lights are down`);
     }
     // Played at a reader's pace: whoever waits for a line sees every one of them, once.
-    const line = stagedWords(level, await page.evaluate(() => (window as any).__severgrow.state()), s.id)?.id;
+    const line = stagedWords(level, await page.evaluate(() => (window as any).__severgrow.state()), s.id, true)?.id;
     if (line) await page.waitForFunction((id) => (window as any).__said.includes(id), line, { timeout: 6000 }).catch(() => assert.fail(`${name}: "${line}" never came at "${s.id}"`));
     for (const p of carried) { await page.touchscreen.tap(p.x, p.y); await page.waitForTimeout(130); }
     assert.ok(shown < 12, `${name}: touching where the hand points does nothing at "${s.id}"`);
@@ -194,12 +194,41 @@ const shut = async () => {
   await done();
 };
 
+/** THE LIGHT STAYS ON THE CARD (owner's picture, 2026-12-31): a mouse lifts the lit card and leaves it again. */
+const mouse = async () => {
+  const context = await browser.newContext({ viewport: { width: 1920, height: 1000 } }), page = await context.newPage();
+  await page.addInitScript(() => { (window as any).__name = (x: unknown) => x; });
+  await page.goto(`${f.origin}/test/`);
+  await page.waitForFunction('window.__severgrow?.ready?.()');
+  await page.click('#menu-play');
+  const step = (phase: string) => page.waitForFunction((x) => { const h = (window as any).__severgrow, s = h.state?.(); return s?.actor === 0 && s.phase === x && !h.busy() && document.documentElement.dataset.first === 'mine'; }, phase, { timeout: 30_000 });
+  await step('DRAW'); await page.waitForTimeout(500); await page.click('#deck');
+  await step('ACT'); await page.waitForTimeout(700);
+  /** How far the hole in the dark is from the card it is for. */
+  const off = () => page.evaluate(() => {
+    const id = (window as any).__severgrow.lesson().beat.lit.id, card = document.querySelector(`#hand .card[data-card="${id}"]`)!.getBoundingClientRect();
+    const holes = [...document.querySelectorAll<SVGPathElement>('#first-cut path')].filter((e) => e.getAttribute('fill') === '#000').map((e) => e.getBBox());
+    return Math.min(...holes.map((b) => Math.hypot(b.x + b.width / 2 - card.x - card.width / 2, b.y + b.height / 2 - card.y - card.height / 2)));
+  });
+  assert.ok(await off() < 3, 'the light is on the card');
+  const at = await page.evaluate(() => { const id = (window as any).__severgrow.lesson().beat.lit.id, b = document.querySelector(`#hand .card[data-card="${id}"]`)!.getBoundingClientRect(); return { x: b.x + 30, y: b.bottom - 12 }; });
+  for (let i = 0; i < 3; i++) {
+    await page.mouse.move(at.x, at.y, { steps: 3 }); await page.waitForTimeout(900);
+    assert.ok(await off() < 6, `lifted: the light went with the card (${await off()})`);
+    await page.mouse.move(at.x, at.y - 480, { steps: 2 }); await page.waitForTimeout(1200);
+    assert.ok(await off() < 6, `left: the light came back with it (${await off()})`);
+  }
+  ok('a mouse lifts the lit card and leaves it: the light goes with it, there and back');
+  await context.close();
+};
+
 try {
   const [w, h] = (process.env.SIZE ?? '').split('x').map(Number);
-  if (w && h) await Promise.all([play(1, ['sky'], { width: w, height: h }), play(2, ['slip', 'hum'], { width: w, height: h }), play(3, ['slip'], { width: w, height: h })]);
+  if (w && h) await Promise.all([play(1, ['sky'], { width: w, height: h }), play(2, ['hum', 'slip'], { width: w, height: h }), play(3, ['slip'], { width: w, height: h })]);
   else {
     await Promise.all([play(1, ['sky']), play(3, ['slip'])]);
-    await Promise.all([play(2, ['slip', 'hum']), play(1, ['sky'], { width: 320, height: 568 }), shut(), planet()]);
+    await Promise.all([play(2, ['hum', 'slip']), play(1, ['sky'], { width: 320, height: 568 }), shut(), planet()]);
+    await mouse();
   }
   console.log(`first-games (${WEBKIT ? 'WebKit' : 'Chromium'}): PASS`);
 } finally {

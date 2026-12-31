@@ -2,25 +2,14 @@
 // Rings are plain painted strokes; the flying tile moves by transform and opacity only.
 export const READABLE_CSS = `
 #board .rm-ring {
-  fill: none;
-  stroke-width: 2.4;
-  stroke-linejoin: round;
+  stroke: none;
   pointer-events: none;
   transform-box: fill-box;
   transform-origin: center;
 }
-#board .rm-doom {
-  stroke: var(--c-alert);
-}
-#board .rm-home {
-  stroke-width: 3.2;
-}
-#board .rm-me {
-  stroke: var(--c-you);
-}
-#board .rm-them {
-  stroke: var(--c-bot);
-}
+/* Who is who: a soft ring of light opening from each home, not a drawn line. */
+#board .rm-me { fill: var(--rm-me); }
+#board .rm-them { fill: var(--rm-them); }
 #tile-flight {
   position: fixed;
   inset: 0;

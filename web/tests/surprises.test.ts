@@ -22,9 +22,9 @@ describe('how often', () => {
   it('everybody meets each of them once in the first three games', () => {
     const at = (level: number) => Array.from({ length: 9 }, (_, i) => atTurn({ seed: 97001, level, turn: i + 1, left: 3 })).filter(Boolean);
     expect([at(1), at(2), at(3)]).toEqual([['sky'], ['hum'], []]);
-    expect(atCut({ seed: 97003, level: 3, turn: 2, tiles: 7, mine: false })).toBe('slip');
-    expect(atCut({ seed: 97002, level: 2, turn: 2, tiles: 2, mine: true })).toBe('slip');
-    expect(atCut({ seed: 97002, level: 2, turn: 3, tiles: 2, mine: false })).toBeNull();
+    expect(atCut({ seed: 97002, level: 2, turn: 3, tiles: 3, mine: false })).toBe('slip');
+    expect(atCut({ seed: 97003, level: 3, turn: 5, tiles: 7, mine: false })).toBe('slip');
+    expect(atCut({ seed: 97002, level: 2, turn: 2, tiles: 2, mine: true })).toBeNull();
   });
   it('the picture slips only for a big cut, about one in eight', () => {
     let n = 0;

@@ -183,8 +183,10 @@ export const mountHelp = (hooks: HelpHooks) => {
       const step = progress?.textContent?.trim().replace(/^Tip\s+/i, '') || '';
       if (step && progress) progress.textContent = `Tip ${step}`;
       if (hooks.onBulb) {
-        trigger.title = 'Match Intel';
-        trigger.setAttribute('aria-label','Match Intel: what went on the Throw pile, and match facts');
+        if (trigger.dataset.glow === undefined) { // the bulb that answers names itself (bulb/mount.ts)
+          trigger.title = 'Match Intel';
+          trigger.setAttribute('aria-label','Match Intel: what went on the Throw pile, and match facts');
+        }
       } else if (hasTip && !hasCoach) {
         const topic = /bloom/i.test(tipTitle) ? 'Bloom' : tipTitle;
         trigger.title = `Learn: ${topic}`;

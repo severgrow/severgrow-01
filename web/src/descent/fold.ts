@@ -8,7 +8,7 @@ import { TILE_FLAT, boardOutline, foldEdge, foldPicture, type Fold, type Outline
 import type { FinalPosition } from '../win-scene/final-board.js';
 import { placeHome, type HomeTile } from './home-tile.js';
 import type { Berth, Rise } from './pad.js';
-import { FOLD, RIDE, foldAt, homeLight, homeSize } from './ride.js';
+import { FOLD, RIDE, foldAt, homeLift, homeSunk } from './ride.js';
 
 type Box = { x: number; y: number; w: number; h: number };
 /** Where the board's own zero is on screen, and how many px a board unit is. */
@@ -164,6 +164,14 @@ export function foldHome(o: Leaving): { rise: Rise; drop: (soft?: boolean) => vo
     layer.append(tile.canvas);
     canvas.remove();
     canvas.width = canvas.height = 0;
+  };
+  /** The ground shows under it, once, and dressed: my land's pictures are up (or were waited for long enough). */
+  let grounded = 0, down = false;
+  const ground = (): void => { if (!grounded) { grounded = performance.now(); root.dataset.homeFold = 'grounded'; } };
+  /** It has sunk in: one breath of light on the ground round it. */
+  const land = (): void => {
+    if (down) return;
+    down = true;
     const light = document.createElement('i');
     light.style.cssText = `left:${at.x}px;top:${at.y}px;--tile:${high}px`;
     layer.prepend(light);
@@ -199,12 +207,18 @@ export function foldHome(o: Leaving): { rise: Rise; drop: (soft?: boolean) => vo
       seated,
       wait: () => {
         riding = true;
-        // (A globe later than the limit finds the tile gone: then there is nothing to hold, and nothing to clean up.)
-        if (!gone) root.dataset.homeFold = 'grounded';
         return FOLD.restMs + Math.max(0, FOLD.ms - (performance.now() - started));
       },
-      // The way up is the way down backwards.
-      step: (t, land) => { if (folded && t > 0 && !gone) placeHome(tile, land.x, land.y, homeSize(land.tilePx, 1 - t, high, RIDE.settle), homeLight(1 - t)); },
+      restMs: FOLD.restMs,
+      // The tile is laid into its land and from there on it IS the globe's: nothing rides over a planet that turns away.
+      step: (t, spot, rest) => {
+        // (A globe later than the limit finds the tile gone: then there is nothing to hold, and nothing to clean up.)
+        if (!folded || gone) return;
+        if (spot.home !== 'coming' || t > 0 || rest < FOLD.restMs) ground();
+        const mine = spot.home === 'drawn', sunk = homeSunk(rest, t, mine, performance.now() - grounded);
+        placeHome(tile, spot.x, spot.y, spot.tilePx * (mine ? homeLift(rest, sunk) : 1), 1 - sunk, spot.lie);
+        if (sunk > .55) land();
+      },
       end: () => drop(folded),
     },
   };

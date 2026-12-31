@@ -1,29 +1,43 @@
 // THE HOME TILE CARRIES THE FLIGHT (owner, 2026-12-23: "should have something common like a home tile of the
 // skin on the planet coming nicely into home tile in game. Alligned nicely", and at the end "that board
 // transfers like it was into the planet like in the content studio"). The rules of that, without a page.
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { FOLD, RIDE, boardPose, foldAt, homeLight, homeSize } from '../src/descent/ride.js';
+import { DESCENT } from '../src/descent/mount.js';
+import { FOLD, RIDE, boardPose, foldAt, homeLift, homeLight, homeSunk } from '../src/descent/ride.js';
 import { EYE, SIGHT_TIP, sightRise } from '../src/sphere/sight.js';
 import { TILE_FLAT, TILE_POINTY, boardOutline, foldPicture, hexEdge } from '../src/ui/board-fold.js';
 
 const steps = Array.from({ length: 201 }, (_, i) => i / 200);
 
-describe('the home on its way', () => {
-  const full = 74, tileAt = (t: number) => 8 * (full / 8) ** (t * t * (3 - 2 * t));
-  it('is easy to see long before the camera is close, and exactly the board\'s size when it lands', () => {
-    expect(homeSize(tileAt(.25), .25, full)).toBeGreaterThan(24);
-    expect(homeSize(full, 1, full)).toBe(full);
-    expect(homeSize(8, 0, full)).toBeCloseTo(8, 6); // it wakes at the size its land has on the Planet
+// Rewritten 2026-12-31 on the owner's word ("the perspective of it when planet zooms out is off and cheap"). Before,
+// the match's tile was held 30 px high over a globe that shrank and turned away beneath it: a flat sticker.
+describe('one tile, lying on the ground', () => {
+  it('on the way down the match\'s tile is laid over the globe\'s only once the ground lies flat under the eye', () => {
+    for (const t of steps.filter((v) => v <= RIDE.overFrom)) expect(homeLight(t)).toBe(0);
+    for (const t of steps.filter((v) => v >= RIDE.overTo)) expect(homeLight(t)).toBe(1);
+    expect(RIDE.overFrom).toBeGreaterThan(.5);
+    expect(RIDE.overTo).toBeLessThan(DESCENT.boardAt);
   });
-  it('only ever grows on the way down (and so only ever shrinks on the way up)', () => {
-    for (const end of [30, 48, 74, 120]) {
-      const at = (t: number) => homeSize(8 * (end / 8) ** (t * t * (3 - 2 * t)), t, end);
-      for (let i = 1; i < steps.length; i++) expect(at(steps[i]!)).toBeGreaterThanOrEqual(at(steps[i - 1]!) - .12);
-    }
+  it('on the way home it has sunk into its land before the camera leaves', () => {
+    expect(homeSunk(FOLD.restMs, 0, true)).toBe(0);
+    expect(homeSunk(FOLD.sinkMs, 0, true)).toBe(0);
+    expect(homeSunk(0, 0, true)).toBe(1);
+    for (const t of steps) expect(homeSunk(0, t, true)).toBe(1);
   });
-  it('is fully there within the first tenth, and never dims again', () => {
-    expect(homeLight(0)).toBe(0);
-    for (const t of steps.filter((v) => v >= .1)) expect(homeLight(t)).toBe(1);
+  it('never thins out over ground that is still dark, however few frames the phone offers', () => {
+    expect(homeSunk(0, 0, true, FOLD.groundMs)).toBe(0);
+    expect(homeSunk(0, .1, true, FOLD.groundMs + 160)).toBe(1);
+    expect(readFileSync(new URL('../src/descent/descent.css', import.meta.url), 'utf8')).toContain(`.world-grid { transition: opacity ${FOLD.groundMs}ms ease-out; }`);
+  });
+  it('is lifted a little as the ground comes up, and laid down at exactly its land\'s size', () => {
+    expect(homeLift(FOLD.restMs, 0)).toBe(1); // the tile the board folded into, untouched
+    expect(homeLift(FOLD.sinkMs, 0)).toBeCloseTo(1 + FOLD.over, 9);
+    expect(homeLift(0, 1)).toBe(1);
+  });
+  it('with no land of mine there it goes with the ground, and is gone before that leans away', () => {
+    expect(homeSunk(0, 0, false)).toBe(0);
+    expect(homeSunk(0, .3, false)).toBe(1);
   });
 });
 

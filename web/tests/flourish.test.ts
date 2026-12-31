@@ -222,11 +222,10 @@ describe('the limits of pass 2', () => {
   it('the victory hold is short, and every one-shot is under half a second', () => {
     expect(JUICE.victoryBreathMs).toBeLessThanOrEqual(600);
     expect(JUICE.victoryCapMs + JUICE.victoryTileMs).toBeLessThanOrEqual(JUICE.victoryBreathMs);
-    for (const ms of [JUICE.clickMs, JUICE.linkMs, JUICE.shiverMs, JUICE.edgeMs, JUICE.leadMs, JUICE.tellMs, JUICE.seedFlightMs, JUICE.winnerPopMs]) expect(ms).toBeLessThanOrEqual(450);
+    for (const ms of [JUICE.clickMs, JUICE.shiverMs, JUICE.edgeMs, JUICE.leadMs, JUICE.tellMs, JUICE.seedFlightMs, JUICE.winnerPopMs]) expect(ms).toBeLessThanOrEqual(450);
   });
-  it('photosensitivity: the edge light and the link stay faint', () => {
+  it('photosensitivity: the edge light stays faint', () => {
     expect(JUICE.edgeAlpha).toBeLessThanOrEqual(0.35);
-    expect(JUICE.linkAlpha).toBeLessThanOrEqual(0.6);
   });
 });
 

@@ -215,29 +215,6 @@ export const mountFlourish = (h: FlourishHooks) => {
     bloomReady: groupClick(),
     blastReady: groupClick(),
 
-    /** 8. THE LINK: a thin line from where the played card was to the hex it claimed. */
-    link(from: { x: number; y: number }, key: string, f: number) {
-      if (!on()) return;
-      const to = h.board.screenPoint(key);
-      const len = Math.hypot(to.x - from.x, to.y - from.y);
-      if (len < 24) return;
-      const d = document.createElement('i');
-      d.className = 'fx-link';
-      Object.assign(d.style, {
-        position: 'fixed', left: `${from.x}px`, top: `${from.y}px`, width: `${len.toFixed(1)}px`, height: '2px', zIndex: '3',
-        pointerEvents: 'none', transformOrigin: '0 50%', borderRadius: '1px', opacity: '0',
-        background: 'linear-gradient(90deg, rgba(255,242,210,0), rgba(255,242,210,1))',
-        rotate: `${Math.atan2(to.y - from.y, to.x - from.x)}rad`,
-      });
-      document.body.appendChild(d);
-      const ms = JUICE.linkMs * speed(f);
-      removeAfter(anim(d, [
-        { scale: '0 1', opacity: JUICE.linkAlpha },
-        { scale: '1 1', opacity: JUICE.linkAlpha, offset: 0.55 },
-        { scale: '1 1', opacity: 0 },
-      ], { duration: ms, easing: EASE.out, fill: 'forwards' }), d, ms + 60);
-    },
-
     /** 11. THE HOME REACTS: a shiver when a tile beside it is lost, a small lift when its side takes the lead. */
     homeShiver(home: Element | null | undefined, f: number) {
       if (!on()) return;

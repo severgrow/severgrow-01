@@ -14,7 +14,7 @@ describe('one heavy impact for Bomb and Blast', () => {
     const small = impactPlan('blast', 3, on);
     const big = impactPlan('blast', 19, on);
     for (const p of [small, big]) {
-      expect(p.hitStopMs).toBe(PINNED.hitStop);
+      expect(p.hitStopMs).toBe(PINNED.blastStop);
       expect(p.settle).toBeGreaterThan(0);
       expect(p.shakePx).toBeGreaterThan(0);
       expect(p.dim).toBeGreaterThan(0);
@@ -39,8 +39,9 @@ describe('one heavy impact for Bomb and Blast', () => {
   });
 
   it('low key: the board never moves more than a few pixels or dims more than a shade', () => {
-    expect(IMPACT_LIMITS.shakePx).toBeLessThanOrEqual(4);
-    expect(IMPACT_LIMITS.settle).toBeLessThanOrEqual(0.012);
+    // (OWNER, 2026-12-31: "nothing too crazy but heavier impact feel"; it was 4 px and 1.2%)
+    expect(IMPACT_LIMITS.shakePx).toBeLessThanOrEqual(5);
+    expect(IMPACT_LIMITS.settle).toBeLessThanOrEqual(0.018);
     expect(IMPACT_LIMITS.dim).toBeLessThanOrEqual(0.3);
     expect(DUST_MAX).toBeLessThanOrEqual(10);
   });
@@ -48,7 +49,7 @@ describe('one heavy impact for Bomb and Blast', () => {
   it('Reduce motion: no movement, no dust; the freeze and the buzz stay (they are not motion)', () => {
     const p = impactPlan('blast', 10, { ...on, reduceMotion: true });
     expect([p.settle, p.shakePx, p.dust]).toEqual([0, 0, 0]);
-    expect(p.hitStopMs).toBe(PINNED.hitStop);
+    expect(p.hitStopMs).toBe(PINNED.blastStop);
   });
 
   it('Low effects, or a phone that really struggles (extras off): the move still lands, the extras go', () => {

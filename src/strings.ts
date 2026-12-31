@@ -2052,6 +2052,72 @@ export const FIRST_WORDS = Object.freeze({
   free: 'Your game now, play your way',
 });
 
+/**
+ * THE BULB'S ANSWERS (web/src/logic/bulb.ts, docs/game/BULB.md). One line under the light: what it is, then why.
+ * Short enough to read in a second, words an eight-year-old knows, a number or a place in every one.
+ */
+const WORDS = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten'];
+const count = (n: number): string => WORDS[n] ?? String(n);
+const Count = (n: number): string => { const w = count(n); return w.charAt(0).toUpperCase() + w.slice(1); };
+/** "Three 7s" or "5, 6, 7": the cards of a Bloom, by their numbers. */
+const bloomCards = (ranks: readonly number[]): string =>
+  ranks.every((r) => r === ranks[0]) ? `${Count(ranks.length)} ${ranks[0]}s` : [...ranks].sort((a, b) => a - b).join(', ');
+export const BULB = Object.freeze({
+  /** The key's names: a tap, and what holding it does. */
+  key: 'Show me', keyTitle: 'Show me. Hold for the rules',
+  win: { grow: 'Grow here and win', bomb: 'Bomb here and win', blast: 'Blast here and win' },
+  // a Bloom
+  bloomWin: (r: readonly number[]): string => `${bloomCards(r)}. Bloom and win`,
+  bloomCut: (r: readonly number[], n: number): string => `${bloomCards(r)}. Bloom and cut ${count(n)}`,
+  bloomTake: (r: readonly number[], n: number): string => `${bloomCards(r)}. Bloom and take ${count(n)}`,
+  bloomGold: (r: readonly number[]): string => `${bloomCards(r)}. Bloom on gold`,
+  bloom: (r: readonly number[]): string => `${bloomCards(r)}. Bloom here`,
+  // one card on their tile
+  cut: (s: number, n: number): string => `Take the ${s}. It cuts ${count(n)}`,
+  takeByMine: (s: number): string => `Take the ${s} by your home`,
+  takeByTheirs: (s: number): string => `Take the ${s} by their home`,
+  takeGold: (r: number): string => `Your ${r} takes their gold`,
+  take: (r: number, s: number): string => `Your ${r} takes their ${s}`,
+  // one card on my own tile
+  hold: (n: number, r: number): string => `This tile holds ${count(n)}. Make it ${/^8/.test(String(r)) ? 'an' : 'a'} ${r}`,
+  stronger: (s: number, r: number): string => `Make this ${s} ${/^8/.test(String(r)) ? 'an' : 'a'} ${r}. Harder to take`,
+  // one card on free ground
+  siege: (left: number): string => `Grow by their home. ${Count(left)} side${left === 1 ? '' : 's'} left`,
+  guardHome: 'Grow here. It guards your home',
+  secondWay: 'Grow here. A second way home',
+  gold: 'Grow on gold. It counts two',
+  closer: (r: number): string => `Grow the ${r} here, closer to them`,
+  grow: (r: number): string => `Grow the ${r} here. More land`,
+  // the Bomb and the Blast
+  bombCut: (s: number, n: number): string => `Bomb the ${s}. It cuts ${count(n)}`,
+  bombByMine: (s: number): string => `Bomb the ${s} by your home`,
+  bombTop: 'Bomb the 9. No card beats it',
+  bomb: (s: number): string => `Bomb the ${s} here`,
+  blast: (n: number): string => `Two Bombs. ${Count(n)} tiles go`,
+  // Draw, Throw, and stopping
+  pileSet: (r: number, n: number): string => `Take the ${r}. Now ${count(n)} ${r}s`,
+  pileRow: (r: number, row: readonly number[]): string => `Take the ${r}. Now ${[...row].sort((a, b) => a - b).join(', ')}`,
+  pile: (r: number): string => `Take the ${r}. You can use it`,
+  drawInstead: (r: number): string => `The ${r} won't help. Draw a card`,
+  draw: 'Draw a card',
+  toss: (r: number): string => `Throw the ${r}. You need it least`,
+  tossBomb: 'Throw a Bomb. You have more',
+  keep: 'Keep your cards now. Skip',
+  grown: 'Enough for this turn. Skip',
+  // danger: says what, never what to do about it
+  homeLeft: (left: number): string => `Your home has ${count(left)} side${left === 1 ? '' : 's'} left`,
+  weak: (n: number): string => `This tile holds ${count(n)}. Guard it`,
+  // the rules of the step: online, and wherever no move may be named
+  ruleDraw: 'Draw a card, or take the one they threw',
+  ruleDrawOnly: 'Draw a card',
+  ruleBloom: 'These cards can Bloom',
+  ruleGrow: 'These cards can grow',
+  rulePlace: (r: number | null): string => (r === null ? 'The Bomb can go here' : `The ${r} can grow here`),
+  ruleSkip: 'No card can grow now. Skip',
+  ruleThrow: 'Throw a card to end your turn',
+  theirs: 'Their turn now',
+});
+
 /** Modes open as you play (web/src/logic/unlocks.ts): one line in PLAY, one on the win that opened it. */
 const MODE_NAMES = Object.freeze({ practice: 'Practice', online: 'Play online', planet: 'The Planet', 'face-down': 'Face Down', ranked: 'Ranked' });
 type ModeName = keyof typeof MODE_NAMES;

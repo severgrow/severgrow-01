@@ -18,7 +18,7 @@ import { campaignLevelByNumber } from '../../../src/campaign/levels.js';
 import { campaignDeal, campaignOpening } from '../../../src/campaign/play.js';
 import { COURSE, COURSE_GAMES, courseOn } from './course.js';
 import { FIRST_COURSE } from './first-games.js';
-import { stagedMove } from './staged.js';
+import { spareCards, stagedMove } from './staged.js';
 import type { StagedScript } from './staged.js';
 import { newStartOnRoute } from '../switches.js';
 import type { PositionSpec } from './authored.js';
@@ -685,7 +685,10 @@ const staged = (script: StagedScript, s: State): readonly Action[] => {
 };
 /** May the player make this move here? The page asks before it offers anything (app/session.ts). */
 export const lessonTakes = (lesson: Lesson, s: State, a: Action): boolean =>
-  lesson.script ? staged(lesson.script, s).some((one) => sameStagedMove(one, a)) : lessonAllows(lesson, a);
+  lesson.script ? staged(lesson.script, s).some((one) => sameStagedMove(one, a)) || a.t === 'Discard' && lessonSpares(lesson, s).includes(a.card) : lessonAllows(lesson, a);
+/** The cards a staged game lets the player throw besides the lit one: any its script does not need (staged.ts). */
+export const lessonSpares = (lesson: Pick<Lesson, 'script'>, s: State): readonly number[] =>
+  lesson.script?.freeThrow && s.actor === YOU && s.phase === 'DISCARD' ? spareCards(lesson.script, s, YOU).map((c) => c.id) : [];
 /** A Bloom painted in another order, or with its cards the other way round, is still the written Bloom. */
 const sameStagedMove = (a: Action, b: Action): boolean => a.t === 'Bloom' && b.t === 'Bloom'
   ? [...a.cards].sort().join() === [...b.cards].sort().join() && a.hexes.map(keyOf).sort().join() === b.hexes.map(keyOf).sort().join()
@@ -797,6 +800,8 @@ export type Lit =
   | { t: 'cards'; ids: readonly number[] }
   | { t: 'deck' }
   | { t: 'discard' }
+  /** Both piles: either may be taken (the bulb, logic/bulb.ts). */
+  | { t: 'piles' }
   | { t: 'end' }
   | { t: 'bloom' }
   | { t: 'rock'; key: string }
@@ -1191,7 +1196,9 @@ const stagedBeat = (lesson: Lesson, s: State, ctx: BeatCtx): Beat | null => {
   if (s.actor !== YOU) return { id: 'their-turn', say: W.theirTurn, status: true, lit: { t: 'none' } };
   const move = suggestMove(lesson, s);
   if (!move) return null;
-  const { id, say, lit: all } = lightFor(lesson, s, ctx, move, [move]);
+  // (a spare card of the player's own choice, once picked up, is the one that goes to the Throw pile)
+  const own = move.t === 'Discard' && ctx.throwPending !== null && lessonSpares(lesson, s).includes(ctx.throwPending) ? { ...move, card: ctx.throwPending } : move;
+  const { id, say, lit: all } = lightFor(lesson, s, ctx, own, [own]);
   // A Bloom's tile already touched is done: its light goes out, and the hand moves to the next one.
   const left = all.t === 'hexes' ? all.keys.filter((k) => !ctx.laid?.includes(k)) : [];
   const lit = left.length ? { t: 'hexes' as const, keys: left } : all;

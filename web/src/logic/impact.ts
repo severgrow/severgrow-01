@@ -23,7 +23,9 @@ export type ImpactPlan = {
   bodyMs: number;
 };
 
-export const IMPACT_LIMITS = Object.freeze({ shakePx: 4, settle: 0.012, dim: 0.26 });
+// (2026-12-31, the owner: "nothing too crazy but heavier impact feel": the Blast sinks the board half as deep again, shakes it
+// a pixel more, and takes its time coming back up)
+export const IMPACT_LIMITS = Object.freeze({ shakePx: 5, settle: 0.018, dim: 0.3 });
 export const DUST_MAX = 9;
 
 export const impactPlan = (kind: ImpactKind, size: number, o: ImpactOptions): ImpactPlan => {
@@ -32,15 +34,15 @@ export const impactPlan = (kind: ImpactKind, size: number, o: ImpactOptions): Im
   const k = Math.max(0, Math.min(1, (size - 1) / 18));
   const extras = o.extras && o.effects !== 'low';
   const still = o.reduceMotion;
-  const settle = still ? 0 : Math.min(IMPACT_LIMITS.settle, blast ? 0.007 + 0.005 * k : 0.004);
+  const settle = still ? 0 : Math.min(IMPACT_LIMITS.settle, blast ? 0.012 + 0.006 * k : 0.005);
   return {
-    hitStopMs: PINNED.hitStop,
+    hitStopMs: blast ? PINNED.blastStop : PINNED.hitStop,
     settle,
-    shakePx: still || !extras || !blast ? 0 : Math.min(IMPACT_LIMITS.shakePx, 2.5 + 1.5 * k),
-    dim: !extras ? 0 : Math.min(IMPACT_LIMITS.dim, blast ? 0.16 + 0.1 * k : 0.1),
+    shakePx: still || !extras || !blast ? 0 : Math.min(IMPACT_LIMITS.shakePx, 3.5 + 1.5 * k),
+    dim: !extras ? 0 : Math.min(IMPACT_LIMITS.dim, blast ? 0.2 + 0.1 * k : 0.1),
     dust: still || !extras ? 0 : Math.min(DUST_MAX, blast ? 6 + Math.round(3 * k) : 4),
-    buzzMs: blast ? 34 : 26,
-    bodyMs: blast ? 560 + Math.round(160 * k) : 460,
+    buzzMs: blast ? 48 : 28,
+    bodyMs: blast ? 680 + Math.round(160 * k) : 460,
   };
 };
 

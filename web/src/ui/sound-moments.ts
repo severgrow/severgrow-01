@@ -48,6 +48,7 @@ export const SOUND_MOMENTS: readonly SoundMoment[] = Object.freeze([
   sound('cut.count', 'playCut pops (cascadePop)', 'cutTick', 'one soft tap per ring, stepping DOWN'),
   sound('cut.mine', 'playCut (cutMe)', 'cutMe', 'calm'),
   sound('bomb', 'playStep fruit', 'bomb', 'theirs: duller'),
+  sound('blast.rise', 'playStep megaBomb (the Bombs hang)', 'brew', 'a low swell that stops dead; then they fall in silence'),
   sound('blast', 'playStep megaBomb', 'blast', 'theirs: duller'),
   sound('strangle.closing', 'playStep strangle', 'closing', 'six rising taps on the audio clock'),
   sound('strangle.finish', 'playStep strangle (sigh)', 'cutBig', 'the home is taken; the motif follows with the result'),

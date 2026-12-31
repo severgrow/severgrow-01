@@ -71,9 +71,9 @@ export const paintHomeTile = async (set: TerritoryId, home: string, keys: readon
   return { canvas, high, cx: -x0 * k, cy: -y0 * k, paint, face, wall: under };
 };
 
-/** Move it (transform and opacity only): its hex's centre to (x, y), its hex `px` high. */
-export const placeHome = (tile: HomeTile, x: number, y: number, px: number, light = 1): void => {
-  const k = px / tile.high;
-  tile.canvas.style.transform = `translate(${(x - tile.cx * k).toFixed(2)}px, ${(y - tile.cy * k).toFixed(2)}px) scale(${k.toFixed(5)})`;
+/** Move it (transform and opacity only): its hex's centre to (x, y), its hex `px` high; `lie`: it lies on ground that leans away (1 = flat on). */
+export const placeHome = (tile: HomeTile, x: number, y: number, px: number, light = 1, lie = 1): void => {
+  const k = px / tile.high, ky = k * lie;
+  tile.canvas.style.transform = `translate(${(x - tile.cx * k).toFixed(2)}px, ${(y - tile.cy * ky).toFixed(2)}px) scale(${k.toFixed(5)}, ${ky.toFixed(5)})`;
   tile.canvas.style.opacity = light.toFixed(3);
 };

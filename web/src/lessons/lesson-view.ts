@@ -4,7 +4,7 @@ import type { FocusShape } from '../player/glass-surface.js';
 import type { Tap } from './answer.js';
 import type { Lit } from './lessons.js';
 
-const hexSel = (key: string) => `#board .hex-cell[data-key="${key}"]`;
+export const hexSel = (key: string) => `#board .hex-cell[data-key="${key}"]`;
 const cardSel = (id: number) => `#hand .card[data-card="${id}"]`;
 
 /** What to light and in which outline: a hex as a hex, a card as a card, piles and buttons as pills. */
@@ -19,6 +19,7 @@ export const litTarget = (lit: Lit, homes: readonly [string, string]): { selecto
     case 'deck': return { selectors: ['#deck'], shape: 'pill' };
     case 'deckCount': return { selectors: ['#deck .pile-card', '#deck-count'], shape: 'pill' };
     case 'score': return { selectors: ['#smart-led'], shape: 'pill' };
+    case 'piles': return { selectors: ['#deck', '#discard'], shape: 'pill' };
     case 'discard': return { selectors: ['#discard'], shape: 'pill' };
     case 'end': return { selectors: ['#smart-context'], shape: 'pill' };
     case 'bloom': return { selectors: ['#smart-bloom-button'], shape: 'pill' };

@@ -5,15 +5,15 @@
  "slot_seconds": 0.4,
  "sounds": {
   "blast": {
-   "audible": 1.447,
-   "centroid_hz": 1406,
+   "audible": 1.452,
+   "centroid_hz": 1428,
    "kb": 14.8,
    "layer": "moment",
-   "loud_db": -19.0,
+   "loud_db": -17.5,
    "low_hz": 49.1,
-   "peak_db": -14.9,
-   "phone_loss_db": 2.4,
-   "phone_loss_played_db": 3.0,
+   "peak_db": -13.7,
+   "phone_loss_db": 2.7,
+   "phone_loss_played_db": 3.2,
    "ring_hz": [
     220.1,
     439.6,
@@ -36,25 +36,25 @@
   },
   "bloom-grand": {
    "audible": 1.44,
-   "centroid_hz": 2242,
+   "centroid_hz": 1993,
    "kb": 15.1,
    "layer": "moment",
    "loud_db": -20.0,
-   "peak_db": -10.8,
-   "phone_loss_db": 0.1,
-   "phone_loss_played_db": 0.1,
+   "peak_db": -10.2,
+   "phone_loss_db": 0.3,
+   "phone_loss_played_db": 0.4,
    "seconds": 1.49
   },
   "bomb": {
-   "audible": 1.123,
-   "centroid_hz": 1097,
+   "audible": 1.124,
+   "centroid_hz": 1105,
    "kb": 11.5,
    "layer": "moment",
-   "loud_db": -20.0,
-   "low_hz": 65.4,
-   "peak_db": -15.1,
-   "phone_loss_db": 3.4,
-   "phone_loss_played_db": 3.9,
+   "loud_db": -19.0,
+   "low_hz": 65.7,
+   "peak_db": -14.9,
+   "phone_loss_db": 3.3,
+   "phone_loss_played_db": 3.7,
    "ring_hz": [
     439.6,
     658.6,
@@ -62,6 +62,17 @@
     1173.0
    ],
    "seconds": 1.148
+  },
+  "brew": {
+   "audible": 0.371,
+   "centroid_hz": 510,
+   "kb": 4.6,
+   "layer": "growth",
+   "loud_db": -30.0,
+   "peak_db": -22.4,
+   "phone_loss_db": 4.4,
+   "phone_loss_played_db": 5.7,
+   "seconds": 0.42
   },
   "card-a": {
    "audible": 0.042,
@@ -135,15 +146,15 @@
    "seconds": 0.462
   },
   "cut-huge": {
-   "audible": 1.326,
-   "centroid_hz": 1262,
+   "audible": 1.327,
+   "centroid_hz": 1296,
    "kb": 13.5,
    "layer": "moment",
-   "loud_db": -20.0,
+   "loud_db": -19.0,
    "low_hz": 82.4,
-   "peak_db": -14.9,
-   "phone_loss_db": 3.5,
-   "phone_loss_played_db": 3.8,
+   "peak_db": -14.6,
+   "phone_loss_db": 3.4,
+   "phone_loss_played_db": 3.7,
    "ring_hz": [
     439.8,
     658.4,

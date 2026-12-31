@@ -105,6 +105,8 @@ export const soundRemoved = (): boolean => SOUND_REMOVED && soundTestMode() === 
 const ANSWERS: Partial<Record<PaletteName, 'lift' | 'fall'>> = { bloom: 'lift', bloomGrand: 'lift', blast: 'lift', bomb: 'lift', cutHuge: 'lift', lead: 'lift', cutMe: 'fall' };
 /** Under these the music closes for a moment, as a room does after a bang. */
 const SWALLOWS: ReadonlySet<PaletteName> = new Set(['bomb', 'blast', 'cutHuge']);
+/** The swell's length as the game plays it (0.42 s in the file, three semitones down). */
+const BREW_SECONDS = 0.5;
 const STEP_BACK: Partial<Record<PaletteName, number>> = { win: 1300, winGrand: 1500, lose: 1200, drawGame: 1000, bloomGrand: 1200, blast: 1200 };
 
 /**
@@ -115,7 +117,7 @@ export type MusicLayer = {
   attach: (ctx: AudioContext, out: AudioNode) => void;
   set: (on: boolean) => void;
   setCalm: (on: boolean) => void;
-  duck: (ms: number) => void;
+  duck: (ms: number, to?: number) => void;
   /** A game sound begins `delay` seconds from now: the music makes a little room for it. */
   nudge?: (delay: number) => void;
   /** A few notes back to a good or a bad moment, `after` seconds from now. */
@@ -466,6 +468,11 @@ export class Sound {
   /** The music steps back under a cut for as long as it lasts. */
   duck(ms: number) {
     this.music?.duck(ms);
+  }
+
+  /** The room goes quiet before something big: the music all but leaves, and comes back after `ms`. */
+  hush(ms: number) {
+    this.music?.duck(ms, 0.14);
   }
 
   /** Restart the variation counters so a replay sounds exactly like the first play. */
@@ -944,6 +951,11 @@ export class Sound {
   fruit(mine = true) {
     if (this.rec) return this.ev('fruit', 'bomb', mine ? {} : { theirs: true });
     this.play('fruit');
+  }
+
+  /** The two Bombs hang over the tile: a low swell that is over exactly when they start to fall, `ms` from now. */
+  blastRise(ms: number, mine = true) {
+    if (this.rec) this.ev('megaBomb', 'brew', { delay: Math.max(0, ms / 1000 - BREW_SECONDS), ...(mine ? {} : { theirs: true }) });
   }
 
   /** The Blast. */

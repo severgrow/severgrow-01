@@ -259,6 +259,8 @@ export const PALETTE = Object.freeze({
   cutHuge: { file: 'cut-huge.mp3', volume: 1, priority: 3, layer: 'moment', room: 0.3, tail: 0.36 },
   cutMe: { file: 'cut-me.mp3', volume: 0.9, priority: 3, layer: 'moment', room: 0.25, tail: 0.2 },
   bomb: { file: 'bomb.mp3', volume: 0.95, priority: 3, layer: 'moment', room: 0.3, tail: 0.34 },
+  /** The breath before a Blast: a low swell that stops as the Bombs start to fall (they fall in silence). */
+  brew: { file: 'brew.mp3', volume: 0.9, priority: 2, layer: 'growth', room: 0.12 },
   blast: { file: 'blast.mp3', volume: 1, priority: 3, layer: 'moment', room: 0.34, tail: 0.42 },
   /** A turn starts: a soft glass bowl. Theirs is this same sound, duller. Three strikes of the same bowl, in turn (it is heard up to fifty times a match). */
   turn: { file: 'turn.mp3', also: ['turn-b.mp3', 'turn-c.mp3'], volume: 0.9, priority: 3, layer: 'moment', room: 0.35, tail: 0.26, vary: true },

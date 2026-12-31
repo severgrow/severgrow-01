@@ -17,7 +17,7 @@ import { skipPlan } from '../logic/emptyturn.js';
 import { LESSON_META_KEY, encodeLessonMeta } from '../lessons/lesson-save.js';
 import { litTarget, litTargetAndQuiet, tapOf } from '../lessons/lesson-view.js';
 import { lessonVoiceFor } from '../lessons/lesson-voice.js';
-import { goalReachable, lessonBeat, lessonIsFree, lessonLocked, isTeaching, lessonOffersBloom, openingDisplay, presentedLessonBeat, revealFor, showsBloomExample, suggestMove } from '../lessons/lessons.js';
+import { goalReachable, lessonBeat, lessonIsFree, lessonLocked, isTeaching, lessonOffersBloom, lessonSpares, openingDisplay, presentedLessonBeat, revealFor, showsBloomExample, suggestMove } from '../lessons/lessons.js';
 import type { Beat, Lesson } from '../lessons/lessons.js';
 import { LESSON_MASTERY_KEY, displayTier, encodeMastery, firstOf, firstsKnown, helloSeen, recordFirst, recordHello } from '../lessons/mastery.js';
 import type { ActionKind, LessonTier, Mastery, PowerKind } from '../lessons/mastery.js';
@@ -46,7 +46,8 @@ import { matchModeWord } from './desk-window.js';
 import type { DeskWindow } from './desk-window.js';
 import type { GlassSurface, IntelGuide, IntelTabId } from '../player/glass-surface.js';
 import { lightLessonRanks } from '../player/lesson-rank-light.js';
-import { leaveMs, stagedTakes, sumFor } from '../first-games/plan.js';
+import { stagedTakes, sumFor, supervise } from '../first-games/plan.js';
+import type { Leave } from '../first-games/plan.js';
 import { realWords, stagedWords } from '../first-games/words.js';
 import { stagedTurn } from '../lessons/staged.js';
 import { sum } from '../logic/tap-why.js';
@@ -73,6 +74,8 @@ export type LessonsHooks = {
   readonly faceDown: FaceDown | null;
   readonly banner: (text: string, tone?: "you" | "bot" | "big" | "calm") => void;
   readonly blitzMatch: boolean;
+  /** The bulb that answers on the board (bulb/mount.ts); null where it is not switched on. */
+  readonly bulb: import('../bulb/mount.js').Bulb | null;
   readonly board: BoardView;
   readonly busy: () => boolean;
   readonly campaignLevel: CampaignLevel | null;
@@ -162,8 +165,8 @@ export function mountLessons(app: LessonsHooks) {
   /** How long the player's last steps took, ms, and when the one now waiting began (levels 4-10 of the new start). */
   let pace: number[] = [];
   let stepAt = 0;
-  /** A staged game's step left to the player first, ms (first-games/plan.ts), and whether a wrong tap has asked for the light. */
-  let leave = 0;
+  /** A staged game's step left to the player first (first-games/plan.ts), and whether a wrong tap has asked for the light. */
+  let leave: Leave | null = null;
   let helped = false;
   /** The step the idle count was last started for (history length and phase of my turn). */
   let lessonIdleStep = '';
@@ -1018,11 +1021,22 @@ export function mountLessons(app: LessonsHooks) {
       locked && app.session?.state.phase === 'DRAW' && (target === 'deck' || target === 'discard') ? target : '');
   }
 
-  function fetchFirstGames(): void {
-    if (firstGamesAsked) return;
+  /** The first games' screen part (the light, the hand, the words), for the bulb: here now, or once it is fetched. */
+  const lessonScreen = (): Promise<FirstGames | null> => (firstGames ? Promise.resolve(firstGames) : fetchFirstGames().then(() => firstGames, () => null));
+  /** What the bulb asks a lesson: its level and the move it is about; null in every other match. */
+  function lessonForBulb(): { level: number; move: Action | null } | null {
+    const lesson = app.session ? lessonActive() : null;
+    return lesson && (lesson.script || lesson.quick) ? { level: lesson.level, move: suggestMove(lesson, app.session!.state) } : null;
+  }
+  /** The bulb's answer went away: the lesson paints its own light again. */
+  function lessonRepaint(): void { app.lessonShownKey = ''; if (app.session) render(); }
+
+  let fetchingFirst: Promise<void> | null = null;
+  function fetchFirstGames(): Promise<void> {
+    if (firstGamesAsked) return fetchingFirst ?? Promise.resolve();
     firstGamesAsked = true;
-    void import('../first-games/mount.js').then((m) => {
-      firstGames = m.mountFirstGames({ game: $('game'), svg: () => board.svg, lively: () => motionOn() && !app.settings.reduceMotion, knock: () => sound.illegal() });
+    return fetchingFirst = import('../first-games/mount.js').then((m) => {
+      firstGames = m.mountFirstGames({ game: $('game'), follow: (cut) => app.glassSurface?.follow(cut), lively: () => motionOn() && !app.settings.reduceMotion, knock: () => sound.illegal() });
       app.lessonShownKey = '';
       render();
     }, () => { firstGamesAsked = false; });
@@ -1035,7 +1049,7 @@ export function mountLessons(app: LessonsHooks) {
   function renderStagedGame(lesson: Lesson, st: State): void {
     const glass = app.glassSurface!;
     hideLessonPlate();
-    if (!firstGames) return fetchFirstGames();
+    if (!firstGames) return void fetchFirstGames();
     const waiting = !app.handSettled || lessonStageActive();
     if (app.pregameHold || app.openSheet || st.phase === 'GAME_OVER' || waiting) {
       publishLessonBeat(null);
@@ -1056,26 +1070,28 @@ export function mountLessons(app: LessonsHooks) {
     if (stepKey && stepKey !== lessonIdleStep) {
       lessonIdleStep = stepKey;
       const turn = stagedTurn(st, HUMAN);
-      leave = beat ? leaveMs({ level: lesson.level, id: beat.id, opening: turn === 0 && beat.id === 'draw', last: turn === lesson.script!.you.length - 1 }) : 0;
+      leave = beat ? supervise({ level: lesson.level, turn, id: beat.id }) : null;
       helped = false;
       lessonArmIdle();
     }
     if (!mine) lessonIdleStep = '';
-    // Left to the player: the lights stay on and nothing points, until a pause or a wrong tap asks for it.
-    const shown = mine && !!beat && (!leave || helped || app.lessonIdleStage > 0);
+    // Left to the player: the lights stay on; first the thing to touch glows, then the dark and the hand show it (or at
+    // once after a wrong tap).
+    const shown = mine && !!beat && (!leave || helped || app.lessonIdleStage >= 2);
+    const glows = shown || (mine && !!beat && app.lessonIdleStage >= 1);
     publishLessonBeat(beat, shown);
     const move = mine ? suggestMove(lesson, st) : null;
-    const lit = shown ? litTarget(beat!.lit, SMALL_HOMES) : { selectors: [] as string[], shape: 'none' as const };
+    const lit = glows ? litTarget(beat!.lit, SMALL_HOMES) : { selectors: [] as string[], shape: 'none' as const };
     app.lessonBreath?.sync(lit.selectors, lit.shape, lit.selectors.length > 0 && motionOn() && !app.settings.reduceMotion);
-    const words = stagedWords(lesson.level, st, mine ? beat?.id ?? null : null);
+    const words = stagedWords(lesson.level, st, mine ? beat?.id ?? null : null, helped || app.lessonIdleStage >= (leave ? 2 : 1));
     firstGames.show({
-      beat: shown ? beat : null, move, state: st, level: lesson.level, wake: app.lessonIdleStage, road: lesson.script!.road,
+      beat: shown ? beat : null, move, state: st, level: lesson.level, wake: app.lessonIdleStage,
       light: st.actor !== HUMAN ? 'theirs' : !mine ? 'settle' : shown && lit.selectors.length ? 'mine' : beat ? 'free' : 'settle', ...(words ? { say: words.text } : {}),
     });
     firstGames.words(words);
     // The display: hello until the first card, then a sum while there is one to do, then the score.
     const word = openingDisplay(lesson, st, app.lessonSeen) ?? (mine ? wrongSum ?? sumFor(move, st) : null);
-    const key = JSON.stringify(['staged', lesson.level, mine, beat?.id, shown, lit.selectors, word, app.settings.reduceMotion]);
+    const key = JSON.stringify(['staged', lesson.level, mine, beat?.id, shown, glows, lit.selectors, word, app.settings.reduceMotion]);
     if (key === app.lessonShownKey) return;
     app.lessonShownKey = key;
     app.smartCockpit?.quiet?.(true);
@@ -1097,6 +1113,7 @@ export function mountLessons(app: LessonsHooks) {
     const tap = tapOf(target as never, () => (Number.isFinite(pe.clientX) ? board.keyAtClient(pe.clientX, pe.clientY) : null));
     const beat = app.lessonBeatNow, move = suggestMove(lessonActive()!, app.session!.state);
     if (beat && stagedTakes(beat.lit, tap, app.session!.sel.card)) return false;
+    if (tap.t === 'card' && lessonSpares(lessonActive()!, app.session!.state).includes(tap.id)) return false; // any card nothing needs
     // The key is what is lit (it presses the recipe's own hidden button, `data-kind`); its cards do the same (app/input.ts).
     if (beat?.lit.t === 'bloom' && (target.closest('#smart-bloom-button, #moves button[data-kind]') || (tap.t === 'card' && move && 'cards' in move && move.cards.includes(tap.id)))) return false;
     if (tap.t === 'other' && !target.closest('button')) return false;
@@ -1113,6 +1130,7 @@ export function mountLessons(app: LessonsHooks) {
   }
 
   function renderLessonGuide(): void {
+    if (app.bulb?.on()) return; // the bulb's answer is up: the lesson stands still under it
     const lesson = lessonActive()!;
     const st = app.session!.state;
     const level = lesson.level;
@@ -1121,13 +1139,13 @@ export function mountLessons(app: LessonsHooks) {
     setData(document.documentElement, 'lesson', String(level));
     const bulb = document.getElementById('futa04-help-button');
     if (bulb) {
-      if (reveal === 1) bulb.style.setProperty('filter', 'brightness(0.45) saturate(0.6)', 'important');
+      if (reveal === 1 && !app.bulb) bulb.style.setProperty('filter', 'brightness(0.45) saturate(0.6)', 'important');
       else bulb.style.removeProperty('filter');
     }
     syncLessonPile(st);
     if (!app.glassSurface) return;
     if (lesson.script) return renderStagedGame(lesson, st);
-    if (lesson.quick) fetchFirstGames(); else firstGames?.clear();
+    if (lesson.quick) void fetchFirstGames(); else firstGames?.clear();
     // The header stays the menu and the logo; the words are chosen below.
     // `pregameHold`: the Who-starts ceremony owns the screen. A lesson (level 10 onwards, the only
     // levels that have both) must not paint its window or its light over the cards — the send-off
@@ -1257,7 +1275,9 @@ export function mountLessons(app: LessonsHooks) {
     if (lesson.quick && firstGames) {
       if (shown && mine && lit.selectors.length && (app.lessonIdleStage >= 2 || app.lessonEscalated)) firstGames.show({ beat: shown, move: suggestMove(lesson, st), state: st, level: lesson.level, light: 'hint', wake: Math.max(1, app.lessonIdleStage) });
       else firstGames.clear();
-      firstGames.words(mine ? realWords(lesson.level, st) : null);
+      firstGames.words(!mine ? null : realWords(lesson.level, st)
+        // the move is being shown: its reason comes with it, once for each idea (bulb/mount.ts)
+        ?? (shown && app.lessonIdleStage >= 2 ? app.bulb?.reason(st, app.session!.view, suggestMove(lesson, st)) ?? null : null));
     }
     // The lit thing keeps breathing for as long as the beat is live: a card, a pile, a key. A hex
     // already breathes on the board and the display is its own light, so neither is doubled.
@@ -1307,8 +1327,9 @@ export function mountLessons(app: LessonsHooks) {
   let onboardKey = '';
   function renderOnboardingGuide(v: View) {
     if (lessonActive()) return renderLessonGuide();
+    if (app.bulb?.on()) return;
     firstGames?.clear();
-    firstGames?.hush();
+    if (!app.bulb?.speaking()) firstGames?.hush();
     // Every other screen keeps its own chrome: the plate never shows outside a lesson.
     hideLessonPlate();
     app.lessonBreath?.clear();
@@ -1406,7 +1427,7 @@ export function mountLessons(app: LessonsHooks) {
   const INTEL_TAB_KEY = 'severgrow.intel.tab.v1';
   const lastIntelTab = (): IntelTabId => {
     const saved = store.get(INTEL_TAB_KEY);
-    return saved === 'tips' || saved === 'rules' ? saved : 'now';
+    return saved === 'rules' || (saved === 'tips' && !app.bulb) ? saved : 'now';
   };
 
   /** Match Intel's content: the public match record, plus this match's tips and the rule cards. */
@@ -1425,7 +1446,7 @@ export function mountLessons(app: LessonsHooks) {
   function openIntel(tab: IntelTabId, fullRules = false): void {
     if (!app.glassSurface || !app.session) return;
     const model = intelModel()!;
-    app.glassSurface.intel(model.data, { tab, labels: INTEL_TABS, howToHtml: sayHtml(howToReferenceHtml(app.session.state.config)), guide: model.guide, fullRules,
+    app.glassSurface.intel(model.data, { tab, labels: INTEL_TABS, ...(app.bulb ? { tabs: ['now', 'rules'] as const } : {}), howToHtml: sayHtml(howToReferenceHtml(app.session.state.config)), guide: model.guide, fullRules,
       onTab: (next) => store.set(INTEL_TAB_KEY, next) });
     app.intelState=app.session.state;
     $('futa04-help-button').setAttribute('aria-expanded','true');
@@ -1687,7 +1708,7 @@ export function mountLessons(app: LessonsHooks) {
   }
   return {
     resetLessonRepeat, hideLessonPlate, lessonActive, updateFuta04Help, resetLessonRuntime, placeLessonPlate,
-    toggleMatchIntel, saveLessonMeta, startLessonStage, saveLessonMastery, lessonOpponentCueOwnsDisplay,
+    toggleMatchIntel, lessonScreen, lessonForBulb, lessonRepaint, saveLessonMeta, startLessonStage, saveLessonMastery, lessonOpponentCueOwnsDisplay,
     renderHud, lessonStageActive, renderLessonGuide, note, renderOnboardingGuide, renderGuide, intelModel,
     bloomsShown, canRepeatLesson, discardEndsTurn, LESSON_REPEAT_LABEL, lessonCtx, paintLessonRepeatCue,
     openHowToReference, openAllRules, toggleLessonRepeat,

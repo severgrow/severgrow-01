@@ -104,7 +104,8 @@ describe('the board wears it', () => {
     expect(blast).toBeGreaterThan(bloom);
     const rule = cockpit.slice(blast, cockpit.indexOf('}', blast));
     expect(rule).toMatch(/fill:var\(--cue-well-take,/);
-    expect(rule).toMatch(/stroke:var\(--cue-rim-take,/);
+    // (the corner brackets are its shape: a rim as well was a second, red outline; owner, 2026-12-31)
+    expect(rule).toMatch(/stroke:none/);
   });
   it('a Blast carried over a tile marks it the same way as one hovered with a mouse', () => {
     // (a phone has no hover: its only preview is the drag, and that showed the Bloom's aqua)
@@ -114,8 +115,7 @@ describe('the board wears it', () => {
   it('legal tiles, the chosen tile and previews take their fill and rim from the gradients', () => {
     for (const kind of ['grow', 'strengthen', 'bloom']) expect(cockpit).toMatch(new RegExp(`\\.target\\.kind-${kind} \\{[^}]*fill:var\\(--cue-well-${kind},[^}]*stroke:var\\(--cue-rim-${kind},`));
     expect(cockpit).toMatch(/\.target:is\(\.kind-replace,\.kind-fruit\) \{[^}]*fill:var\(--cue-well-take,[^}]*stroke:var\(--cue-rim-take,/);
-    expect(cockpit).toMatch(/:is\(\.selected,\.ghost-tile\):is\(\.kind-replace,\.kind-fruit\) \{[^}]*fill:var\(--cue-well-take,[^}]*stroke:var\(--cue-rim-take,/);
-    expect(cockpit).toMatch(/:is\(\.will-cut,\.blast-affected\) \{[^}]*fill:var\(--cue-well-take,/);
+    expect(cockpit).toMatch(/:is\(\.selected,\.ghost-tile\):is\(\.kind-replace,\.kind-fruit\) \{[^}]*fill:var\(--cue-well-take,[^}]*stroke:none/);
   });
   it('the tiles painted for a Bloom wear the same light as the legal tiles they grow out of', () => {
     const painted = /html\.futa04-information #board \.l-draw \.ghost-tile \{[^}]*\}/.exec(cockpit)![0];

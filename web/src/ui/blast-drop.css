@@ -1,0 +1,14 @@
+/* The Blast's drop (ui/blast-drop.ts). Light and shadow only: no outline, no blur, nothing left behind. */
+.blast-drop { position:fixed; width:0; height:0; z-index:4; pointer-events:none; }
+.blast-drop > * { position:absolute; left:0; top:0; }
+.blast-bombs { width:0; height:0; }
+.blast-bomb {
+  position:absolute; background-size:contain; background-position:center; background-repeat:no-repeat;
+  border-radius:calc(var(--r) * .12); box-shadow:0 calc(var(--r) * .05) calc(var(--r) * .12) rgba(5,3,2,.5);
+}
+.blast-shade { width:calc(var(--r) * 2.4); height:calc(var(--r) * 1.9); margin:calc(var(--r) * -.75) 0 0 calc(var(--r) * -1.2); background:radial-gradient(closest-side,rgba(4,2,1,.95),rgba(4,2,1,.55) 45%,rgba(4,2,1,0)); }
+.blast-light { width:calc(var(--r) * 7); height:calc(var(--r) * 7); margin:calc(var(--r) * -3.5) 0 0 calc(var(--r) * -3.5); background:radial-gradient(closest-side,rgba(255,240,214,1),rgba(255,206,138,.86) 14%,rgba(240,132,58,.42) 34%,rgba(214,84,36,.12) 64%,rgba(200,70,30,0)); }
+/* air pushed outward: a soft band of light, not a drawn circle */
+.blast-wave { width:calc(var(--r) * 8); height:calc(var(--r) * 8); margin:calc(var(--r) * -4) 0 0 calc(var(--r) * -4); background:radial-gradient(closest-side,rgba(250,231,200,0) 62%,rgba(250,231,200,.3) 84%,rgba(250,231,200,0)); }
+/* the room's light going down while they hang: the lamp stays on the middle of the table */
+.blast-dark { position:fixed; inset:0; z-index:3; pointer-events:none; opacity:0; background:radial-gradient(ellipse 70% 60% at 50% 45%,rgba(9,7,6,.2),rgba(9,7,6,.62)); }

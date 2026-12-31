@@ -144,14 +144,14 @@ export class MusicPlayer {
     this.chain.warm.frequency.setTargetAtTime(on ? MUSIC.calmHz : MUSIC.openHz, ctx.currentTime, MUSIC.calmSeconds);
   }
 
-  /** A cut: step back for `ms`, then return. */
-  duck(ms: number): void {
+  /** A cut: step back for `ms`, then return. `to`: how far back (a Blast's silence goes further). */
+  duck(ms: number, to: number = MUSIC.duckTo): void {
     const ctx = this.ctx;
     if (!ctx || !this.chain || !this.running || !(ms > 0)) return;
     const g = this.chain.duck.gain;
     const now = ctx.currentTime;
     g.cancelScheduledValues(now);
-    g.setTargetAtTime(MUSIC.duckTo, now, MUSIC.duckIn);
+    g.setTargetAtTime(to, now, MUSIC.duckIn);
     g.setTargetAtTime(1, now + ms / 1000, MUSIC.duckOut);
     this.duckedUntil = now + ms / 1000;
   }

@@ -120,9 +120,15 @@ describe('motion tokens', () => {
       /** Big and Huge cuts ripple slower, one ring every 80 / 96 ms (Small and Severe keep `ripple`). */
       rippleBig: 80,
       rippleHuge: 96,
-      /** Blast: tiles fall one ring every 64 ms (was 36), and it may hold up to 1.5 s for the biggest. */
-      blastRing: 64,
-      blastMax: 1500,
+      // OWNER CHANGED THE VALUES (2026-12-31: "blast feels too fast -- should have more waiting time and drop typa
+      // thing --- nothing too crazy but heavier impact feel"): the Bombs rise, hang and drop before anything
+      // falls; a ring every 84 ms (was 64), up to 1.9 s for the biggest (was 1.5).
+      blastLift: 170,
+      blastHang: 330,
+      blastDrop: 130,
+      blastStop: 110,
+      blastRing: 84,
+      blastMax: 1900,
       /** The opponent's moves play 10% slower than mine: same weight, easier to follow. */
       opponentPace: 1.1,
     });

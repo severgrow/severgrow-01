@@ -6,9 +6,10 @@
 // `app` carries main.ts's functions and getters (setters where these write) for its live state;
 // nothing here keeps a copy.
 import { labelPlayKeys } from './play-keys.js';
+import { botSeed } from '../../../src/bots/levels.js';
 import type { BotLevel, Level } from '../../../src/bots/levels.js';
 import type { CampaignLevel } from '../../../src/campaign/index.js';
-import type { RulesConfig, State } from '../../../src/engine/index.js';
+import type { Action, RulesConfig, State } from '../../../src/engine/index.js';
 import type { BlitzPractice } from '../blitz/practice.js';
 import type { Lesson } from '../lessons/lessons.js';
 import type { DifficultyId } from '../logic/difficulty.js';
@@ -19,6 +20,9 @@ import { mountTutorialGate } from '../logic/tutorial-gate.js';
 import type { TutorialGate } from '../logic/tutorial-gate.js';
 import type { OutcomeLight } from '../player/atmosphere.js';
 import type { GlassSurface } from '../player/glass-surface.js';
+import { bulbOnRoute } from '../switches.js';
+import { askBulb } from '../ui/botClient.js';
+import type { FaceDown } from '../face-down/index.js';
 import type { BoardView } from '../ui/board.js';
 import type { Sound } from '../ui/sound.js';
 import { $, HUMAN, store } from './shared.js';
@@ -52,6 +56,7 @@ export type EnhancementsHooks = {
   readonly lessonActive: () => Lesson | null;
   lessonBreath: ReturnType<typeof import('../player/lesson-breath.js').mountLessonBreath> | null;
   readonly myTurn: () => boolean;
+  readonly faceDown: FaceDown | null;
   readonly onboardingActive: () => boolean;
   readonly onTutorialBlocked: () => void;
   outcomeLight: OutcomeLight | null;
@@ -71,6 +76,11 @@ export type EnhancementsHooks = {
   readonly startGame: (seed: number, level?: BotLevel, watch?: { level: Level; pause: number; } | null, campaign?: CampaignLevel | null, difficulty?: DifficultyId | null, tutorial?: boolean, blitzStart?: { config: CampaignLevel["config"]; map: number; } | null) => Promise<void>;
   thumbMod: { side: (w: number, h: number) => 'right' | 'left' | null; cockpit: () => 'left' | 'right'; tip: (t: string | null, thumbOn: boolean) => void } | null;
   readonly toggleMatchIntel: () => void;
+  bulb: import('../bulb/mount.js').Bulb | null;
+  readonly bulbMode: () => 'moves' | 'rules' | 'off';
+  readonly lessonScreen: () => Promise<import('../first-games/mount.js').FirstGames | null>;
+  readonly lessonForBulb: () => { level: number; move: Action | null } | null;
+  readonly lessonRepaint: () => void;
   turnGuide: import('../player/turn-guide.js').TurnGuide | null;
   tutorialGate: TutorialGate | null;
   readonly tutorialTapAnywhere: () => void;
@@ -82,6 +92,7 @@ export function mountEnhancements(app: EnhancementsHooks) {
     applyLayout, blitzTimeoutTurn, blocking, board, busy, lessonActive, myTurn,
     onboardingActive, onTutorialBlocked, placeLessonPlate, randomSeed, render, renderLevelGrid,
     scheduleBot, sheet, sound, startBlitzMatch, startGame, toggleMatchIntel, tutorialTapAnywhere,
+    bulbMode, lessonScreen, lessonForBulb, lessonRepaint,
   } = app;
 
   /** Start a download now and await it later: its failure still throws where it is awaited. */
@@ -99,6 +110,7 @@ export function mountEnhancements(app: EnhancementsHooks) {
         import('../player/atmosphere.js'), import('../player/information.js'), import('../player/cards.js'),
         import('../player/glass-surface.js'), import('../player/help.js'), import('../player/smart-cockpit.js'),
         import('../player/lesson-breath.js'), import('../player/turn-guide.js'),
+        bulbOnRoute() ? import('../bulb/mount.js') : null,
       ])) : null;
     const playerParts = (typeof __CHANNEL__ !== 'undefined' && (__CHANNEL__ === 'test' || __CHANNEL__ === 'futa04' || __CHANNEL__ === 'futa-test' || __CHANNEL__ === 'futa05'))
       ? {
@@ -198,7 +210,7 @@ export function mountEnhancements(app: EnhancementsHooks) {
     await Promise.all(loads);
     if (presentation) {
       // Fetched with everything else at the top; mounted here, in their unchanged order.
-      const [atmosphere,information,cards,glass,help,cockpit,breath,turnGuideModule] = await presentation;
+      const [atmosphere,information,cards,glass,help,cockpit,breath,turnGuideModule,bulbModule] = await presentation;
       app.outcomeLight = atmosphere.mountAtmosphere();
       information.mountInformation();
       cards.mountCards();
@@ -212,7 +224,10 @@ export function mountEnhancements(app: EnhancementsHooks) {
         isPaintDragging: () => !!app.draw.ptr || app.draw.shape.length > 0,
       });
       // The bulb is Match Intel, always (owner, 2026-11-11: "match intel stays match intel").
-      app.futa04Help = help.mountHelp({ sheet, onBulb: () => toggleMatchIntel() });
+      app.futa04Help = help.mountHelp({ sheet, onBulb: () => {
+        // an open window closes; the old Tutorial's bulb stays what it was
+        if (app.bulb && !app.glassSurface?.isOpen() && !app.coach.tutorial) app.bulb.tap(); else toggleMatchIntel();
+      } });
       // The Intel key exists only now: announce its key (I) with the others (play-keys.ts).
       labelPlayKeys();
       // THE TURN GUIDE (owner, 2026-11-11): "?" in the context key for everyone, every turn; pressed, it
@@ -236,7 +251,24 @@ export function mountEnhancements(app: EnhancementsHooks) {
       });
       app.smartCockpit = cockpit.mountSmartCockpit({
         heldMove: () => app.session ? heldMoveSign(app.session.view.phase, app.session.sel, app.session.view.hand.find((c) => c.id === app.session!.sel.card)?.suit === null) : null,
-        guide: { available: () => !!app.turnGuide?.available(), on: () => !!app.turnGuide?.on(), toggle: () => app.turnGuide?.toggle(), label: turnGuideModule.TURN_GUIDE_LABEL },
+        // the bulb took over what "?" did: the key then shows only when there is something to do
+        ...(bulbModule ? {} : { guide: { available: () => !!app.turnGuide?.available(), on: () => !!app.turnGuide?.on(), toggle: () => app.turnGuide?.toggle(), label: turnGuideModule.TURN_GUIDE_LABEL } }),
+      });
+      if (bulbModule) app.bulb = bulbModule.mountBulb($<HTMLButtonElement>('futa04-help-button'), {
+        position: () => {
+          const s = app.session;
+          if (!s || $('game').hidden || s.state.phase === 'GAME_OVER' || app.watching || app.pregameHold) return null;
+          const mine = myTurn() && !busy() && !blocking();
+          return { state: s.state, view: s.view, legal: mine ? s.legal : [], mine };
+        },
+        mode: bulbMode, lesson: lessonForBulb, screen: lessonScreen, repaint: lessonRepaint, store,
+        card: () => app.session?.sel?.card ?? null,
+        ask: (view, card) => askBulb(view, botSeed(view.turnNumber + 1, 8, view.turnNumber, view.hand.length), card),
+        light: (selectors, stepKey) => {
+          if (!selectors.length) { if (app.glassSurface?.mode() === 'tutorial') app.glassSurface.hide(); return; }
+          app.glassSurface?.tutorial('', 0, selectors, { shape: 'hex', lesson: true, inCockpit: true, tier: 'guide', stepKey, reduceMotion: app.settings.reduceMotion, arrow: false });
+        },
+        rules: () => { if (app.bulb && !app.faceDown?.help()) toggleMatchIntel(); },
       });
       app.lessonBreath = breath.mountLessonBreath();
       app.layoutKey = '';

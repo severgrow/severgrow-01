@@ -6,11 +6,11 @@ import { apply, coordKey, legalActions, viewFor } from '../../src/engine/index.j
 import type { Action, Event, State } from '../../src/engine/index.js';
 import { COURSE } from '../src/lessons/course.js';
 import { FIRST_COURSE, FIRST_GAMES } from '../src/lessons/first-games.js';
-import { graduates, isTeaching, lessonBeat, lessonFor, lessonLegal, lessonLocked, lessonOpening, lessonTakes, suggestMove, teachingLessons } from '../src/lessons/lessons.js';
+import { graduates, isTeaching, lessonBeat, lessonFor, lessonLegal, lessonLocked, lessonOpening, lessonSpares, lessonTakes, suggestMove, teachingLessons } from '../src/lessons/lessons.js';
 import type { BeatCtx, Lesson } from '../src/lessons/lessons.js';
 import { lessonOpponentAction } from '../src/lessons/opponent.js';
 import { FLUENT_MS, IDLE_STEPS_MS, createIdleWatch, paceSteps, stagedSteps } from '../src/lessons/idle.js';
-import { gestureFor, goesTo, handWait, leaveMs, stagedTakes, sumFor } from '../src/first-games/plan.js';
+import { gestureFor, goesTo, handWait, stagedTakes, stepOf, sumFor, supervise } from '../src/first-games/plan.js';
 import { mountSay, readMs, sayPlace, saysAt } from '../src/first-games/say.js';
 import { realWords, stagedWords } from '../src/first-games/words.js';
 import { FIRST_WORDS } from '../../src/strings.js';
@@ -63,13 +63,22 @@ describe('the switch', () => {
 });
 
 describe('one move at a time', () => {
-  for (const n of [1, 2, 3]) it(`game ${n}: the only move on offer is the written one, and it is a legal one`, () => {
+  for (const n of [1, 2, 3]) it(`game ${n}: the only move on offer is the written one, and it is a legal one; what to throw is the player's own choice once they know how`, () => {
     const lesson = game(n);
     let s = lessonOpening(lesson);
     while (s.phase !== 'GAME_OVER') {
       if (s.actor === 0) {
         const all = legalActions(viewFor(s, 0));
         const open = all.filter((a) => lessonTakes(lesson, s, a));
+        if (s.phase === 'DISCARD' && n > 1) {
+          // (owner, 2026-12-31: "less and less supervision": any card the game does not need later may go)
+          expect(new Set(open.map((a) => (a as { card: number }).card))).toEqual(new Set(lessonSpares(lesson, s)));
+          expect(open.length).toBeGreaterThan(1);
+          expect(lessonLegal(lesson, s)).toHaveLength(1);
+          expect(open).toContainEqual(lessonLegal(lesson, s)[0]);
+          s = apply(s, lessonLegal(lesson, s)[0]!);
+          continue;
+        }
         // (a row's three cards may lie on their three tiles in any order: one move to the player, any way round)
         expect(new Set(open.map((a) => (a.t === 'Bloom' ? `Bloom ${[...a.cards].sort()} ${a.hexes.map(coordKey).sort()}` : JSON.stringify(a)))).size).toBe(1);
         expect(lessonLegal(lesson, s)).toHaveLength(1);
@@ -77,6 +86,19 @@ describe('one move at a time', () => {
         expect(lessonLocked(lesson, s)).toBe(true);
         s = apply(s, open.at(-1)!);
       } else s = apply(s, lessonOpponentAction(lesson, s));
+    }
+  });
+  it('whatever the player throws, the game goes on as written and is won the same way', () => {
+    for (const n of [2, 3]) for (const pick of [0, 1, -1]) {
+      const lesson = game(n);
+      let s = lessonOpening(lesson);
+      while (s.phase !== 'GAME_OVER') {
+        const spare = s.actor === 0 && s.phase === 'DISCARD' ? lessonSpares(lesson, s).at(pick) ?? lessonSpares(lesson, s)[0] : undefined;
+        const a = spare === undefined ? stagedMove(lesson.script!, s) : { t: 'Discard' as const, card: spare };
+        expect(a, `game ${n}, throwing ${pick}`).not.toBeNull();
+        s = apply(s, a!);
+      }
+      expect(s.result).toMatchObject(n === 2 ? { winner: 0, reason: 'deck_exhaustion', scores: [6, 1] } : { winner: 0, reason: 'strangle' });
     }
   });
   it('knows its place from the match alone: a position saved and read back has the same next move', () => {
@@ -128,6 +150,13 @@ describe('no sentence window', () => {
   });
 });
 
+describe('from scratch', () => {
+  it('every game starts with two homes and nothing else, and is quick: three, four and five turns', () => {
+    for (const n of [1, 2, 3]) expect(Object.values(lessonOpening(game(n)).board).filter((t) => t && !t.root), `game ${n}`).toEqual([]);
+    expect([1, 2, 3].map((n) => play(game(n)).shots.filter((x) => x.by === 0 && x.a.t === 'Draw').length)).toEqual([3, 4, 5]);
+  });
+});
+
 describe('game 1: grow', () => {
   it('four cards, three turns, and the third 7 closes all three sides of their home over their own tiles', () => {
     const { end, shots } = play(game(1));
@@ -145,22 +174,17 @@ describe('game 1: grow', () => {
 });
 
 describe('game 2: cut', () => {
-  it('gold, the first loss, the first Cut, the Bomb, the Bloom, a Grow in the same turn, and a win on points from behind', () => {
+  it('gold, one tile taken and three fall with it, a Bomb for the 9 no card beats, a Bloom in the same turn, a win on points', () => {
     const { end, shots } = play(game(2));
-    const open = lessonOpening(game(2));
-    expect(open.hands[0]).toHaveLength(5);
-    expect(land(open, 0)).toBeLessThan(land(open, 1));
-    const after = shots.map((x) => `${x.by}${x.a.t} ${x.land.join(':')}`);
-    expect(after).toContain('0Sprout 6:7');
-    const loss = shots.find((x) => x.by === 1 && cut(x.events) > 0)!;
-    expect(loss.land).toEqual([3, 8]);
-    const mine = shots.filter((x) => x.by === 0 && cut(x.events) > 0);
-    expect(mine.map((x) => x.a.t)).toEqual(['Sprout', 'PlayFruit']);
-    expect(mine.map((x) => cut(x.events))).toEqual([2, 4]);
-    expect(shots.filter((x) => x.a.t === 'Bloom')).toHaveLength(1);
-    expect(end.result).toMatchObject({ winner: 0, reason: 'deck_exhaustion', scores: [9, 2] });
-    const bloom = shots.findIndex((x) => x.a.t === 'Bloom');
-    expect(shots[bloom + 1]).toMatchObject({ by: 0, a: { t: 'Sprout' } });
+    expect(lessonOpening(game(2)).hands[0]).toHaveLength(5);
+    // the 7 on the gold is worth two
+    expect(shots.filter((x) => x.by === 0 && x.a.t === 'Sprout').map((x) => x.land[0])).toEqual([1, 3, 4]);
+    const cuts = shots.filter((x) => cut(x.events) > 0);
+    expect(cuts.map((x) => [x.by, x.a.t, cut(x.events)])).toEqual([[0, 'Sprout', 3]]);
+    expect(cuts[0]!.land).toEqual([4, 0]);
+    const last = shots.filter((x) => x.by === 0 && x.a.t !== 'EndAct').slice(-3).map((x) => x.a.t);
+    expect(last).toEqual(['PlayFruit', 'Bloom', 'Discard']);
+    expect(end.result).toMatchObject({ winner: 0, reason: 'deck_exhaustion', scores: [6, 1] });
     expect(turns(end)).toBe(4);
   });
 });
@@ -173,17 +197,20 @@ describe('game 3: plan', () => {
     const turned = (k: string): string => k.split(',').map((n) => String(-Number(n) || 0)).join(',');
     for (const k of rock) expect(rock).toContain(turned(k));
     expect(s.terrain['0,0']).toBe('rich');
-    expect(game(3).script!.road!.at(1)).toBe('0,0');
   });
-  it('behind on land all the way; then a Blast and a Bloom in one turn, and a knock-out', () => {
+  it('a stronger card on my own tile, their thrown card in a row; then a Blast and a Bloom in one turn from behind, and a knock-out', () => {
     const { end, shots } = play(game(3));
     expect(end.result).toMatchObject({ winner: 0, reason: 'strangle' });
-    expect(turns(end)).toBe(2);
-    expect(shots.some((x) => x.by === 0 && x.a.t === 'Draw' && x.a.from === 'discard')).toBe(true);
-    const blast = shots.findIndex((x) => x.a.t === 'MegaBomb');
-    expect(shots.slice(0, blast).every((x) => x.land[0] < x.land[1])).toBe(true);
+    expect(turns(end)).toBe(4);
+    const mine = shots.filter((x) => x.by === 0);
+    expect(mine.filter((x) => x.events.some((e) => e.t === 'Strengthen'))).toHaveLength(1);
+    const taken = mine.findIndex((x) => x.a.t === 'Draw' && x.a.from === 'discard');
+    expect(mine[taken + 1]!.a.t).toBe('Bloom');
+    const blast = shots.findIndex((x) => x.a.t === 'MegaBomb'), before = shots[blast - 1]!.land;
+    expect(before[0]).toBeLessThan(before[1]);
     expect(shots[blast]!.land).toEqual([6, 0]);
     expect(shots[blast + 1]!.a.t).toBe('Bloom');
+    expect(shots[blast + 1]!.land).toEqual([9, 0]);
   });
 });
 
@@ -211,7 +238,7 @@ describe('the hand of dots', () => {
     let s = lessonOpening(game(2));
     const sums: string[] = [];
     for (const { by, a } of shots) { if (by === 0) { const x = sumFor(a, s); if (x) sums.push(x); } s = apply(s, a); }
-    expect(sums).toEqual(['8 > 3', '7 > 5']);
+    expect(sums).toEqual(['8 > 4']);
   });
   it('only the lit thing takes a tap, or the card already held', () => {
     expect(stagedTakes({ t: 'deck' }, { t: 'deck' }, null)).toBe(true);
@@ -265,25 +292,31 @@ describe('levels 4-10 keep the player\'s pace', () => {
 });
 
 /** Every line a staged game says, in order, as a player who follows the light meets them. */
-const saidIn = (n: number): string[] => {
+const saidIn = (n: number, waited: boolean): string[] => {
   const lesson = game(n), out: string[] = [];
   const ctx: BeatCtx = { card: null, placing: null, throwPending: null, seen: new Set(), powerSeen: new Set(), firsts: new Set() };
   let s = lessonOpening(lesson), last = '';
   const note = (id: string | undefined): void => { if (id && id !== last) out.push(last = id); };
   while (s.phase !== 'GAME_OVER') {
     const mine = s.actor === 0;
-    note(stagedWords(n, s, mine ? lessonBeat(lesson, s, ctx)?.id ?? null : null)?.id);
+    note(stagedWords(n, s, mine ? lessonBeat(lesson, s, ctx)?.id ?? null : null, waited)?.id);
     s = apply(s, mine ? suggestMove(lesson, s)! : lessonOpponentAction(lesson, s));
   }
   return out;
 };
 
 describe('the words that pop up', () => {
-  it('each idea once, in the game that shows it', () => {
-    expect(saidIn(1)).toEqual(['aim', 'grow', 'toss', 'bloom']);
-    expect(saidIn(2)).toEqual(['gold', 'fell', 'take', 'bomb', 'points', 'extra']);
-    expect(saidIn(3)).toEqual(['rock', 'strong', 'pile', 'row', 'blast', 'finish']);
-    const all = [1, 2, 3].flatMap(saidIn);
+  // (owner, 2026-12-31: "text from lessons can be used during idles messages or occasional info etc but sparingly and smart")
+  it('sparingly: a player who does not wait meets only what no picture can say, two to five lines a game', () => {
+    expect(saidIn(1, false)).toEqual(['aim', 'bloom']);
+    expect(saidIn(2, false)).toEqual(['gold', 'fell', 'points']);
+    expect(saidIn(3, false)).toEqual(['strong', 'pile', 'row', 'blast']);
+  });
+  it('and a player who waits, or taps the wrong thing, meets each idea once, in the game that shows it', () => {
+    expect(saidIn(1, true)).toEqual(['aim', 'grow', 'toss', 'bloom']);
+    expect(saidIn(2, true)).toEqual(['gold', 'take', 'fell', 'points', 'bomb', 'extra']);
+    expect(saidIn(3, true)).toEqual(['rock', 'strong', 'pile', 'row', 'blast', 'finish']);
+    const all = [1, 2, 3].flatMap((n) => saidIn(n, true));
     expect(new Set(all).size).toBe(all.length);
     expect(Object.keys(FIRST_WORDS).sort()).toEqual([...all, 'free'].sort());
   });
@@ -299,8 +332,9 @@ describe('the words that pop up', () => {
   it('the line stays through the tap on the card and the tap on its tile', () => {
     let s = lessonOpening(game(1));
     s = apply(s, suggestMove(game(1), s)!);
-    expect(stagedWords(1, s, 'pick:62')?.id).toBe('grow');
-    expect(stagedWords(1, s, 'tile:-1,1')?.id).toBe('grow');
+    expect(stagedWords(1, s, 'pick:62', true)?.id).toBe('grow');
+    expect(stagedWords(1, s, 'tile:-1,1', true)?.id).toBe('grow');
+    expect(stagedWords(1, s, 'pick:62', false)).toBeNull();
   });
   it('after the three games only one line is left, at the start of level 4', () => {
     const mine = (n: number): State => { let s = lessonOpening(game(n)); while (s.actor !== 0) s = apply(s, lessonOpponentAction(game(n), s)); return s; };
@@ -323,10 +357,16 @@ describe('the words that pop up', () => {
     expect(tiny.small).toBe(true);
     expect(tiny.x - tiny.width / 2).toBeGreaterThan(50);
     expect(tiny.x + tiny.width / 2).toBeLessThan(257);
-    // (a computer: the header's own line, level with the menu key and the mark)
-    const desk = sayPlace({ screen: { w: 1440, h: 900 }, wrap: box(52, 35, 719, 833), menu: box(6, 0, 61, 55), brand: box(1334, 14, 1420, 41), led: box(777, 550, 901, 605), top: 104 });
-    expect(saysAt({ ...desk, height: 28 })).toBeGreaterThan(24);
-    expect(saysAt({ ...desk, height: 28 })).toBeLessThan(34);
+    // (a computer: just over the hand, between the display and the piles; owner, 2026-12-31, "closer to eyes")
+    const at = { screen: { w: 1920, h: 1000 }, wrap: box(60, 30, 990, 980), menu: box(6, 0, 61, 55), brand: box(1800, 14, 1900, 41), led: box(1030, 565, 1180, 630), deck: box(1450, 560, 1540, 690), pile: box(1555, 560, 1645, 690), hand: box(1120, 740, 1660, 960), top: 70 };
+    const desk = sayPlace(at);
+    expect(desk).toEqual({ x: 1315, top: 560, board: 740, width: 250, small: false });
+    // the Bloom key stands in that gap, or the gap is narrow: over the display and the piles
+    const over = { x: 1337.5, top: 464, board: 560, width: 460, small: false };
+    expect(sayPlace({ ...at, key: box(1240, 560, 1400, 700) })).toEqual(over);
+    expect(sayPlace({ ...at, led: box(1030, 565, 1320, 630) })).toEqual(over);
+    // tools on the other side
+    expect(sayPlace({ ...at, led: box(1500, 565, 1645, 630), deck: box(1030, 560, 1120, 690), pile: box(1135, 560, 1225, 690) })).toMatchObject({ x: 1362.5, board: 740 });
     // (a new board can be wider than what is drawn on it: the display beside it still counts as beside)
     expect(sayPlace({ screen: { w: 844, h: 390 }, wrap: box(2, 8, 500, 382), edge: 421, menu: box(6, 0, 50, 44), brand: box(781, 16, 838, 34), led: box(468, 113, 560, 157), deck: box(632, 90, 695, 205), top: 17 }).x).toBeGreaterThan(560);
   });
@@ -344,7 +384,7 @@ describe('every rule', () => {
       let s = lessonOpening(game(n)); const out: string[] = [];
       while (s.phase !== 'GAME_OVER') {
         const a = stagedMove(game(n).script!, s)!;
-        if (a.t === 'Bloom') out.push(new Set(a.cards.map((id) => s.hands[0].find((c) => c.id === id)!.rank)).size === 1 ? 'same' : 'row');
+        if (a.t === 'Bloom' && s.actor === 0) out.push(new Set(a.cards.map((id) => s.hands[0].find((c) => c.id === id)!.rank)).size === 1 ? 'same' : 'row');
         s = apply(s, a);
       }
       return out;
@@ -361,16 +401,38 @@ describe('the lights', () => {
     const grow = apply(s, suggestMove(game(1), s)!), m = suggestMove(game(1), grow)!;
     expect(goesTo({ t: 'card', id: (m as { card: number }).card }, m)).toEqual(['#board .hex-cell[data-key="-1,1"]']);
   });
-  it('a game opens lit; games 1 and 2 light every step at once; game 3 leaves the known ones to the player first', () => {
-    expect(leaveMs({ level: 1, id: 'draw', opening: true, last: false })).toBeGreaterThan(1000);
-    for (const level of [1, 2]) for (const id of ['draw', 'pick:1', 'throw:1', 'bloom']) expect(leaveMs({ level, id, opening: false, last: true })).toBe(0);
-    expect(leaveMs({ level: 3, id: 'pick:1', opening: false, last: false })).toBe(0);
-    expect(leaveMs({ level: 3, id: 'draw', opening: false, last: false })).toBeGreaterThan(1000);
-    const finish = leaveMs({ level: 3, id: 'bloom', opening: false, last: true });
-    expect(finish).toBeGreaterThan(3000);
-    expect(finish).toBeLessThan(IDLE_STEPS_MS[1]);
-    expect(stagedSteps(0)).toEqual(IDLE_STEPS_MS);
-    expect(stagedSteps(finish)[0]).toBe(finish);
+  it('less and less supervision: what is new is shown at once, what is known is left to the player, longer in each game', () => {
+    expect(supervise({ level: 1, turn: 0, id: 'draw' })!.show).toBeGreaterThan(1000);
+    for (const id of ['pick:1', 'tile:0,0', 'throw:1', 'throw-pile']) expect(supervise({ level: 1, turn: 0, id }), id).toBeNull();
+    for (const [level, turn, id] of [[1, 2, 'bloom'], [2, 2, 'pick:4'], [2, 3, 'bomb-card'], [3, 2, 'can-win:4'], [3, 3, 'pile'], [3, 3, 'bloom-tiles'], [3, 4, 'blast']] as const)
+      expect(supervise({ level, turn, id }), `${level} ${id}`).toBeNull();
+    const known = [1, 2, 3].map((level) => supervise({ level, turn: 1, id: 'draw' })!);
+    for (const k of known) expect(k.glow).toBeLessThan(k.show);
+    for (const f of ['glow', 'show'] as const) { expect(known[0]![f]).toBeLessThan(known[1]![f]); expect(known[1]![f]).toBeLessThan(known[2]![f]); }
+    expect(known[2]!.show).toBeLessThan(IDLE_STEPS_MS[1]);
+    // the card is in the hand already: where it goes glows at once
+    expect(supervise({ level: 3, turn: 1, id: 'tile:0,0' })!.glow).toBe(1);
+    expect(stepOf('tile:0,0')).toBe('pick');
+    expect(stagedSteps(null)[0]).toBeLessThan(IDLE_STEPS_MS[0]);
+    expect(stagedSteps(known[2]!).slice(0, 2)).toEqual([known[2]!.glow, known[2]!.show]);
+  });
+  it('every move is shown at once the first time it is met, and only then', () => {
+    const met = new Set<string>();
+    for (const n of [1, 2, 3]) {
+      let s = lessonOpening(game(n));
+      while (s.phase !== 'GAME_OVER') {
+        const a = stagedMove(game(n).script!, s)!;
+        if (s.actor === 0 && a.t !== 'EndAct') {
+          const next = apply(s, a), took = (next.history ?? []).slice((s.history ?? []).length).map((e) => e.t);
+          const kind = a.t === 'Draw' ? `Draw ${a.from}` : a.t === 'Sprout' ? (took.includes('Overgrow') ? 'take' : took.includes('Strengthen') ? 'stronger' : 'grow') : a.t === 'Bloom' ? `Bloom ${new Set(a.cards.map((id) => s.hands[0].find((c) => c.id === id)!.rank)).size}` : a.t;
+          const id = { Draw: a.t === 'Draw' && a.from === 'discard' ? 'pile' : 'draw', Sprout: 'pick', Discard: 'throw', Bloom: 'bloom', PlayFruit: 'bomb-card', MegaBomb: 'blast' }[a.t as 'Draw'];
+          const t = turns(s), lead = supervise({ level: n, turn: t, id });
+          if (id !== 'draw' && !(n === 1 && t === 0)) expect(lead === null, `game ${n}, turn ${t + 1}: ${kind}`).toBe(!met.has(kind));
+          met.add(kind);
+        }
+        s = apply(s, a);
+      }
+    }
   });
 });
 

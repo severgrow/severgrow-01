@@ -19,7 +19,7 @@ import type { BoardPlace, FinalPosition } from '../win-scene/final-board.js';
 import { foldHome, warmFold, type Unit } from './fold.js';
 import { paintHomeTile, placeHome, type HomeTile } from './home-tile.js';
 import { comingDown, landInSight, leaveFrom, takePlanet, type Berth, type Craft } from './pad.js';
-import { boardPose, homeLight, homeSize, homeTurn } from './ride.js';
+import { boardPose, homeLight, homeTurn } from './ride.js';
 
 export const DESCENT = Object.freeze({ ms: 1050, boardAt: 0.86, landMs: 420, giveUpMs: 3200, lastFrameMs: 1500 });
 
@@ -113,9 +113,9 @@ export function mountDescent(hooks: DescentHooks): { flying: () => boolean } {
         it.canvas.setAttribute('aria-hidden', 'true');
         wrap.after(it.canvas);
       }
-      const px = homeSize(land.tilePx, t, full.tilePx), turned = before ? homeTurn(t) : 1;
-      if (before) placeHome(before, land.x, land.y, px, homeLight(t) * Math.min(1, 2 - 2 * turned));
-      if (rider) placeHome(rider, land.x, land.y, px, homeLight(t) * Math.min(1, 2 * turned));
+      const px = land.tilePx, lie = land.lie, turned = before ? homeTurn(t) : 1;
+      if (before) placeHome(before, land.x, land.y, px, homeLight(t) * Math.min(1, 2 - 2 * turned), lie);
+      if (rider) placeHome(rider, land.x, land.y, px, homeLight(t) * Math.min(1, 2 * turned), lie);
       if (pose.light >= 1) isDown();
       if (pose.light <= 0) return;
       const r = wrapAt;

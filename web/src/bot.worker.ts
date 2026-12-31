@@ -7,14 +7,21 @@ import { chooseBotAction } from '../../src/bots/versions.js';
 import type { BotLevel as Level } from '../../src/bots/levels.js';
 import { coachAdvice } from '../../src/playtest/coach.js';
 import type { CoachInput } from '../../src/playtest/coach.js';
+import { bulbMoves } from './logic/bulb-moves.js';
 
 type Ask = { id: number; view: View; level: Level; seed: number };
+type BulbAsk = { id: number; bulb: { view: View; seed: number; card: number | null } };
 type AdviceAsk = { id: number; advice: { input: CoachInput; choice: number } };
 
-self.onmessage = (e: MessageEvent<Ask | AdviceAsk>) => {
+self.onmessage = (e: MessageEvent<Ask | AdviceAsk | BulbAsk>) => {
   const post = (msg: unknown) => (self as unknown as Worker).postMessage(msg);
   if ('advice' in e.data) {
     post({ id: e.data.id, advice: coachAdvice(e.data.advice.input, e.data.advice.choice) });
+    return;
+  }
+  if ('bulb' in e.data) {
+    const { view, seed, card } = e.data.bulb;
+    post({ id: e.data.id, bulb: bulbMoves(view, seed, card) });
     return;
   }
   const { view, level, seed } = e.data;

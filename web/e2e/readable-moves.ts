@@ -63,9 +63,9 @@ const watch = (p: Page, ms: number) => p.evaluate((ms) => new Promise<Seen>((res
   const seen: Seen = [];
   const t0 = performance.now();
   const tick = (now: number) => {
-    for (const n of document.querySelectorAll<SVGPathElement>('#board .l-fx .rm-ring')) {
+    for (const n of document.querySelectorAll<SVGElement>('#board .l-fx :is(.rm-ring,.rm-doom)')) {
       const b = n.getBoundingClientRect();
-      seen.push({ t: Math.round(now - t0), cls: n.getAttribute('class') ?? '', key: n.getAttribute('data-key'), stroke: getComputedStyle(n).stroke, x: b.x + b.width / 2, y: b.y + b.height / 2 });
+      seen.push({ t: Math.round(now - t0), cls: n.getAttribute('class') ?? '', key: n.getAttribute('data-key'), stroke: n.classList.contains('rm-home') ? getComputedStyle(document.getElementById(/#([^")]+)/.exec(getComputedStyle(n).fill)?.[1] ?? '')?.firstElementChild ?? n).stopColor : '', x: b.x + b.width / 2, y: b.y + b.height / 2 });
     }
     if (now - t0 < ms) requestAnimationFrame(tick); else resolve(seen);
   };
@@ -98,7 +98,7 @@ const opening = async (path: string, reduceMotion = false) => {
     probe.remove();
     return c;
   }));
-  const left = await p.evaluate(() => document.querySelectorAll('#board .rm-ring').length);
+  const left = await p.evaluate(() => document.querySelectorAll('#board :is(.rm-ring,.rm-doom)').length);
   const sheet = await p.evaluate(() => !!document.getElementById('readable-style'));
   return { p, seen, homeCentre, colours, left, sheet };
 };
@@ -178,7 +178,7 @@ const cutBy = async (path: string, opponentCuts: boolean, fixture: { state: Stat
       if (!g.busy() && now - t0 > 400) break;
       now = await frame();
     }
-    return { ok, rings, gone, lastSeen, left: document.querySelectorAll('#board .rm-ring').length, animating: document.getAnimations().filter((x) => (x.effect as KeyframeEffect | null)?.target?.closest?.('.rm-ring')).length };
+    return { ok, rings, gone, lastSeen, left: document.querySelectorAll('#board :is(.rm-ring,.rm-doom)').length, animating: document.getAnimations().filter((x) => (x.effect as KeyframeEffect | null)?.target?.closest?.('.rm-ring,.rm-doom')).length };
   }, [action, cutter, !!still] as const);
   if (still) {
     await p.waitForFunction(() => (window as any).__still === true, undefined, { timeout: 15000 }).catch(() => undefined);

@@ -19,16 +19,15 @@ const roll = (seed: number, ask: number): number => {
  */
 export const atTurn = (o: { seed: number; level: number; turn: number; left: number }): Surprise | null => {
   if (o.level === 1) return o.turn === 1 ? 'sky' : null;
-  if (o.level === 2) return o.turn === 3 ? 'hum' : null;
+  if (o.level === 2) return o.turn === 2 ? 'hum' : null;
   if (o.level === 3) return null;
   if (o.left <= 6 || o.turn !== 3 + (roll(o.seed, 1) % 4)) return null;
   return (['sky', 'hum', null] as const)[roll(o.seed, 2) % 3]!;
 };
 
-/** The picture slips: the first time something of yours is lost, in game 2; when the first Blast lands, in game 3; later a big Cut does it, one in eight. */
+/** The picture slips: when your first Cut lands, in game 2; when your first Blast does, in game 3; later a big Cut does it, one in eight. */
 export const atCut = (o: { seed: number; level: number; turn: number; tiles: number; mine: boolean }): Surprise | null => {
-  if (o.level === 2) return o.mine ? 'slip' : null;
-  if (o.level === 3) return o.mine ? null : 'slip';
+  if (o.level === 2 || o.level === 3) return o.mine ? null : 'slip';
   return o.level !== 1 && o.tiles >= 6 && roll(o.seed, 100 + o.turn) % 8 === 0 ? 'slip' : null;
 };
 

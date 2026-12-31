@@ -75,6 +75,10 @@ export const gradualModesOnRoute = gate(GRADUAL_MODES_LIVE);
 export const NEW_START_LIVE = false;
 export const newStartOnRoute = gate(NEW_START_LIVE);
 
+/** The bulb that answers on the board, and the cockpit's two keys (bulb/, docs/game/BULB.md; owner, 2026-12-31: "Build bulb and two keys"). */
+export const BULB_LIVE = false;
+export const bulbOnRoute = gate(BULB_LIVE);
+
 /** Face Down, against the computer (face-down/, docs/game/FACE-DOWN.md). */
 export const FACE_DOWN_LIVE = false;
 export const faceDownOnRoute = gate(FACE_DOWN_LIVE);

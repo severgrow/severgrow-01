@@ -93,6 +93,7 @@ export type RenderHooks = {
   readonly syncTutorialChrome: () => void;
   readonly thumbLayout: Thumb | null;
   readonly timeScale: () => number;
+  readonly bulb: import('../bulb/mount.js').Bulb | null;
   readonly turnGuide: import('../player/turn-guide.js').TurnGuide | null;
   turnWasMine: boolean | null;
   readonly updateFuta04Help: () => void;
@@ -278,6 +279,7 @@ export function mountRender(app: RenderHooks) {
   function render() {
     syncTurnRim();
     app.turnGuide?.update();
+    app.bulb?.update();
     const t0 = performance.now();
     applyLayout();
     // A new layout (or a game screen not drawn yet): place the cockpit once it can be measured.

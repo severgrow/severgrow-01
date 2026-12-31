@@ -1,8 +1,7 @@
 // THE FIRST THREE GAMES ON SCREEN (owner, 2026-12-31; docs/game/FIRST-GAMES.md).
 //
 // The lights go down and only the thing to touch is lit; a hand of dots shows the move; the display does sums
-// (app/lessons.ts writes them); a wrong tap shakes its head; a road of lights draws the plan; and the few things a
-// picture cannot say pop up as a line of words (say.ts).
+// (app/lessons.ts writes them); a wrong tap shakes its head; and the few things a picture cannot say pop up as a line of words (say.ts).
 //
 // COST. Two still layers and one small moving group. The hand is a Web Animation with an end: it shows a step a
 // few times and rests, and a quiet spell asks for it again (lessons/idle.ts). No frame loop, no timer at rest,
@@ -10,6 +9,7 @@
 import './first-games.css';
 import type { Action, State } from '../../../src/engine/index.js';
 import type { Beat } from '../lessons/lessons.js';
+import type { Cut } from '../player/glass-surface.js';
 import { DOT, TIP, cardPicture, handPicture } from './dots.js';
 import { gestureFor, goesTo, handWait } from './plan.js';
 import type { Gesture } from './plan.js';
@@ -18,9 +18,10 @@ import type { Words } from './words.js';
 
 export type FirstGamesHooks = {
   game: HTMLElement;
-  svg: () => SVGSVGElement;
   /** Motion is on: not Reduce motion, not Speed Off. */
   lively: () => boolean;
+  /** Hands over the outlines of what is lit, whenever they move (player/glass-surface.ts). */
+  follow: (cut: (cuts: readonly Cut[]) => void) => void;
   /** The knock of a tap that is not the one. */
   knock: () => void;
 };
@@ -58,10 +59,13 @@ export function mountFirstGames(h: FirstGamesHooks) {
     lights = document.createElementNS(SVG, 'svg');
     lights.id = 'first-lights';
     lights.setAttribute('aria-hidden', 'true');
-    // the same cut-outs the lesson's light uses (one shape, one edge), and inside them the half light of its own mask
+    // the lesson light's own outlines (one shape, one edge), handed over as they move; around them the half light
     lights.innerHTML = '<defs><radialGradient id="first-pool"><stop offset=".35" stop-color="#000" stop-opacity=".62"/><stop offset="1" stop-color="#000" stop-opacity="0"/></radialGradient>'
-      + '<mask id="first-half" maskUnits="userSpaceOnUse" maskContentUnits="userSpaceOnUse"><rect width="100%" height="100%" fill="#fff"/><g/></mask></defs>'
-      + '<g mask="url(#tutorial-cutouts)"><rect class="first-dark" width="100%" height="100%" mask="url(#first-half)"/></g>';
+      + '<mask id="first-half" maskUnits="userSpaceOnUse" maskContentUnits="userSpaceOnUse"><rect width="100%" height="100%" fill="#fff"/><g/></mask>'
+      + '<filter id="first-black" color-interpolation-filters="sRGB"><feColorMatrix values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1 0"/></filter>'
+      + '<mask id="first-cut" maskUnits="userSpaceOnUse" maskContentUnits="userSpaceOnUse"><rect width="100%" height="100%" fill="#fff"/><g/></mask></defs>'
+      + '<g mask="url(#first-cut)"><rect class="first-dark" width="100%" height="100%" mask="url(#first-half)"/></g>';
+    h.follow(cutOut);
     layer = document.createElement('div');
     layer.id = 'first-show';
     layer.setAttribute('aria-hidden', 'true');
@@ -80,6 +84,12 @@ export function mountFirstGames(h: FirstGamesHooks) {
       clearTimeout(settle);
       settle = window.setTimeout(() => { say.settle(); if (!layer!.hidden) { halfLight(); again?.(); } }, 350);
     }, { passive: true });
+  };
+
+  /** The lit things, cut out of the dark: the same outlines the glow is drawn on, in this drawing. */
+  const cutOut = (cuts: readonly Cut[]): void => {
+    lights!.querySelector('#first-cut > g')!.innerHTML = cuts.map((c) => `<path d="${c.d}" fill="${c.cover ? '#fff' : '#000'}"/>`).join('')
+      + cuts.map(({ art }) => (art ? `<image href="${art.href}" x="${art.box.x.toFixed(1)}" y="${art.box.y.toFixed(1)}" width="${art.box.width.toFixed(1)}" height="${art.box.height.toFixed(1)}" preserveAspectRatio="none" filter="url(#first-black)"/>` : '')).join('');
   };
 
   const stop = (): void => {
@@ -219,7 +229,10 @@ export function mountFirstGames(h: FirstGamesHooks) {
     }
     const led = document.getElementById('smart-led')?.getBoundingClientRect();
     if (led?.width) shapes.push(`<rect x="${led.left}" y="${led.top}" width="${led.width}" height="${led.height}" rx="8"/>`);
-    const g = lights!.querySelector('mask > g')!, html = shapes.join('');
+    // the bulb whose answer this is (bulb/mount.ts)
+    const bulb = document.querySelector('#futa04-help-button[aria-pressed="true"]')?.getBoundingClientRect();
+    if (bulb?.width) shapes.push(`<rect x="${bulb.left}" y="${bulb.top}" width="${bulb.width}" height="${bulb.height}" rx="10"/>`);
+    const g = lights!.querySelector('#first-half > g')!, html = shapes.join('');
     if (g.innerHTML !== html && g.getAttribute('data-was') !== html) { g.innerHTML = html; g.setAttribute('data-was', html); }
   };
   /** Set the light. The board may still be easing into place: measured in the next frame, and once more when it is still. */
@@ -237,62 +250,26 @@ export function mountFirstGames(h: FirstGamesHooks) {
       const box = (q: string): DOMRect | undefined => { const r = document.querySelector(q)?.getBoundingClientRect(); return r?.width ? r : undefined; };
       const wrap = box('#board-wrap');
       if (!wrap) return null;
-      const menu = box('#hud-menu'), brand = box('#hud-brand'), led = box('#smart-led'), deck = box('#deck');
+      const menu = box('#hud-menu'), brand = box('#hud-brand'), led = box('#smart-led'), deck = box('#deck'), pile = box('#discard');
+      const fan = [...document.querySelectorAll('#hand .card')].map((e) => e.getBoundingClientRect()), hand = fan.length ? { left: Math.min(...fan.map((r) => r.left)), right: Math.max(...fan.map((r) => r.right)), top: Math.min(...fan.map((r) => r.top)), bottom: Math.max(...fan.map((r) => r.bottom)) } : undefined;
       const drawn = ['#board .hex-cell > path.hex', '#board .lm-volcano'].flatMap((q) => [...document.querySelectorAll(q)].map((e) => e.getBoundingClientRect()));
       if (!drawn.length) return null;
       const top = Math.min(...drawn.map((r) => r.top)), edge = Math.max(...drawn.map((r) => r.right));
-      return sayPlace({ screen: { w: innerWidth, h: innerHeight }, wrap, edge, menu, brand, led, deck, top });
+      return sayPlace({ screen: { w: innerWidth, h: innerHeight }, wrap, edge, menu, brand, led, deck, pile, hand, key: box('#smart-bloom-button'), top });
     },
   });
-
-  /** The road's lights, on the board's own ground, so the camera carries them. */
-  let road: SVGGElement | null = null;
-  let roadKey = '';
-  const lay = (keys: readonly string[], mine: ReadonlySet<string>): void => {
-    const svg = h.svg();
-    if (roadKey !== keys.join('|') || road?.ownerSVGElement !== svg) {
-      road?.remove();
-      roadKey = keys.join('|');
-      const mids = keys.map((k) => {
-        const b = svg.querySelector<SVGGraphicsElement>(`.hex-cell[data-key="${k}"] > path.hex`)?.getBBox();
-        return b ? { x: b.x + b.width / 2, y: b.y + b.height / 2, r: b.width } : null;
-      });
-      if (mids.some((m) => !m)) { roadKey = ''; return; }
-      road = document.createElementNS(SVG, 'g');
-      road.setAttribute('class', 'first-road');
-      road.setAttribute('pointer-events', 'none');
-      // (between the middles, never on one: a tile's number stays readable)
-      const DOTS = 3;
-      for (let i = 0; i + 1 < mids.length; i++) for (let d = 1; d <= DOTS; d++) {
-        const c = document.createElementNS(SVG, 'circle'), a = mids[i]!, b = mids[i + 1]!, t = 0.2 + d * 0.15;
-        c.setAttribute('cx', (a.x + (b.x - a.x) * t).toFixed(2));
-        c.setAttribute('cy', (a.y + (b.y - a.y) * t).toFixed(2));
-        c.setAttribute('r', (a.r * 0.045).toFixed(2));
-        c.dataset.to = keys[i + 1]!;
-        c.style.transitionDelay = `${(i * DOTS + d) * 70}ms`;
-        road.append(c);
-      }
-      svg.append(road);
-      void road.getBoundingClientRect();
-    }
-    for (const c of road!.children) {
-      c.classList.add('is-on');
-      c.classList.toggle('is-done', mine.has((c as SVGElement).dataset.to!));
-    }
-  };
 
   return {
     /**
      * One step, shown. `light`: see Light. `beat`: what to touch, or null when nothing is shown. In levels 4-10 (`hint`)
      * only the light and the hand come, after a pause. `wake`: a quiet spell has passed, show it again now.
      */
-    show(o: { beat: Beat | null; move: Action | null; state: State; level: number; light: Light; wake: number; road?: readonly string[] | undefined; say?: string }): void {
+    show(o: { beat: Beat | null; move: Action | null; state: State; level: number; light: Light; wake: number; say?: string; /** The bulb's answer: these show faintly instead of where the move goes. */ half?: readonly string[]; /** false: the light alone, no hand. */ hand?: boolean }): void {
       build();
       layer!.hidden = false;
-      half = o.beat ? goesTo(o.beat.lit, o.move) : [];
+      half = o.half ?? (o.beat ? goesTo(o.beat.lit, o.move) : []);
       homes = o.light !== 'hint';
       dim(o.light);
-      if (o.road) lay(o.road, new Set(Object.keys(o.state.board).filter((k) => o.state.board[k]?.owner === 0)));
       const text = [o.say, o.beat?.say].filter(Boolean).join(' ');
       if (said!.textContent !== text) said!.textContent = text;
       const next = o.beat ? `${o.beat.id}|${JSON.stringify(o.beat.lit)}` : '';
@@ -300,7 +277,7 @@ export function mountFirstGames(h: FirstGamesHooks) {
       wake = o.wake;
       if (next === key && !woken) return;
       key = next;
-      const g = next ? gestureFor(o.beat!.lit, o.move, o.state) : null;
+      const g = next && o.hand !== false ? gestureFor(o.beat!.lit, o.move, o.state) : null;
       if (!g) { again = null; stop(); return; }
       const wait = o.wake > 0 ? 0 : handWait(o.level, o.beat!);
       again = () => perform(g, 0);
@@ -319,15 +296,14 @@ export function mountFirstGames(h: FirstGamesHooks) {
     /** The line of words for this step, or null (words.ts). */
     words(w: Words | null): void { say.sync(w); },
     hush(): void { say.clear(); },
+    /** The line leaves now (the bulb's answer was touched away). */
+    drop(): void { say.drop(); },
     clear(): void {
       if (!layer || layer.hidden) return;
       key = '';
       wake = 0;
       again = null;
       stop();
-      road?.remove();
-      road = null;
-      roadKey = '';
       delete document.documentElement.dataset.first;
       layer.hidden = true;
       clearTimeout(settled);

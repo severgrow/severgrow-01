@@ -19,7 +19,7 @@ describe('the globe between the menu and a match', () => {
     expect(takePlanet()).toBeNull();
   });
   it('rises once from the place the match left', () => {
-    const rise = { at: { x: 1, y: 2, tilePx: 3 }, seated: Promise.resolve(), wait: () => 0, step: vi.fn(), end: vi.fn() };
+    const rise = { at: { x: 1, y: 2, tilePx: 3 }, seated: Promise.resolve(), wait: () => 0, restMs: 0, step: vi.fn(), end: vi.fn() };
     leaveFrom(rise);
     expect(takeRise()).toBe(rise);
     expect(takeRise()).toBeNull();
@@ -62,7 +62,7 @@ describe('the globe behind the menu', () => {
     leaveFrom(null);
     await boardIsHome();
     let seat = (): void => undefined, built = false;
-    leaveFrom({ at: { x: 0, y: 0, tilePx: 1 }, seated: new Promise((done) => { seat = done; }), wait: () => 0, step: () => undefined, end: () => undefined });
+    leaveFrom({ at: { x: 0, y: 0, tilePx: 1 }, seated: new Promise((done) => { seat = done; }), wait: () => 0, restMs: 0, step: () => undefined, end: () => undefined });
     const building = boardIsHome().then(() => { built = true; });
     await new Promise((r) => setTimeout(r, 5));
     expect(built).toBe(false);

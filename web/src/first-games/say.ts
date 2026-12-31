@@ -13,19 +13,29 @@ export const saysAt = (o: { top: number; board: number; height: number }): numbe
 
 type Box = { left: number; right: number; top: number; bottom: number };
 export type SayPlace = { x: number; top: number; board: number; width: number; small: boolean };
+/** A gap between the display and the piles narrower than this makes a line of one word: then it stands over them. */
+export const GAP_MIN = 148;
 /**
- * The free space for a line. Over the board, under the header; on a big screen, in it; in landscape, over the display beside the board; on the
- * smallest phones the board reaches up to the header, so between the menu key and the mark, in smaller letters.
+ * The free space for a line, as near to the hand as there is any (owner, 2026-12-31: "in empty space just above the hand in
+ * cockpit, closer to eyes and without taking space for the board on top"). Beside the board: over the hand, between the
+ * display and the piles, or over them where that gap is narrow. On a phone the cockpit is full, and the free space is over
+ * the board; on the smallest phones the board reaches up to the header, so between the menu key and the mark, smaller.
  */
-export const sayPlace = (o: { screen: { w: number; h: number }; wrap: Box; /** The right edge of the board as drawn. */ edge?: number; menu?: Box | undefined; brand?: Box | undefined; led?: Box | undefined; deck?: Box | undefined; top: number }): SayPlace => {
-  const { screen, wrap, menu, brand, led, deck } = o, under = menu?.bottom ?? wrap.top, edge = o.edge ?? wrap.right;
-  if (led && screen.h < 500 && led.left >= edge)
-    return { x: (edge + screen.w) / 2, top: brand?.bottom ?? under, board: Math.min(led.top, deck?.top ?? led.top), width: Math.min(420, screen.w - edge - 24), small: false };
+export const sayPlace = (o: { screen: { w: number; h: number }; wrap: Box; /** The right edge of the board as drawn. */ edge?: number; menu?: Box | undefined; brand?: Box | undefined; led?: Box | undefined; deck?: Box | undefined; pile?: Box | undefined; hand?: Box | undefined; /** A key standing in that gap now (the Bloom key). */ key?: Box | undefined; top: number }): SayPlace => {
+  const { screen, wrap, menu, brand, led, deck, pile, hand, key } = o, under = menu?.bottom ?? wrap.top, edge = o.edge ?? wrap.right;
+  if (led && deck && led.left >= edge) {
+    if (screen.h < 500) return { x: (edge + screen.w) / 2, top: brand?.bottom ?? under, board: Math.min(led.top, deck.top), width: Math.min(420, screen.w - edge - 24), small: false };
+    const piles = pile ? { left: Math.min(deck.left, pile.left), right: Math.max(deck.right, pile.right) } : deck;
+    const [from, to] = led.left < piles.left ? [led.right, piles.left] : [piles.right, led.left], row = Math.min(led.top, deck.top);
+    if (hand && !(key && key.left < to && key.right > from) && to - from >= GAP_MIN) return { x: (from + to) / 2, top: row, board: hand.top, width: to - from - 20, small: false };
+    const all = { left: Math.min(led.left, piles.left), right: Math.max(led.right, piles.right) };
+    return { x: (all.left + all.right) / 2, top: row - 96, board: row, width: Math.min(all.right - all.left, 460), small: false };
+  }
   if (menu && brand && screen.w < 700 && o.top - under < 26)
     return { x: (menu.right + brand.left) / 2, top: 4, board: o.top, width: brand.left - menu.right - 10, small: true };
   // (a phone's middle is the screen's: a new game's board may still be flying into its place)
   return screen.w < 700 ? { x: screen.w / 2, top: under - 2, board: o.top, width: Math.min(screen.w - 32, 330), small: false }
-    // a big screen: on the header's own line, between the menu key and the mark, clear of the volcano's smoke
+    // a big screen held upright: on the header's own line, between the menu key and the mark
     : { x: (wrap.left + wrap.right) / 2, top: menu?.top ?? 0, board: Math.min(o.top, under + 6), width: Math.min(Math.max(320, wrap.right - wrap.left - 32), 560), small: false };
 };
 
@@ -105,6 +115,8 @@ export function mountSay(h: { game: HTMLElement; lively: () => boolean; /** null
       // a line still being read lets a step without words pass, and only a newer line takes its turn
       if (w ? w.id !== next?.id : now && !next) { next = w; turn(); }
     },
+    /** Gone now, the way it always goes; the next line may come after it. */
+    drop(): void { clearTimeout(timer); clearTimeout(looks); next = undefined; leave(); },
     /** The screen changed shape. */
     settle(): void { if (el) paint(); },
     clear(): void { clearTimeout(timer); clearTimeout(looks); next = undefined; said.clear(); el?.remove(); el = null; now = null; },

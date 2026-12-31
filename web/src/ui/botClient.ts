@@ -5,6 +5,8 @@ import { chooseBotAction } from '../../../src/bots/versions.js';
 import type { BotLevel as Level } from '../../../src/bots/levels.js';
 import { isFaceDown } from '../../../src/facedown/index.js';
 import type { Advice, CoachInput } from '../../../src/playtest/coach.js';
+import { bulbMoves } from '../logic/bulb-moves.js';
+import type { BulbMoves } from '../logic/bulb-moves.js';
 
 /** The bot on this thread, where a worker is missing. Face Down's own opponent is fetched only then. */
 const here = (view: View, level: Level, seed: number, done: (a: Action) => void): void => {
@@ -19,6 +21,8 @@ let nextId = 1;
 const jobs = new Map<number, Job>();
 /** Coach advice asked ahead of time (logic/advice-memo.ts). Without a worker: undefined, the page works it out. */
 const advices = new Map<number, (a: Advice | null | undefined) => void>();
+/** The moves the bulb talks about (bulb/mount.ts). */
+const bulbs = new Map<number, { work: () => BulbMoves; resolve: (m: BulbMoves) => void }>();
 
 const fallBack = () => {
   failed = true;
@@ -32,6 +36,10 @@ const fallBack = () => {
     advices.delete(id);
     resolve(undefined);
   }
+  for (const [id, b] of bulbs) {
+    bulbs.delete(id);
+    b.resolve(b.work());
+  }
 };
 
 const getWorker = (): Worker | null => {
@@ -39,10 +47,15 @@ const getWorker = (): Worker | null => {
   if (worker) return worker;
   try {
     worker = new Worker(new URL('../bot.worker.ts', import.meta.url), { type: 'module' });
-    worker.onmessage = (e: MessageEvent<{ id: number; action: Action } | { id: number; advice: Advice | null }>) => {
+    worker.onmessage = (e: MessageEvent<{ id: number; action: Action } | { id: number; advice: Advice | null } | { id: number; bulb: BulbMoves }>) => {
       if ('advice' in e.data) {
         advices.get(e.data.id)?.(e.data.advice);
         advices.delete(e.data.id);
+        return;
+      }
+      if ('bulb' in e.data) {
+        bulbs.get(e.data.id)?.resolve(e.data.bulb);
+        bulbs.delete(e.data.id);
         return;
       }
       jobs.get(e.data.id)?.resolve(e.data.action);
@@ -90,4 +103,15 @@ export const askAdvice = (input: CoachInput, choice: number): Promise<Advice | n
     const id = nextId++;
     advices.set(id, resolve);
     w.postMessage({ id, advice: { input, choice } });
+  });
+
+/** The moves the bulb talks about, worked out in the same worker; on this thread where there is none. */
+export const askBulb = (view: View, seed: number, card: number | null): Promise<BulbMoves> =>
+  new Promise((resolve) => {
+    const work = () => bulbMoves(view, seed, card);
+    const w = getWorker();
+    if (!w) return void setTimeout(() => resolve(work()), 0);
+    const id = nextId++;
+    bulbs.set(id, { work, resolve });
+    w.postMessage({ id, bulb: { view, seed, card } });
   });

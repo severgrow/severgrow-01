@@ -51,7 +51,7 @@ export type HandHooks = {
   readonly coach: CoachProgress;
   readonly coachWhyOpen: boolean;
   readonly drawPileAnchorKey: string;
-  readonly flourish: { fuse(origin: string, tiles: readonly { key: string; at: number; }[], f: number): void; blade(origin: string, f: number): void; surge(blade: string, who: Player, f: number): void; bloomPeak: (index: number, count: number) => number; bow(keys: readonly string[], f: number): void; gold(key: string, f: number, delay?: number): void; shove(key: string, by: Player, f: number, delay?: number): void; topRank(key: string, delay?: number): void; pressure(target: string, destroyed: readonly string[], blast: boolean, f: number, delay?: number): void; closing(home: string, around: readonly string[], beatMs: number, pull: number): boolean; victory(home: string, who: Player, f: number): void; cardsClick(ids: readonly number[], f: number): void; bloomReady: (ids: readonly number[] | null) => readonly number[]; blastReady: (ids: readonly number[] | null) => readonly number[]; link(from: { x: number; y: number; }, key: string, f: number): void; homeShiver(home: Element | null | undefined, f: number): void; homePerk(home: Element | null | undefined, f: number, px?: number): void; goldHint(keys: readonly string[], f: number): void; homePulse(from: string, home: string, who: Player, f: number): void; edge(target: string, f: number): void; lead(kind: "taken" | "lost", f: number): void; tell(home: Element | null | undefined, f: number): void; };
+  readonly flourish: { fuse(origin: string, tiles: readonly { key: string; at: number; }[], f: number): void; blade(origin: string, f: number): void; surge(blade: string, who: Player, f: number): void; bloomPeak: (index: number, count: number) => number; bow(keys: readonly string[], f: number): void; gold(key: string, f: number, delay?: number): void; shove(key: string, by: Player, f: number, delay?: number): void; topRank(key: string, delay?: number): void; pressure(target: string, destroyed: readonly string[], blast: boolean, f: number, delay?: number): void; closing(home: string, around: readonly string[], beatMs: number, pull: number): boolean; victory(home: string, who: Player, f: number): void; cardsClick(ids: readonly number[], f: number): void; bloomReady: (ids: readonly number[] | null) => readonly number[]; blastReady: (ids: readonly number[] | null) => readonly number[]; homeShiver(home: Element | null | undefined, f: number): void; homePerk(home: Element | null | undefined, f: number, px?: number): void; goldHint(keys: readonly string[], f: number): void; homePulse(from: string, home: string, who: Player, f: number): void; edge(target: string, f: number): void; lead(kind: "taken" | "lost", f: number): void; tell(home: Element | null | undefined, f: number): void; };
   readonly guideGoal: Action | null;
   readonly hiddenCards: Set<number>;
   lastDeckSeen: number;
@@ -295,7 +295,7 @@ export function mountHand(app: HandHooks) {
       flourish.cardsClick(flourish.blastReady(blast ? bombs : null), timeScale());
     }
     const sortBtn = $('hand-sort');
-    sortBtn.hidden = false;
+    sortBtn.hidden = document.documentElement.classList.contains('two-keys'); // the two-key cockpit sorts by number, always (bulb/bulb.css)
     (sortBtn as HTMLButtonElement).disabled = n < 2;
     const sortWords = `Sorted ${app.settings.handSort === 'suit' ? 'by suit' : 'by number'}. Tap to sort ${app.settings.handSort === 'suit' ? 'by number' : 'by suit'}.`;
     sortBtn.setAttribute('aria-label', sortWords);

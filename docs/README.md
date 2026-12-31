@@ -20,7 +20,7 @@ Read [`../AGENTS.md`](../AGENTS.md) first: the working rules. Then the doc for t
 | --- | --- |
 | [SHORT-COURSE.md](game/SHORT-COURSE.md) | The three lesson games, and modes that open as you play |
 | [FIRST-GAMES.md](game/FIRST-GAMES.md) | `/test/`: games 1-3 without words, quick hints in 4-10, small surprises, the planet after a win |
-| [BULB-PLAN.md](game/BULB-PLAN.md) | Plan, not built: one tap, one answer, on the board |
+| [BULB.md](game/BULB.md) | The bulb: one tap, one answer, on the board; the two-key cockpit |
 | [LESSON-SCRIPTS.md](game/LESSON-SCRIPTS.md) | Every lesson sentence (read by tests) |
 | [CAMPAIGN.md](game/CAMPAIGN.md), [31-70](game/CAMPAIGN-31-70.md), [71-100](game/CAMPAIGN-71-100.md) | The 100 levels |
 | [LADDER.md](game/LADDER.md), [BOT-TACTICS.md](game/BOT-TACTICS.md) | The bots and their strength |

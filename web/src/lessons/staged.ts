@@ -22,8 +22,8 @@ export type StagedTurn = { from?: 'deck' | 'discard'; acts: readonly StagedAct[]
 export type StagedScript = {
   you: readonly StagedTurn[];
   them: readonly StagedTurn[];
-  /** The plan, drawn as a dotted road (games 1 and 3): the hexes it runs through, in order. */
-  road?: readonly string[];
+  /** Any card the rest of the script does not need may be thrown: the first choice a player is given (games 2 and 3). */
+  freeThrow?: boolean;
 };
 
 /** One of these lines per move (an Overgrow only says what a Bloom or a Grow landed on). */
@@ -42,6 +42,16 @@ export const stagedActs = (s: State, player: Player): number => {
   return h.slice(from).filter((e) => 'player' in e && e.player === player && MOVED.has(e.t)).length;
 };
 
+/** My cards that nothing still written needs, lowest first (a Bomb last): what may be thrown now. */
+export const spareCards = (script: StagedScript, s: State, player: Player): readonly Card[] => {
+  const kept: Card[] = [];
+  for (const turn of (player === 0 ? script.you : script.them).slice(stagedTurn(s, player) + 1)) for (const act of turn.acts) {
+    const want = act.t === 'grow' ? [act.card] : act.t === 'bloom' ? act.cards : act.t === 'bomb' ? [[null, 0] as const] : [[null, 0] as const, [null, 0] as const];
+    for (const spec of want) { const c = s.hands[player].find((x) => is(spec)(x) && !kept.includes(x)); if (c) kept.push(c); }
+  }
+  return s.hands[player].filter((c) => !kept.includes(c)).sort((a, b) => Number(a.suit === null) - Number(b.suit === null) || a.rank - b.rank || a.id - b.id);
+};
+
 /** The written move for this position, or null when it is off the script (or the game is over). */
 export const stagedMove = (script: StagedScript, s: State): Action | null => {
   if (s.phase === 'GAME_OVER') return null;
@@ -53,7 +63,8 @@ export const stagedMove = (script: StagedScript, s: State): Action | null => {
   const first = (test: (a: Action) => boolean): Action | null => legal.find(test) ?? null;
   if (s.phase === 'DRAW') return first((a) => a.t === 'Draw' && a.from === (turn.from ?? 'deck'));
   if (s.phase === 'DISCARD') {
-    const card = turn.toss && hand.find(is(turn.toss));
+    // (the written card may have been thrown already, where the player may choose)
+    const card = turn.toss && (hand.find(is(turn.toss)) ?? (script.freeThrow ? spareCards(script, s, player)[0] : undefined));
     return card ? first((a) => a.t === 'Discard' && a.card === card.id) : null;
   }
   if (s.phase !== 'ACT') return null;

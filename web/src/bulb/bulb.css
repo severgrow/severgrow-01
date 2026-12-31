@@ -1,0 +1,36 @@
+/* THE BULB AND THE TWO KEYS (owner, 2026-12-31: "maybe even 2 buttons would be enough"). html.two-keys is set where the
+   bulb is switched on (bulb/mount.ts). Under the display: the bulb, and Undo beside it. The round key right of the display is
+   there only while there is something to do. The hand is always sorted by number, so there is nothing to sort. */
+html.two-keys.futa04-information #futa04-box #futa04-actions > #hand-sort { display:none !important; }
+html.two-keys.futa04-information #futa04-box #futa04-actions > #futa04-help-button { grid-column:1; }
+html.two-keys.futa04-information #futa04-box #futa04-actions > #tool-undo { grid-column:2; }
+/* tools on the right: the same, mirrored, so the outer edges line up */
+html.two-keys.futa04-information:not([data-cockpit='left']) #futa04-box #futa04-actions > #futa04-help-button { grid-column:3; }
+html.two-keys.futa04-information:not([data-cockpit='left']) #futa04-box #futa04-actions > #tool-undo { grid-column:2; }
+html.two-keys.futa04-information:not([data-cockpit='left']) #futa04-box #smart-led { grid-column:2 / 4; }
+html.two-keys.futa04-information:not([data-cockpit='left']) #futa04-box #smart-context { grid-column:1; }
+/* nothing to do: no key. It comes and goes by light alone, and its place is kept, so nothing moves. */
+html.two-keys.futa04-information .dock #futa04-box > #smart-panel > #smart-context { transition:opacity 160ms ease-out, visibility 0s; }
+html.two-keys.futa04-information .dock #futa04-box > #smart-panel > #smart-context:disabled { opacity:0; visibility:hidden; transition:opacity 160ms ease-out, visibility 0s 160ms; }
+
+/* ITS OWN LIGHT. A bulb is lit by what is in it: the glyph takes the lamp's colour and a still pool of light lies on the key.
+   Dark: nothing special. Soft: something good you may not have seen. Warm: your home or a weak link. It only fades; nothing
+   here ever loops. */
+html.two-keys #futa04-help-button::after { content:''; position:absolute; inset:-3px; border-radius:50%; pointer-events:none; z-index:0; display:block !important;
+  opacity:0; transition:opacity 700ms cubic-bezier(.22,1,.36,1);
+  background:radial-gradient(circle, rgb(250 231 200 / .42), rgb(250 231 200 / .14) 44%, rgb(250 231 200 / 0) 70%); }
+html.two-keys #futa04-help-button .i { transition:color 700ms cubic-bezier(.22,1,.36,1); }
+html.two-keys #futa04-help-button[data-glow='soft']::after { opacity:.72; }
+html.two-keys #futa04-help-button[data-glow='soft'] .i { color:#fae7c8; }
+html.two-keys #futa04-help-button[data-glow='warm']::after { opacity:1;
+  background:radial-gradient(circle, rgb(255 171 92 / .5), rgb(255 150 70 / .17) 46%, rgb(255 150 70 / 0) 70%); }
+html.two-keys #futa04-help-button[data-glow='warm'] .i { color:#ffc487; }
+html.two-keys #futa04-help-button[data-glow='off'] .i { color:#8a867b; }
+/* its answer is up */
+html.two-keys #futa04-help-button[aria-pressed='true']::after { opacity:1; transition-duration:160ms; }
+html.two-keys #futa04-help-button[aria-pressed='true'] .i { color:#fff1cf; transition-duration:160ms; }
+/* the player reads: the hand and the display do not hurry them */
+html.bulb-answer.bulb-answer.futa04-information.futa04-information #hand .card,
+html.bulb-answer.bulb-answer #smart-led.led-alarm :is(#smart-led-ink,#smart-led-bloom) { animation:none !important; }
+/* the answer stands over the dim, and so does its key: the same tap asks for the second idea */
+html.reduce-motion.two-keys #futa04-help-button::after, html.reduce-motion.two-keys #futa04-help-button .i { transition:none; }

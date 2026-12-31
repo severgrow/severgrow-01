@@ -84,9 +84,16 @@ export const PINNED = Object.freeze({
   /** Beta 0.8 (owner, 2026-11-06: "slow down big blasts or big cuts"): Big / Huge cut ripple, ms per ring. */
   rippleBig: 80,
   rippleHuge: 96,
-  /** Blast: ms per ring as the tiles fall, and the longest the biggest Blast may hold. */
-  blastRing: 64,
-  blastMax: 1500,
+  /**
+   * Blast (owner, 2026-12-31: "more waiting time and drop typa thing"): the two Bombs rise, hang, drop; everything stops at
+   * contact; then the tiles fall, ms per ring; and the longest the biggest Blast may hold (logic/blast-beat.ts).
+   */
+  blastLift: 170,
+  blastHang: 330,
+  blastDrop: 130,
+  blastStop: 110,
+  blastRing: 84,
+  blastMax: 1900,
   /** The opponent's moves play this much slower than mine ("same weight, a touch slower"). */
   opponentPace: 1.1,
 });

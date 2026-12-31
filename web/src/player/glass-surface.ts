@@ -98,6 +98,8 @@ export type IntelOptions = {
   tab?: IntelTabId;
   /** Tab headings (from src/strings.ts, passed by main.ts). */
   labels?: IntelTabLabels;
+  /** Which tabs are offered, in order (all three unless said). The bulb took over the tips (bulb/mount.ts). */
+  tabs?: readonly IntelTabId[];
   /** The full moves reference, folded under the lesson cards. */
   howToHtml?: string;
   guide?: IntelGuide;
@@ -144,6 +146,8 @@ type Pt = { x: number; y: number };
 type Tracked = { cx: number; cy: number; hole: string; ring: string; soft: string; w: number; h: number; left: number; top: number; right: number; bottom: number; exact?: boolean;
   /** The lesson shapes: one outline per target, in screen pixels (absent: the pill). */
   polys?: Pt[][];
+  /** Which outlines are not lit but lie ON a lit card: the next cards of the fan stay in the dark. */
+  covers?: boolean[];
   /** Each outline's own corner radius (a card's, a key's, a pile's), so the glow follows the shape exactly. */
   radii?: number[] };
 
@@ -326,14 +330,29 @@ const roundedPath = (pts: readonly Pt[], r = LESSON_CORNER): string => {
   return `${d}Z`;
 };
 
+/**
+ * A lit card shows only what the fan shows of it: each next card lies on the one before, so an unlit card after a lit
+ * one is drawn back over it, in the hand's own order. Without this the neighbour was half lit and could be read as the answer.
+ * (A card standing in front of the fan, the one just drawn or picked, is covered by nobody.)
+ */
+const withCovers = (nodes: readonly Element[]): { n: Element; cover: boolean }[] => {
+  const lit = new Set(nodes), first = nodes.findIndex((n) => n.matches('#hand .card'));
+  if (first < 0) return nodes.map((n) => ({ n, cover: false }));
+  const fan = [...document.querySelectorAll('#hand .card')];
+  const layer = (n: Element): number => Number.parseInt(getComputedStyle(n).zIndex, 10) || 0;
+  const front = Math.max(...nodes.filter((n) => n.matches('#hand .card')).map(layer));
+  const from = fan.indexOf(nodes[first]!);
+  return [...nodes.filter((n) => !n.matches('#hand .card')).map((n) => ({ n, cover: false })), ...fan.slice(from).filter((n) => lit.has(n) || layer(n) >= front).map((n) => ({ n, cover: !lit.has(n) }))];
+};
+
 /** Tracked geometry for outlines: the bounds (for the pointer) plus each outline. */
-const geometryFromPolys = (polys: Pt[][], radii?: number[]): Tracked => {
-  const all = polys.flat();
+const geometryFromPolys = (polys: Pt[][], radii?: number[], covers?: boolean[]): Tracked => {
+  const all = polys.filter((_, i) => !covers?.[i]).flat();
   const left = Math.min(...all.map((p) => p.x)); const right = Math.max(...all.map((p) => p.x));
   const top = Math.min(...all.map((p) => p.y)); const bottom = Math.max(...all.map((p) => p.y));
   return {
     cx: (left + right) / 2, cy: (top + bottom) / 2, hole: '', ring: '', soft: '',
-    w: right - left, h: bottom - top, left, top, right, bottom, exact: true, polys, ...(radii ? { radii } : {}),
+    w: right - left, h: bottom - top, left, top, right, bottom, exact: true, polys, ...(radii ? { radii } : {}), ...(covers?.includes(true) ? { covers } : {}),
   };
 };
 
@@ -350,14 +369,14 @@ const HEX_CORNER = 0;
 const measureTarget = (selector: string, _shape: FocusShape, exactTarget = false): Tracked | null => {
   if (!selector || _shape === 'none') return null;
   if (_shape === 'hex' || _shape === 'card') {
-    const polys: Pt[][] = []; const radii: number[] = [];
-    for (const n of document.querySelectorAll(selector)) {
+    const polys: Pt[][] = []; const radii: number[] = []; const covers: boolean[] = [];
+    for (const { n, cover } of withCovers([...document.querySelectorAll(selector)])) {
       const hex = _shape === 'hex' && n.classList.contains('hex-cell') ? hexOutline(n) : null;
       const poly = hex ?? cardOutline(n);
       if (!poly) continue;
-      polys.push(poly); radii.push(hex ? HEX_CORNER : cornerOf(n));
+      polys.push(poly); radii.push(hex ? HEX_CORNER : cornerOf(n)); covers.push(cover);
     }
-    if (polys.length) return geometryFromPolys(polys, radii);
+    if (polys.length) return geometryFromPolys(polys, radii, covers);
   }
   // The levels and the guide: a pile, a key or the display glows on its OWN box with its OWN corner
   // (one outline each), never a padded pill around it.
@@ -414,6 +433,9 @@ const POINTER_ARROW = `<g class="focus-pointer">`
   + `<polygon class="focus-pointer-body" points="10,1 19,22 10,17 1,22"/>`
   + `</g>`;
 
+/** One lit thing's outline; `cover`: an unlit card lying over it; `art`: a home standing out of its tile. */
+export type Cut = { d: string; cover: boolean; art: { href: string; box: DOMRect } | null };
+
 export type GlassSurface = ReturnType<typeof mountGlassSurface>;
 export const mountGlassSurface = (onClose: () => void) => {
   const style = document.createElement('style'); style.id = 'futasaku-glass-style'; style.textContent = CSS; document.head.append(style);
@@ -434,6 +456,7 @@ export const mountGlassSurface = (onClose: () => void) => {
   let mode: 'tutorial' | 'intel' | 'guidance' | null = null;
   let intelTab: IntelTabId = 'now';
   let intelLabels: IntelTabLabels = { now: 'Now', tips: 'Tips', rules: 'Rules' };
+  let intelTabs: readonly IntelTabId[] = ['now', 'tips', 'rules'];
   let intelGuide: IntelGuide = { tips: [], rules: [], rule: 1 };
   let ruleOpen: number | null = null;
   let fullRules = false;
@@ -459,7 +482,7 @@ export const mountGlassSurface = (onClose: () => void) => {
   let handlers: TutorialWindowHandlers = {};
   let lastStepKey = '';
   let ledTitle = '';
-  let focusScene: 'tracked' | 'empty' | `poly:${number}` | null = null;
+  let focusScene: 'tracked' | 'empty' | `poly:${string}` | null = null;
   // The LED title is redrawn whenever the glass is re-placed, but its pixels only depend on the
   // title, the large-text flag, the slot width and the viewport - so a re-place that changes none of
   // them would repaint an identical canvas. Skip it (same pixels, no raster invalidation).
@@ -830,7 +853,25 @@ export const mountGlassSurface = (onClose: () => void) => {
     focusScene = 'tracked';
   };
 
+  /**
+   * Whoever draws a dark of its own round the same lit things (first-games/) gets the cut-outs handed over and keeps them in
+   * its own drawing. It used to borrow this one's mask by name, and a browser does not always repaint the borrower when the
+   * owner changes: the card fell back under the mouse, the glow with it, and the hole in the dark stayed above it (owner's
+   * picture, 2026-12-31).
+   */
+  let follower: ((cuts: readonly Cut[]) => void) | null = null;
+  let handed = '';
+  const handOver = (tracked: Tracked | null) => {
+    if (!follower) return;
+    const cuts: Cut[] = (tracked?.polys ?? []).map((poly, i) => ({ d: roundedPath(poly, tracked!.radii?.[i] ?? LESSON_CORNER), cover: !!tracked!.covers?.[i], art: standingOn(poly) }));
+    const key = cuts.map((c) => `${c.d}${c.cover}${c.art ? `${c.art.href}${c.art.box.x},${c.art.box.y}` : ''}`).join('|');
+    if (key === handed) return;
+    handed = key;
+    follower(cuts);
+  };
+
   const paintFocus = (tracked: Tracked | null) => {
+    if (tracked) handOver(tracked);
     setIfChanged(focus, 'viewBox', `0 0 ${innerWidth} ${innerHeight}`);
     // Steady pulse always while a target is live — never pauses for settle/jiggle.
     // In the levels the overlay glow holds still: the lit thing breathes on its own now
@@ -850,19 +891,22 @@ export const mountGlassSurface = (onClose: () => void) => {
     }
     if (tracked.polys) {
       const n = tracked.polys.length;
-      const scene = `poly:${n}` as const;
+      const covers = tracked.covers;
+      const scene = `poly:${n}:${covers ? covers.map(Number).join('') : ''}` as const;
       if (focusScene !== scene) {
         const each = (cls: string) => Array.from({ length: n }, () => `<path class="${cls}"/>`).join('');
+        const glows = (cls: string) => Array.from({ length: n }, (_, i) => (covers?.[i] ? '' : `<path class="${cls}"/>`)).join('');
+        const holes = Array.from({ length: n }, (_, i) => `<path class="focus-hole" fill="${covers?.[i] ? 'white' : 'black'}"/>`).join('');
         // The glow sits on the exact outline and is cut away inside it, so it reads like the Draw
         // pile's own box-shadow: light around the thing, never over it.
         // A HOME STANDS OUT OF ITS HEX: its own picture, in black, is cut out with the hex, so the crown of
         // the tree stays lit and the light passes behind it.
         const stands = Array.from({ length: n }, () => `<image class="focus-stand" preserveAspectRatio="none" filter="url(#tutorial-black)"/>`).join('');
         focus.innerHTML = `<defs><filter id="tutorial-black" color-interpolation-filters="sRGB"><feColorMatrix values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1 0"/></filter></defs>`
-          + cutoutMask(each('focus-hole" fill="black') + stands)
+          + cutoutMask(holes + stands)
           + `<defs><mask id="tutorial-glow-out" maskUnits="userSpaceOnUse" maskContentUnits="userSpaceOnUse">`
           + `<rect x="0" y="0" width="100%" height="100%" fill="white"/>${each('focus-glow-cut" fill="black')}${stands}</mask></defs>`
-          + `<g class="focus-lift" mask="url(#tutorial-glow-out)">${each('focus-glow-soft')}${each('focus-glow')}</g>`
+          + `<g class="focus-lift" mask="url(#tutorial-glow-out)">${glows('focus-glow-soft')}${glows('focus-glow')}</g>`
           + `<g class="focus-pointer-root" hidden>${POINTER_ARROW}</g>`;
         focusScene = scene;
       }
@@ -871,14 +915,14 @@ export const mountGlassSurface = (onClose: () => void) => {
       const rings = focus.querySelectorAll('.focus-glow');
       const cuts = focus.querySelectorAll('.focus-glow-cut');
       const stands = focus.querySelectorAll('.focus-stand');
+      let g = 0; // a covering card has no glow of its own
       tracked.polys.forEach((poly, i) => {
         // ONE edge for everything: the dim stops at the target's own outline and the light starts
         // there, so it wraps the thing from behind with no gap and never redraws its shape
         // (owner, 2026-11-10). A hex keeps its sharp corners (radius 0); cards and keys their own.
         const exact = roundedPath(poly, tracked.radii?.[i] ?? LESSON_CORNER);
         setIfChanged(holes[i] ?? null, 'd', exact);
-        setIfChanged(softs[i] ?? null, 'd', exact);
-        setIfChanged(rings[i] ?? null, 'd', exact);
+        if (!covers?.[i]) { setIfChanged(softs[g] ?? null, 'd', exact); setIfChanged(rings[g++] ?? null, 'd', exact); }
         setIfChanged(cuts[i] ?? null, 'd', exact);
         const art = standingOn(poly);
         for (const el of [stands[i], stands[i + n]]) {
@@ -927,13 +971,14 @@ export const mountGlassSurface = (onClose: () => void) => {
       else if (measured.polys) {
         // Outlines glide point by point to the same shape; a different shape arrives at once.
         const same = smooth.polys && smooth.polys.length === measured.polys.length
+          && String(smooth.covers ?? '') === String(measured.covers ?? '')
           && smooth.polys.every((p, i) => p.length === measured.polys![i]!.length);
         const t = reduceMotion ? 1 : glideShare(0.24, dt);
         smooth = same
           ? geometryFromPolys(measured.polys.map((poly, i) => poly.map((p, j) => {
             const q = smooth!.polys![i]![j]!;
             return { x: lerp(q.x, p.x, t), y: lerp(q.y, p.y, t) };
-          })))
+          })), measured.radii, measured.covers)
           : measured;
       } else {
         // Soft ease toward a new target; unscaled measure already ignores breathe jitter.
@@ -1281,7 +1326,7 @@ export const mountGlassSurface = (onClose: () => void) => {
   const renderIntel = (data: MatchIntel, animate = true) => {
     clearTimeout(ruleTimer);
     const tab = (id: IntelTabId) => `<button type="button" class="intel-tab" role="tab" id="intel-tab-${id}" aria-controls="intel-panel" tabindex="${intelTab===id?0:-1}" data-intel-tab="${id}" aria-selected="${intelTab === id}">${safe(intelLabels[id])}</button>`;
-    const bar = `<div class="intel-bar"><div class="intel-tabs" role="tablist" aria-label="Match help">${tab('now')}${tab('tips')}${tab('rules')}</div><button class="intel-close" type="button" aria-label="Close">×</button></div>`;
+    const bar = `<div class="intel-bar"><div class="intel-tabs" role="tablist" aria-label="Match help">${intelTabs.map(tab).join('')}</div><button class="intel-close" type="button" aria-label="Close">×</button></div>`;
     const body = intelTab === 'now' ? nowHtml(data) : intelTab === 'tips' ? tipsHtml(data) : rulesHtml(data);
     const oldBody=panel.querySelector<HTMLElement>('.intel-body');
     const oldTab=oldBody?.dataset.intelPanel as IntelTabId|undefined;
@@ -1294,8 +1339,8 @@ export const mountGlassSurface = (onClose: () => void) => {
     panel.querySelector('.intel-close')?.addEventListener('click', close, { once: true });
     panel.querySelectorAll<HTMLButtonElement>('.intel-tab').forEach(button => {
       button.addEventListener('keydown',event=>{
-        const ids:IntelTabId[]=['now','tips','rules'],index=ids.indexOf(intelTab);
-        const next=event.key==='ArrowRight'?ids[(index+1)%3]:event.key==='ArrowLeft'?ids[(index+2)%3]:event.key==='Home'?'now':event.key==='End'?'rules':null;
+        const ids=intelTabs,index=ids.indexOf(intelTab);
+        const next=event.key==='ArrowRight'?ids[(index+1)%ids.length]:event.key==='ArrowLeft'?ids[(index+ids.length-1)%ids.length]:event.key==='Home'?ids[0]:event.key==='End'?ids.at(-1):null;
         if(!next)return;event.preventDefault();intelTab=next;onIntelTab?.(next);renderIntel(data);panel.querySelector<HTMLElement>(`[data-intel-tab="${next}"]`)?.focus({preventScroll:true});
       });
       button.addEventListener('click', () => {
@@ -1339,6 +1384,7 @@ export const mountGlassSurface = (onClose: () => void) => {
 
   const intel = (data: MatchIntel, options: IntelOptions = {}) => {
     if (options.labels) intelLabels = options.labels;
+    if (options.tabs) intelTabs = options.tabs;
     if (options.howToHtml !== undefined) howToHtml = options.howToHtml;
     if (options.onTab) onIntelTab = options.onTab;
     // Only an appearance animates: a refresh of an open panel (a tab, a new turn) never re-enters.
@@ -1398,6 +1444,8 @@ export const mountGlassSurface = (onClose: () => void) => {
   });
 
   return {
+    /** The outlines of what is lit, each time they move (see handOver). */
+    follow: (cut: (cuts: readonly Cut[]) => void) => { follower = cut; handed = ''; if (smooth) handOver(smooth); },
     tutorial,
     intel,
     guidance,

@@ -5,11 +5,15 @@
 import { descentOnRoute } from '../switches.js';
 
 /** A tile's place on screen: its centre and the distance to its neighbour's centre, CSS px. */
-export type Berth = { x: number; y: number; tilePx: number };
+export type Berth = {
+  x: number; y: number; tilePx: number;
+  /** On the globe: how squarely the ground there faces the eye (1 = flat on), and whether the globe draws my home on it. */
+  lie?: number; home?: 'drawn' | 'coming' | 'none';
+};
 /** `step`: once a frame, how far along the camera is and where my land is on screen right after that frame was drawn. */
-export type Dive = { host: HTMLElement; aim: () => Berth | null; ms: number; step: (t: number, land: Berth) => void };
+export type Dive = { host: HTMLElement; aim: () => Berth | null; ms: number; step: (t: number, land: Berth, rest: number) => void };
 /** The way back: from `at`, after `wait` more ms; `end` once, when the camera is home or something else took it. */
-export type Rise = { at: Berth; /** Resolves when the board is one tile and lies still. */ seated: Promise<void>; wait: () => number; step: (t: number, land: Berth) => void; end: () => void };
+export type Rise = { at: Berth; /** Resolves when the board is one tile and lies still. */ seated: Promise<void>; wait: () => number; /** The last of that wait, with the ground up: it does not run out before my home is drawn there. */ restMs: number; step: (t: number, land: Berth, rest: number) => void; end: () => void };
 export type Craft = { dive: (o: Dive) => boolean; /** Come down quicker; `now`: be there in the next frame. */ hurry: (now?: boolean) => void; dispose: () => void };
 
 let take: (() => Craft | null) | null = null;

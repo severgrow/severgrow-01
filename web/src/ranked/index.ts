@@ -29,6 +29,8 @@ export type Ranked = {
   online(enter: (matchId: string) => void): void;
   /** A live game has just begun: is it the one this page was looking for? Its window closes. */
   started(matchId: string): boolean;
+  /** This match is a Ranked one, as far as this device knows (kept over a reload). */
+  is(matchId: string | null): boolean;
   /** The result card's corner for a finished online match: '' until known, and for any other match. */
   corner(matchId: string): string;
 };
@@ -41,6 +43,8 @@ export const readOnlineGames = (storage: Pick<KeyValue, 'get'> | null): number =
   } catch { return 0; }
 };
 
+const MATCHES_KEY = 'severgrow.ranked.matches.v1';
+
 export const mountRanked = (hooks: RankedHooks): Ranked | null => {
   if (!(hooks.on ?? rankedOnRoute())) return null;
   const api = hooks.api ?? (() => import('./api.js').then((m) => m.pageRankedApi(), () => null));
@@ -48,7 +52,12 @@ export const mountRanked = (hooks: RankedHooks): Ranked | null => {
   const isOpen = () => duels() >= RANKED_AFTER_DUELS;
   let enter: (matchId: string) => void = () => {};
   let windowOf: { found: (matchId: string) => boolean } | null = null;
-  const found = new Set<string>();
+  /** The Ranked matches this device has begun, the last ten (a reload in the middle of one must still know it). */
+  const found = new Set<string>((hooks.storage?.get(MATCHES_KEY) ?? '').split(',').filter(Boolean));
+  const keep = (id: string): void => {
+    found.add(id);
+    try { hooks.storage?.set(MATCHES_KEY, [...found].slice(-10).join(',')); } catch { /* known until the page closes */ }
+  };
   const corners = new Map<string, string>();
 
   /** Ask how many online games are finished; true when that has just opened Ranked. */
@@ -70,7 +79,7 @@ export const mountRanked = (hooks: RankedHooks): Ranked | null => {
   key.addEventListener('click', () => {
     void Promise.all([import('./window.js'), api()]).then(([w, a]) => {
       if (a) windowOf = w.openRankedWindow({ api: a, from: key, signedIn: () => readAccountIdentity(hooks.storage as KeyValue | null)?.kind === 'account',
-        enter: (id) => { found.add(id); hooks.closePlayMenu(); enter(id); } });
+        enter: (id) => { keep(id); hooks.closePlayMenu(); enter(id); } });
     }, () => undefined);
   });
 
@@ -81,8 +90,9 @@ export const mountRanked = (hooks: RankedHooks): Ranked | null => {
       enter = open;
       void count().then((opened) => { if (opened) hooks.repaint(); });
     },
+    is: (matchId) => !!matchId && found.has(matchId),
     started(matchId) {
-      if (windowOf?.found(matchId)) { found.add(matchId); hooks.closePlayMenu(); }
+      if (windowOf?.found(matchId)) { keep(matchId); hooks.closePlayMenu(); }
       return found.has(matchId);
     },
     corner(matchId) {

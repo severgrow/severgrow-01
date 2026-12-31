@@ -7,9 +7,9 @@
 import { describe, expect, it } from 'vitest';
 import * as switches from '../src/switches.js';
 import {
-  BAND_LIVE, CALM_LIVE, CARD_OBJECTS_LIVE, DEPTH_LIVE, DESCENT_LIVE, FACE_DOWN_LIVE, GRADUAL_MODES_LIVE, HAND_WINDOW_LIVE,
+  BAND_LIVE, BULB_LIVE, CALM_LIVE, CARD_OBJECTS_LIVE, DEPTH_LIVE, DESCENT_LIVE, FACE_DOWN_LIVE, GRADUAL_MODES_LIVE, HAND_WINDOW_LIVE,
   JUICE_PLUS_LIVE, MOMENTS_LIVE, MUSIC_LIVE, RANKED_LIVE, SHORT_COURSE_LIVE, SKINS_LIVE, WIN_SCENE_LIVE,
-  bandOnRoute, calmOnRoute, cardObjectsOnRoute, depthOnRoute, descentOnRoute, faceDownOnRoute, gradualModesOnRoute,
+  bandOnRoute, bulbOnRoute, calmOnRoute, cardObjectsOnRoute, depthOnRoute, descentOnRoute, faceDownOnRoute, gradualModesOnRoute,
   handWindowOnRoute, juicePlusOn, momentsOn, musicOnRoute, onTestRoute, rankedOnRoute, readableMoves, shortCourseOnRoute,
   skinsOnRoute, winSceneOnRoute,
 } from '../src/switches.js';
@@ -88,6 +88,7 @@ describe('in the build, and hidden on live', () => {
     ['Face Down', FACE_DOWN_LIVE, faceDownOnRoute],
     ['Ranked', RANKED_LIVE, rankedOnRoute],
     ['the band', BAND_LIVE, bandOnRoute],
+    ['the bulb and two keys', BULB_LIVE, bulbOnRoute],
   ] as const)('%s: /test only', (_name, live, on) => {
     expect(live, 'the one switch').toBe(false);
     expect(['/', '/index.html', '/testing/', '/test', '/test/'].map((p) => on(p))).toEqual([false, false, false, true, true]);
@@ -101,5 +102,5 @@ it('there is no switch this file does not know', () => {
     'CALM_LIVE', 'CARD_OBJECTS_LIVE', 'DEPTH_LIVE', 'DESCENT_LIVE', 'GRADUAL_MODES_LIVE', 'HAND_WINDOW_LIVE', 'JUICE_PLUS_LIVE',
     'MOMENTS_LIVE', 'MUSIC_LIVE', 'SHORT_COURSE_LIVE', 'SKINS_LIVE', 'WIN_SCENE_LIVE',
   ]);
-  expect(on.filter(([, live]) => !live).map(([name]) => name).sort()).toEqual(['BAND_LIVE', 'FACE_DOWN_LIVE', 'NEW_START_LIVE', 'RANKED_LIVE', 'WIN_GLOBE_LIVE']);
+  expect(on.filter(([, live]) => !live).map(([name]) => name).sort()).toEqual(['BAND_LIVE', 'BULB_LIVE', 'FACE_DOWN_LIVE', 'NEW_START_LIVE', 'RANKED_LIVE', 'WIN_GLOBE_LIVE']);
 });

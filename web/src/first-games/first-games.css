@@ -27,11 +27,6 @@ html[data-first] #tutorial-focus .focus-pointer { animation:none; } /* a hidden 
 /* Reduce motion: the hand stands still on the thing to touch. */
 #first-show.is-still .first-hand { opacity:1; }
 
-/* THE ROAD: the plan of game 3, drawn on the ground as a line of lights. */
-#board .first-road circle { fill:#fff3d4; opacity:0; }
-#board .first-road circle.is-on { opacity:.85; transition:opacity 220ms ease-out; }
-#board .first-road circle.is-done { opacity:0; transition:opacity 500ms ease-out; }
-
 .first-said { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap; }
 /* (the card's name in its own bubble would be one thing too many) */
 html[data-first]:not([data-first='hint']) #card-tip { display:none; }
