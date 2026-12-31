@@ -225,6 +225,8 @@ docs/online/WORLD-MAP.md: the key stays hidden until the endpoint answers).
   gates; implemented as separate `browser` / `browser-release` jobs because GHA rejects `matrix` in
   a job-level `if`):
   - **`browser` (always):** futa04-critical, futa04-information, futa04-motion,
+    first-games(-ios) (/test only: the first three games without words, by touching what is lit, a wrong tap at
+    every step),
     short-course and course-robust (the three lesson games played well, and played badly: random taps, a
     refresh, hints off, the smallest phone),
     territory-menu, territory-gestures, territory-gestures-ios, sphere-test, sphere-test-ios,

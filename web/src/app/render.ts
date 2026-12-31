@@ -85,6 +85,8 @@ export type RenderHooks = {
   readonly settings: Settings;
   shownDiscard: Card[];
   readonly sideDockStale: boolean;
+  /** Small surprises, now and then, as a turn of mine opens (surprises/). */
+  readonly surprises: Pick<import('../surprises/mount.js').Surprises, 'turn'>;
   readonly smartCockpit: ReturnType<typeof import('../player/smart-cockpit.js').mountSmartCockpit> | null;
   readonly syncFreePlayBulbNudge: () => void;
   readonly syncTurnRim: () => void;
@@ -224,6 +226,7 @@ export function mountRender(app: RenderHooks) {
     if (busy()) return; // the opponent's turn is still being shown
     const was = app.turnWasMine;
     app.turnWasMine = v.turnPlayer === HUMAN && !v.result;
+    if (was === false && app.turnWasMine && app.session) app.surprises.turn(app.session.state);
     if (was !== false || !app.turnWasMine || !IS_FUTA04 || isTeaching(lessonActive()) || app.coach.tutorial) return;
     app.smartCockpit?.event({ message: 'YOUR TURN', priority: 20, duration: 1300, mode: 'green', pulse: true });
 

@@ -59,6 +59,7 @@ import { mountSkinFeel } from './ui/skin-feel.js';
 import { mountMoments } from './moments/mount.js';
 import { mountHomes } from './homes/mount.js';
 import { mountCalm } from './calm/mount.js';
+import { mountSurprises } from './surprises/mount.js';
 import { mountDescent } from './descent/mount.js';
 import { mountWinScene } from './win-scene/mount.js';
 import { mountFinalBoard } from './win-scene/final-board.js';
@@ -439,6 +440,11 @@ const homes = mountHomes({ home: (p) => board.homeEls[p], motion: () => motion()
 // Small natural things that happen by themselves, once, and rest (calm/).
 const calm = mountCalm({ wrap: () => $('board-wrap'), fx: () => board.fx, sides: faSides, at: (key) => boardWrapPoint(key), motion: () => (motionOn() ? motion() : 0), lively: () => settings.effects !== 'low', budget: particles });
 // A win fills the screen with my land before the result card (win-scene/).
+const surprises = mountSurprises({
+  point: (key) => board.screenPoint(key), open: (x, y) => board.keyAtClient(x, y) === null, notes: (n) => music?.player.notes(n) ?? null,
+  lively: () => motionOn() && motion() > 0 && settings.effects !== 'low', level: () => campaignLevel?.number ?? 0,
+  busy: () => blitzMatch || !!openSheet || session?.sel.card != null, home: () => board.rootKey(HUMAN),
+});
 const winScene = mountWinScene({ svg: () => board.svg, sides: faSides, lively: () => motionOn() && motion() > 0 && settings.effects !== 'low', timeScale: () => timeScale(), begun: () => finalLand.warm() });
 // Face Down, against the computer (face-down/, /test only): its key in PLAY, the fights, the short rules.
 const faceDown = mountFaceDown({
@@ -1287,7 +1293,7 @@ const {
   board, caption, cutFlash, drift, dust, fastForward, flash, flinch, floatCount, floatText, flourish,
   flyBack, flyCard, impact, impactDim, momentOf, motion, motionOn,
   oppDraw, oppThrow, paintDiscardTop: () => paintDiscardTop(), paintOnlineHudFromSession, posKey, quietAmbient,
-  releaseThrowSwell, render: () => render(), renderRevealTile: () => renderRevealTile(), ring, scar, settleStep, skinFeel, homes, calm, winScene, moments, sound, sparks, stream,
+  releaseThrowSwell, render: () => render(), renderRevealTile: () => renderRevealTile(), ring, scar, settleStep, skinFeel, homes, calm, surprises, winScene, moments, sound, sparks, stream,
   theirsDim, throwBoomerang, timeScale, wait,
   myTurn: () => myTurn(),
   oppSeat: () => oppSeat(),
@@ -1333,6 +1339,7 @@ const {
   BLOOM_LIFT_WEIGHT, REPLAY_TIP, canReplayLastTurn, noReplayTip, render, tutorialFreePlayActive,
   freeTurnGuideNow, guidanceOff, onboardingActive, hideOnboardingWindow, theirHomeState,
 } = mountRender({
+  surprises,
   autoAdvance, board, checkOverlap, clearFreePlayBulbNudge, currentAdvice, prefetchAdvice, drawCombo: () => drawCombo(), feedCamera,
   renderCoach: (...a) => renderCoach(...a), renderCosts, renderHand: (...a) => renderHand(...a), renderPiles: (...a) => { renderPiles(...a); heldTap.settle(); }, syncFreePlayBulbNudge, syncTurnRim,
   syncTutorialChrome, timeScale,

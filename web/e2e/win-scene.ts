@@ -6,6 +6,7 @@
 //   a loss     — no scene;
 //   BACK TO MENU — the land goes at once and the card's own board folds up;
 //   Reduce motion — no scene: the finish they always had.
+// On /test/ (switches.ts WIN_GLOBE_LIVE) the land goes on to become a small planet in the room above the card.
 import assert from 'node:assert/strict';
 import { chromium, webkit, type Page } from 'playwright-core';
 import { newGame, type State } from '../../src/engine/index.js';
@@ -153,6 +154,42 @@ const home = async (width: number, height: number) => {
   assert.deepEqual(errors, []);
   await context.close();
 };
+/** What the planet looks like now: lit in its middle, sky beside it, wholly above the card's first word. */
+const planet = (page: Page) => page.evaluate(() => {
+  const root = document.querySelector<HTMLElement>('.win-scene.has-globe'), c = root?.querySelector('canvas');
+  if (!root || !c) return null;
+  const px = c.getContext('2d')!.getImageData(0, 0, c.width, c.height).data, k = c.width / innerWidth;
+  const lit = (x: number, y: number) => { const i = (Math.round(y) * c.width + Math.round(x)) * 4; return px[i + 3]! > 200 && Math.max(px[i]!, px[i + 1]!, px[i + 2]!) > 24; };
+  let top = c.height, bottom = 0;
+  for (let y = 0; y < c.height; y += 2) { let n = 0; for (let dx = -8; dx <= 8; dx += 2) if (lit(c.width / 2 + dx, y)) n++; if (n > 4) { top = Math.min(top, y); bottom = y; } }
+  const mark = document.querySelector('.go-card')!.getBoundingClientRect();
+  return { tall: (bottom - top) / k, bottom: bottom / k, card: mark.top, behind: root.classList.contains('is-behind'), seen: Number(getComputedStyle(c).opacity), corner: lit(4, c.height / 2), dim: getComputedStyle(document.querySelector('#gameover')!).backdropFilter };
+});
+const globe = async (width: number, height: number, tap = false) => {
+  const name = `/test ${width}x${height}${tap ? ', one tap' : ''}`;
+  const { context, page, errors } = await open('/test/', WIN, { width, height });
+  await win(page);
+  await page.waitForSelector('.win-scene', { timeout: 20_000 });
+  if (tap) await page.touchscreen.tap(60, 640);
+  await card(page);
+  await page.waitForFunction(() => { const w = window as unknown as { __was?: number; __since?: number }; if (w.__was !== window.__frames) { w.__was = window.__frames; w.__since = performance.now(); } return performance.now() - w.__since! > 900; }, undefined, { timeout: 20_000 });
+  const drawn = await page.evaluate(() => window.__frames);
+  await page.waitForTimeout(800);
+  assert.equal(await page.evaluate(() => window.__frames), drawn, `${name}: the planet hangs still`);
+  const seen = (await planet(page))!;
+  assert.ok(seen, `${name}: there is a planet`);
+  if (height < 500) {
+    assert.ok(seen.behind && seen.seen < .02, `${name}: no room above the card, no smudge behind it ${JSON.stringify(seen)}`);
+  } else {
+    assert.ok(!seen.behind && seen.seen === 1 && !seen.corner && seen.dim === 'none', `${name}: clear sky round it ${JSON.stringify(seen)}`);
+    assert.ok(seen.tall > 70 && seen.tall < height * .5 && seen.bottom < seen.card + 24, `${name}: a ball above the card ${JSON.stringify(seen)}`);
+  }
+  await page.evaluate(() => document.querySelector<HTMLElement>('#go-rematch')!.click());
+  await page.waitForFunction(() => !document.querySelector('.win-scene') && !/win-(scene|globe)-up/.test(document.documentElement.className), undefined, { timeout: 15_000 });
+  ok(`${name}: the land becomes a planet above the card, rests, and leaves with it`);
+  assert.deepEqual(errors, []);
+  await context.close();
+};
 const oneTap = async () => {
   const { context, page, errors } = await open('/', WIN);
   await win(page);
@@ -188,7 +225,9 @@ try {
   await Promise.all([untouched(390, 844), oneTap()]);
   await Promise.all([untouched(1440, 900), none('a loss', '/', LOSS, false)]);
   await Promise.all([home(390, 844), home(1440, 900)]);
-  await Promise.all([none('Reduce motion', '/', WIN, true)]);
+  await Promise.all([globe(390, 844), globe(390, 844, true)]);
+  await Promise.all([globe(844, 390), globe(1440, 900)]);
+  await Promise.all([none('Reduce motion', '/', WIN, true), none('Reduce motion on /test', '/test/', WIN, true)]);
   console.log(`win-scene (${WEBKIT ? 'WebKit' : 'Chromium'}): PASS`);
 } finally {
   await browser.close();

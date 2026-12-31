@@ -254,6 +254,8 @@ export const clipScore = (durationMs: number, seed: number, sampleRate: number, 
 export type StreamSection = {
   /** Left and right: the section, and its tail ringing on after it. */
   channels: [Float32Array, Float32Array];
+  /** When the melody's notes begin, ms from the section's start. */
+  notes: number[];
   /** How long the section itself is, in seconds: the next one starts this long after this one. */
   seconds: number;
 };
@@ -285,5 +287,5 @@ export const streamSection = (seed: number, index: number, sampleRate: number, o
     l[l.length - 1 - i] = l[l.length - 1 - i]! * g;
     r[r.length - 1 - i] = r[r.length - 1 - i]! * g;
   }
-  return { channels: [l, r], seconds };
+  return { channels: [l, r], seconds, notes: written.lead.map((t) => t.at) };
 };

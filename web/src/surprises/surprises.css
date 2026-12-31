@@ -1,0 +1,14 @@
+/* Small surprises over the match (show.ts): seen, never touched, and nothing under them moves over. */
+.surprise { position: fixed; inset: 0; z-index: 34; pointer-events: none; }
+.surprise-sky svg { position: absolute; overflow: visible; }
+.surprise-sky path { fill: none; stroke: #efe6d2; stroke-linecap: round; }
+.surprise-sky .dot { stroke-width: .52; }
+.surprise-sky .halo { stroke-width: 1.5; opacity: .13; }
+.surprise-hum i { position: absolute; opacity: 0; border-radius: 50%; background: radial-gradient(closest-side, rgb(255 248 222 / .82), rgb(255 244 208 / .34) 52%, transparent); }
+.surprise-slip { bottom: auto; overflow: hidden; }
+.surprise-slip i {
+  position: absolute; left: -12px; right: -12px;
+  background:
+    repeating-linear-gradient(rgb(0 0 0 / .55) 0 1px, transparent 1px 3px),
+    linear-gradient(90deg, rgb(236 230 214 / .05), rgb(236 230 214 / .3) 30%, rgb(236 230 214 / .12) 64%, rgb(236 230 214 / .26));
+}

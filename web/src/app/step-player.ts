@@ -145,6 +145,7 @@ export type StepPlayerHooks = {
   readonly skinFeel: { landed(key: string, mine: boolean, delayMs?: number, draw?: boolean): void; };
   readonly homes: Pick<Homes, 'startle'>;
   readonly calm: Pick<Calm, 'gust'>;
+  readonly surprises: Pick<import('../surprises/mount.js').Surprises, 'cut'>;
   readonly winScene: Pick<WinScene, 'on' | 'play' | 'rest'>;
   readonly moments: Pick<Moments, 'on' | 'bombBreak' | 'blastBreak' | 'closeIn' | 'cutBreak' | 'finishWave' | 'tint' | 'ink'>;
   readonly sound: Sound;
@@ -1182,6 +1183,7 @@ export function mountStepPlayer(app: StepPlayerHooks) {
               quiet: app.settings.effects === 'low',
               speed: f,
             });
+            if (app.session) app.surprises.cut(app.session.state, c.keys.length, c.mine);
             if (c.keys.length > 2) app.calm.gust(c.keys[0]!, Math.min(1, 0.3 + c.keys.length * 0.09));
             // one cut family, recognisable at every size; losing tiles uses the duller, lower cutMe
             const cue: 'cutSmall' | 'cutMedium' | 'cutBig' | 'cutHuge' | 'cutMe' = c.mine ? 'cutMe'

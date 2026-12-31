@@ -78,6 +78,8 @@ export class MusicPlayer {
   /** Where this run's sections are counted from: that section's number and its start on the audio clock. */
   private origin: { index: number; at: number } | null = null;
   private alive = new Map<number, AudioBufferSourceNode>();
+  /** The melody's notes of the sections in hand, on the audio clock. */
+  private melody: number[] = [];
   /** Sections fading out after the switch went off. */
   private leaving = new Set<AudioBufferSourceNode>();
   private calm = false;
@@ -134,6 +136,13 @@ export class MusicPlayer {
     const g = this.chain.duck.gain;
     g.setTargetAtTime(MUSIC.nudgeTo, at, MUSIC.nudgeIn);
     g.setTargetAtTime(1, at + MUSIC.nudgeHold, MUSIC.nudgeOut);
+  }
+
+  /** The melody's next notes, seconds from now, or null when nothing plays. Asked by a light that wants to keep time. */
+  notes(most: number): number[] | null {
+    const ctx = this.ctx;
+    if (!this.running || !ctx || ctx.state !== 'running') return null;
+    return this.melody.map((t) => t - ctx.currentTime).filter((t) => t > 0).slice(0, most);
   }
 
   /** Read-only, for the tests and the browser suites. */
@@ -208,6 +217,7 @@ export class MusicPlayer {
     source.onended = () => this.ended(run, index, source);
     source.start(at);
     this.alive.set(index, source);
+    this.melody = [...this.melody.filter((t) => t > now), ...(reply.notes ?? []).map((ms) => at + ms / 1000)];
     this.next = index + 1;
     if (opening) this.ask(index + 1);
   }
