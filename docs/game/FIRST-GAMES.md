@@ -1,10 +1,10 @@
-# The first three games, without words (plan, 2026-12-31)
+# The first three games, without words (built 2026-12-31)
 
 Owner: "see if levels 1-3 can be explain without text or super minimal text without a window that's
 interrupting, but by guiding the game ... all staged ... 10 year old kid from any country should understand
 first 3 levels with no text." Target: anyone from 8 to 80, and still a serious game.
 
-Switch: `WORDLESS_START_LIVE` in `web/src/switches.ts` (/test only until the owner says otherwise).
+Switch: `NEW_START_LIVE` in `web/src/switches.ts` (/test only until the owner says otherwise).
 
 ## What a newcomer gets today, filmed
 
@@ -67,25 +67,32 @@ PLAY goes straight into the first game.
 
 ## Small surprises (rare, everywhere)
 
-- **The sky writes.** Between moves the stars above the board line up into one kanji, one stroke for each
-  note the music plays, hold, and drift apart. About one game in three, never twice in a game.
-- **The picture slips.** For a fifth of a second the screen loses its hold, like an old display: at the first
-  loss in game 2, and once in a long while after a Huge Cut.
-- **The land hums.** A soft light walks along your land from home to its furthest tile, on the melody's notes.
+`web/src/surprises/`: `plan.ts` says which and when (pure, the same match always the same), `show.ts` draws.
 
-Rules for all three: nothing blinks more than twice a second, never while a card is held or in the last turns,
-never with Reduce motion or light effects, no timer and no frame at rest, under 3 kB, loaded after the match
-has started.
+- **The sky writes.** Stars beside the board come together into one kanji, a stroke for each note the melody
+  plays, stay a breath, and drift apart. Game 1 writes 芽 (sprout), game 3 writes 火 (fire) before its Blast.
+- **The picture slips.** For a fifth of a second the screen loses its hold, like an old display: the first time
+  something of yours falls in game 2, and later for about one in eight Cuts of six tiles or more.
+- **The land hums.** A soft light walks along your land from home to its far end, a tile a note. Game 2.
+
+After the first games about one match in three writes, one in three hums, one in three stays quiet: never two of
+those in a match, never in Blitz, with a card held, a window open or six cards left in the pile. The melody's
+note times come with each section of the music (`MusicPlayer.notes`); with music off they keep a calm beat.
+Nothing changes faster than five times a second, and nothing plays with Reduce motion or Light effects off. No
+timer and no frame loop: the browser's own animations of opacity and place, and the elements go when they end.
 
 ## Wrong taps
 
 Every tap a player can make in every phase, legal or not, gets an answer (a test walks them all). A card too
 small for a tile says so in numbers on the display, and comes back to the hand.
 
-## The win lands on the Planet
+## The win lands on a planet
 
-Queued by the owner the same day: the land that fills the screen after a win rises into a planet and lands on
-it, on the player's real tiles when they have some. Planned after the games above.
+Switch `WIN_GLOBE_LIVE`. The land that fills the screen after a win curls into a small planet with the home on its
+shoulder (`win-scene/globe.ts`, pure; painted in `win-scene/mount.ts`). It hangs in the room above the result
+card and rests. When the card fills the screen (a full match on a phone) it goes down into the final board, which
+opens out of it. A player with tiles on the real Planet sees their own (`win-scene/my-land.ts`): theirs are lit,
+others show their owners' colours, the rest is night. A tap goes straight to the card; Reduce motion has no scene.
 
 ## Checks
 

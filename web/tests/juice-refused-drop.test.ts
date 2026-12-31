@@ -42,6 +42,6 @@ describe('the head-shake flight', () => {
 describe('it is wired behind the /test switch', () => {
   const keys = readFileSync(fileURLToPath(new URL('../src/app/match-keys.ts', import.meta.url)), 'utf8');
   const layer = readFileSync(fileURLToPath(new URL('../src/ui/drag-layer.ts', import.meta.url)), 'utf8');
-  it('the drag layer asks before flying a refused card home', () => expect(layer).toMatch(/dropRefused\(res, true\) && hooks\.refused\?\.\(from, a\.sourceEl\)/));
-  it('the page answers only on /test', () => expect(keys).toMatch(/refused: \(from, to\) => \{\s*if \(!juicePlusOn\(\)\) return false;/));
+  it('the drag layer asks before flying a refused card home', () => expect(layer).toMatch(/dropRefused\(res, true\) && hooks\.refused\?\.\(from, a\.sourceEl, /));
+  it('the page answers only on /test', () => expect(keys).toMatch(/refused: \(from, to, card, key\) => \{[^}]*if \(!juicePlusOn\(\)\) return false;/));
 });

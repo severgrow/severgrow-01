@@ -77,6 +77,8 @@ stays behind the glass. It replaces the finish wave for a win. A loss keeps the 
 - One canvas, painted with pictures the match already holds: no download. It draws only while the land
   spreads; after that it is one still picture, and it leaves with the card.
 - Reduce motion, Speed Off, Effects Low: no scene.
+- On `/test/` the land then becomes a small planet (`WIN_GLOBE_LIVE`, [FIRST-GAMES.md](../game/FIRST-GAMES.md)): the
+  card comes at the same moment as before, the ball settles about half a second later, and then nothing draws.
 - A new tile set needs nothing: it reads the set's ground, its home and its thick sides.
 
 ## Rules it keeps
