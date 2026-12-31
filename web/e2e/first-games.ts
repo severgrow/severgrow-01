@@ -1,15 +1,20 @@
-// THE FIRST THREE GAMES WITHOUT WORDS (/test only; owner, 2026-12-31: "10 year old kid from any country should understand
-// first 3 levels with no text ... for player not to be able to play something else"). Each game is played on an empty
-// phone by somebody who touches what is in colour. Before every right touch they touch something wrong, which must
-// change nothing. Then:
-//   no sentence is ever on the screen, every game is won, each small surprise comes once and leaves;
+// THE FIRST THREE GAMES (/test only; owner, 2026-12-31: "for player not to be able to play something else", "use the lights
+// turned off style", "show text but in a pop up way over the screen", "track where the hand is showing to click in each
+// stage"). Each game is played on an empty phone by somebody who touches exactly where the hand's fingertip presses.
+// Before every right touch they touch something wrong, which must change nothing. Then:
+//   the fingertip is always on the lit thing; the lights are down on my step and up on theirs;
+//   the words pop up once each, never over the board, the header or a dot character, and never take a tap;
+//   no window is ever on the screen, every game is won, each small surprise comes once and leaves;
 //   the menu's keys that are not open yet are there, dimmed, and a tap names the level to finish.
+// SIZE=844x390 plays all three at one size.
 //     FUTA_DIST=… node --import tsx web/e2e/first-games.ts        (PW_ENGINE=webkit for the iPhone engine)
 import assert from 'node:assert/strict';
 import { chromium, webkit, type Page } from 'playwright-core';
 import { CAMPAIGN_LEVELS } from '../../src/campaign/levels.js';
 import { litTarget } from '../src/lessons/lesson-view.js';
 import type { Lit } from '../src/lessons/lessons.js';
+import { DOT, TIP } from '../src/first-games/dots.js';
+import { stagedWords } from '../src/first-games/words.js';
 import { productFixture } from './helpers/product-fixture.js';
 
 const WEBKIT = process.env.PW_ENGINE === 'webkit';
@@ -25,11 +30,29 @@ const open = async (level: number, size: { width: number; height: number }): Pro
   await page.addInitScript(({ g, ids }) => {
     (window as any).__name = (x: unknown) => x;
     (window as any).__seen = [];
+    (window as any).__said = [];
+    (window as any).__over = [];
     if (g > 1) for (const x of ['futa05:', 'futa05-test:']) if (!localStorage.getItem(`${x}severgrow.campaign.progress.v3`)) {
       localStorage.setItem(`${x}severgrow.unlocks.v1`, 'new');
       localStorage.setItem(`${x}severgrow.campaign.progress.v3`, JSON.stringify({ version: 1, unlocked: g, completed: ids, best: {} }));
     }
-    new MutationObserver((list) => { for (const m of list) for (const e of m.addedNodes) if (e instanceof HTMLElement && e.classList.contains('surprise')) (window as any).__seen.push(e.className.split('surprise-')[1]); }).observe(document, { childList: true, subtree: true });
+    // (on the smallest phone the board starts beside the header, and a second line may touch its top point)
+    // a line of words has settled: is anything under it or beside it that it touches?
+    // (a board still flying into its place takes the line along: what counts is where both come to rest)
+    const check = (el: HTMLElement, last = false) => {
+      const n = (window as any).__over.length;
+      const a = el.getBoundingClientRect(); if (!a.width || !el.isConnected) return;
+      const hit = (b: DOMRect | undefined, by: number) => !!b?.width && a.left < b.right - by && a.right > b.left + by && a.top < b.bottom - by && a.bottom > b.top + by;
+      for (const q of ['#hud-menu', '#hud-brand', '#corner-account span', '#deck', '#discard', '#smart-led', '#smart-bloom-button', '#hand .card', '#board .hex-cell > path.hex', '[data-char] svg'])
+        for (const e of document.querySelectorAll(q)) if (hit(e.getBoundingClientRect(), q.startsWith('#board') && innerWidth < 360 ? 20 : 5) && Number(getComputedStyle(e.closest<HTMLElement>('[data-char]') ?? e).opacity) > .05) { (window as any).__over.push(`"${el.textContent}" over ${q}`); break; }
+      if (a.left < 4 || a.right > innerWidth - 4) (window as any).__over.push(`"${el.textContent}" off the screen`);
+      if (getComputedStyle(el).pointerEvents !== 'none') (window as any).__over.push(`"${el.textContent}" takes taps`);
+      if (!last && (window as any).__over.length > n) { (window as any).__over.length = n; setTimeout(check, 1000, el, true); }
+    };
+    new MutationObserver((list) => { for (const m of list) for (const e of m.addedNodes) if (e instanceof HTMLElement) {
+      if (e.classList.contains('surprise')) (window as any).__seen.push(e.className.split('surprise-')[1]);
+      if (e.classList.contains('first-words')) { (window as any).__said.push(e.dataset.words); setTimeout(check, 700, e); }
+    } }).observe(document, { childList: true, subtree: true });
   }, { g: level, ids: CAMPAIGN_LEVELS.slice(0, level - 1).map((l) => l.id) });
   await page.goto(`${f.origin}/test/`);
   await page.waitForFunction('window.__severgrow?.ready?.()');
@@ -37,11 +60,11 @@ const open = async (level: number, size: { width: number; height: number }): Pro
   return { page, errors, done: () => context.close() };
 };
 
-type Now = { id: string; lit: Lit | null; busy: boolean; over: boolean; mine: boolean; moves: number; words: string; winner: number | null };
+type Now = { id: string; lit: Lit | null; busy: boolean; over: boolean; mine: boolean; moves: number; words: string; winner: number | null; light: string };
 const look = (page: Page): Promise<Now> => page.evaluate(() => {
   const h = (window as any).__severgrow, s = h.state(), l = h.lesson();
   const plate = document.getElementById('lesson-plate');
-  return { id: l?.beat?.id ?? '', lit: l?.beat?.lit ?? null, busy: !!h.busy(), over: !!s?.result, mine: s?.actor === 0, moves: s?.history?.length ?? 0, winner: s?.result?.winner ?? null, words: plate && !plate.hidden && plate.getClientRects().length ? plate.innerText.trim() : '' };
+  return { id: l?.beat?.id ?? '', lit: l?.beat?.lit ?? null, busy: !!h.busy(), over: !!s?.result, mine: s?.actor === 0, moves: s?.history?.length ?? 0, winner: s?.result?.winner ?? null, light: document.documentElement.dataset.first ?? '', words: plate && !plate.hidden && plate.getClientRects().length ? plate.innerText.trim() : '' };
 });
 const spot = (page: Page, selector: string) => page.evaluate((q) => {
   const el = document.querySelector(q), box = (el?.matches('.hex-cell') ? el.querySelector(':scope > path.hex') ?? el : el)?.getBoundingClientRect();
@@ -50,44 +73,78 @@ const spot = (page: Page, selector: string) => page.evaluate((q) => {
   return { x: box.x + (card ? Math.min(14, box.width / 2) : box.width / 2), y: box.y + (card ? Math.min(30, box.height / 2) : box.height / 2) };
 }, selector);
 
+/** Where the hand presses, from its own animation: one point, or one for each tile. Null while no hand is out. */
+const fingertip = (page: Page) => page.evaluate(({ dot, tip }) => {
+  const hand = document.querySelector<HTMLElement>('.first-hand'), show = document.getElementById('first-show');
+  if (!hand || !show || show.hidden) return null;
+  const read = (t: string) => { const m = /translate\(([-\d.]+)px, ([-\d.]+)px\)/.exec(t); return m ? { x: Number(m[1]) + (tip + .5) * dot, y: Number(m[2]) } : null; };
+  const run = hand.getAnimations()[0]?.effect as KeyframeEffect | undefined;
+  const at = show.classList.contains('is-still') ? [read(hand.style.transform)] : run?.getKeyframes().filter((k) => /scale\(0\.86\)/.test(String(k.transform))).map((k) => read(String(k.transform)));
+  return at?.length ? at.filter((p) => !!p) as { x: number; y: number }[] : null;
+}, { dot: DOT, tip: TIP.x });
+
+const WORDS: Record<number, string[]> = {
+  1: ['aim', 'grow', 'toss', 'bloom'], 2: ['gold', 'fell', 'take', 'bomb', 'points', 'extra'], 3: ['rock', 'strong', 'pile', 'row', 'blast', 'finish'],
+};
 const play = async (level: number, surprises: string[], size = { width: 390, height: 844 }) => {
   const name = `game ${level} at ${size.width}`, { page, errors, done } = await open(level, size);
   await page.tap('#menu-play');
   if (level > 1) { await page.waitForTimeout(600); await page.tap('#menu-campaign'); }
   const until = Date.now() + 150_000;
-  let step = '', turn = 0, wrong = 0, words = '', s: Now;
+  let step = '', shown = 0, wrong = 0, words = '', theirs = false, settling = false, s: Now;
   for (;;) {
     assert.ok(Date.now() < until, `${name}: stuck at "${step}"`);
-    s = await look(page).catch(() => ({ id: '', lit: null, busy: true, over: false, mine: false, moves: 0, words: '', winner: null }));
+    s = await look(page).catch(() => ({ id: '', lit: null, busy: true, over: false, mine: false, moves: 0, words: '', winner: null, light: '' }));
     if (s.over) break;
     if (s.words) words = s.words;
+    if (s.light === 'theirs') theirs = true;
     if (s.busy || !s.mine || !s.lit || s.lit.t === 'none') { await page.waitForTimeout(120); continue; }
     const right = litTarget(s.lit, ['-2,2', '2,-2']).selectors;
-    if (s.id !== step) {
-      step = s.id; turn = 0;
-      // something in grey: a card, a pile, a tile, whichever is not the one
-      const grey = ['.card[data-card]', '#discard', '#deck', '.hex-cell[data-key="2,0"]', '.hex-cell[data-key="-2,0"]'].filter((q) => !right.includes(q));
-      const at = await spot(page, grey[wrong % grey.length]!), clear = at && await page.evaluate(({ x, y, r }) => { const hit = document.elementFromPoint(x, y); return !r.some((q) => hit?.closest(q)); }, { ...at, r: right });
+    const key = `${s.moves}|${s.id}`;
+    if (key !== step) {
+      step = key; shown = 0;
+      // (the card already held may be put back: that plays nothing, and the step starts again)
+      // something in the dark: a card, a pile, a tile, whichever is not the one
+      const dark = ['.card[data-card]', '#discard', '#deck', '.hex-cell[data-key="2,0"]', '.hex-cell[data-key="-2,0"]'].filter((q) => !right.includes(q));
+      const touched = dark[wrong % dark.length]!, at = await spot(page, touched), clear = at && await page.evaluate(({ x, y, r }) => { const hit = document.elementFromPoint(x, y); const card = hit?.closest<HTMLElement>('.card[data-card]'); return !r.some((q) => hit?.closest(q)) && !(card && Number(card.dataset.card) === (window as any).__severgrow.sel?.()?.card); }, { ...at, r: right });
       if (at && clear) {
         await page.touchscreen.tap(at.x, at.y);
         await page.waitForTimeout(90);
         const after = await look(page);
-        assert.deepEqual([after.moves, after.id], [s.moves, s.id], `${name}: a wrong tap at "${step}" played something`);
+        assert.deepEqual([after.moves, after.id], [s.moves, s.id], `${name}: a wrong tap on ${touched} at "${step}" played something`);
         wrong++;
       }
     }
-    const at = await spot(page, right[turn++ % Math.max(1, right.length)] ?? '#nothing');
-    if (at) await page.touchscreen.tap(at.x, at.y);
+    // (a step left to the player shows no hand until it is asked for: the wrong tap above has asked)
+    const tips = await fingertip(page);
+    if (!tips) { await page.waitForTimeout(90); continue; }
+    const carried = (s.lit.t === 'card' && tips.length > 1) ? tips.slice(0, 1) : tips;
+    if (!shown++) {
+      const off = await page.evaluate(({ at, r }) => at.filter((p) => { const hit = document.elementFromPoint(p.x, p.y); return !r.some((q) => hit?.closest(q)); }), { at: carried, r: right });
+      // (a table still finding its place: the hand follows it within half a second)
+      if (off.length && (settling = !settling)) { shown--; await page.waitForTimeout(550); continue; }
+      settling = false;
+      assert.deepEqual(off, [], `${name}: at "${s.id}" the fingertip is not on the lit thing`);
+      assert.equal((await look(page)).light, 'mine', `${name}: at "${s.id}" the lights are down`);
+    }
+    // Played at a reader's pace: whoever waits for a line sees every one of them, once.
+    const line = stagedWords(level, await page.evaluate(() => (window as any).__severgrow.state()), s.id)?.id;
+    if (line) await page.waitForFunction((id) => (window as any).__said.includes(id), line, { timeout: 6000 }).catch(() => assert.fail(`${name}: "${line}" never came at "${s.id}"`));
+    for (const p of carried) { await page.touchscreen.tap(p.x, p.y); await page.waitForTimeout(130); }
+    assert.ok(shown < 12, `${name}: touching where the hand points does nothing at "${s.id}"`);
     await page.waitForTimeout(170);
   }
   assert.equal(s.winner, 0, `${name}: won`);
-  assert.equal(words, '', `${name}: a sentence was on the screen`);
+  assert.equal(words, '', `${name}: a window was on the screen`);
+  assert.ok(theirs, `${name}: the lights came up on their turn`);
+  assert.deepEqual(await page.evaluate(() => (window as any).__said), WORDS[level], `${name}: the words, once each`);
+  assert.deepEqual(await page.evaluate(() => (window as any).__over), [], `${name}: words touch something`);
   assert.ok(wrong >= 5, `${name}: only ${wrong} wrong taps were tried`);
   assert.deepEqual(await page.evaluate(() => (window as any).__seen), surprises, `${name}: the small surprises`);
   await page.waitForSelector('#gameover:not([hidden])', { timeout: 30_000 });
   await page.waitForFunction(() => !document.querySelector('.surprise'), undefined, { timeout: 15_000 });
   assert.deepEqual(errors, []);
-  ok(`${name}: won by touching what is lit; ${wrong} wrong taps played nothing; no sentence; ${surprises.join(' and ')} came and went`);
+  ok(`${name}: won by touching where the hand points; ${wrong} wrong taps played nothing; ${WORDS[level]!.length} lines; ${surprises.join(' and ')} came and went`);
   await done();
 };
 
@@ -110,8 +167,12 @@ const shut = async () => {
 };
 
 try {
-  await Promise.all([play(1, ['sky']), play(3, ['sky'])]);
-  await Promise.all([play(2, ['slip', 'hum']), play(1, ['sky'], { width: 320, height: 568 }), shut()]);
+  const [w, h] = (process.env.SIZE ?? '').split('x').map(Number);
+  if (w && h) await Promise.all([play(1, ['sky'], { width: w, height: h }), play(2, ['slip', 'hum'], { width: w, height: h }), play(3, ['slip'], { width: w, height: h })]);
+  else {
+    await Promise.all([play(1, ['sky']), play(3, ['slip'])]);
+    await Promise.all([play(2, ['slip', 'hum']), play(1, ['sky'], { width: 320, height: 568 }), shut()]);
+  }
   console.log(`first-games (${WEBKIT ? 'WebKit' : 'Chromium'}): PASS`);
 } finally {
   await browser.close();

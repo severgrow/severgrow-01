@@ -17,6 +17,8 @@ const MASKS: Array<[string, RegExp]> = [
   // the home outline mask (Forest & Ash): white = the highlight shows, black = cut around the art
   ['ui/defaultArtBoard.ts', /el\('rect', \{ \.\.\.box, fill: '#fff' \}, mask\)/],
   ['player/glass-surface.ts', /<rect x="0" y="0" width="100%" height="100%" fill="white"\/>/],
+  // the first games' half light: white = the dark sheet stays, darker = more light comes through
+  ['first-games/mount.ts', /<mask id="first-half"[^>]*><rect width="100%" height="100%" fill="#fff"\/>/],
   // the replay film's colour-burn grade: a computed level (`white` is a variable), not a colour
   ['replay/poster.ts', /rgb\(\$\{white\} \$\{white\} \$\{white\}\)/],
 ];

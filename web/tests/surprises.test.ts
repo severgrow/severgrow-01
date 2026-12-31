@@ -21,7 +21,8 @@ describe('how often', () => {
   });
   it('everybody meets each of them once in the first three games', () => {
     const at = (level: number) => Array.from({ length: 9 }, (_, i) => atTurn({ seed: 97001, level, turn: i + 1, left: 3 })).filter(Boolean);
-    expect([at(1), at(2), at(3)]).toEqual([['sky'], ['hum'], ['sky']]);
+    expect([at(1), at(2), at(3)]).toEqual([['sky'], ['hum'], []]);
+    expect(atCut({ seed: 97003, level: 3, turn: 2, tiles: 7, mine: false })).toBe('slip');
     expect(atCut({ seed: 97002, level: 2, turn: 2, tiles: 2, mine: true })).toBe('slip');
     expect(atCut({ seed: 97002, level: 2, turn: 3, tiles: 2, mine: false })).toBeNull();
   });
@@ -45,7 +46,7 @@ describe('the sky writes', () => {
       expect(new Set(all.map((d) => `${d.x},${d.y}`)).size).toBe(lit);
       expect(all).toEqual(traced(rows));
     }
-    expect([kanjiFor(5, 1)[0], kanjiFor(5, 3)[0]]).toEqual(['芽', '火']);
+    expect(kanjiFor(5, 1)[0]).toBe('芽');
     expect(new Set(Array.from({ length: 200 }, (_, i) => kanjiFor(i)[0])).size).toBe(KANJI.length);
   });
 });

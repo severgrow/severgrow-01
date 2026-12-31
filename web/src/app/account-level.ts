@@ -23,6 +23,8 @@ export type AccountLevelHooks = {
   readonly saveCampaignProgress: () => boolean;
   readonly shownScreen: 'menu' | 'levels' | 'campaign' | 'game' | null;
   readonly syncMenuResume: () => boolean;
+  /** The account's levels have moved this device's record (accounts/corner-key.ts). */
+  readonly known: () => void;
 };
 
 export function mountAccountLevel(app: AccountLevelHooks) {
@@ -80,6 +82,7 @@ export function mountAccountLevel(app: AccountLevelHooks) {
       saveCampaignProgress();
     }
     if (app.accountClears === beforeClears && app.campaignProgress === beforeProgress) return;
+    app.known();
     // The menu's LEVEL <n> entry and the suggestion are painted from progress; repaint in place so a
     // boot that was already showing level 1 now names the account's real level, without a reload.
     if (app.shownScreen === 'menu') layoutMenu(syncMenuResume());

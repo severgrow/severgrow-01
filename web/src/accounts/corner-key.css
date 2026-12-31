@@ -1,0 +1,19 @@
+/* A small key of the same dark glass as every other (polish-075.css), cut to the mark's own width and hung under it
+   (owner, 2026-12-31: "Sign in should look more like button than just text -- FUTASAKU style"). The button is the
+   full 44px target and takes in the mark; the span is the key you see. */
+#corner-account { position:fixed; z-index:8; display:flex; align-items:flex-end; justify-content:flex-end; min-height:44px;
+  margin:0; padding:0; border:0; background:none; color:rgb(252 238 210 / .84); cursor:pointer; -webkit-tap-highlight-color:transparent;
+  font:400 10.5px/1 var(--font-ui); letter-spacing:.08em; }
+#corner-account[hidden] { display:none; }
+#corner-account span { box-sizing:border-box; min-width:var(--corner-mark, 64px); max-width:132px; height:25px; padding:0 7px 0 calc(7px + .08em); overflow:hidden;
+  line-height:25px; text-align:center; text-overflow:ellipsis; white-space:nowrap; border-radius:8px;
+  background:var(--lk-sheen, linear-gradient(#ffffff12, #ffffff05)) var(--dark-glass, #14181a); box-shadow:var(--lk-raise-2, 0 1px 3px #000a); transition:transform var(--ix-press, 90ms) ease, opacity 180ms ease; opacity:.94; }
+#corner-account.is-name span { font-size:12px; letter-spacing:.01em; }
+#corner-account.is-beside { align-items:center; min-width:44px; }
+#corner-account.is-beside span { min-width:76px; height:28px; line-height:28px; font-size:11.5px; }
+#corner-account:active span { transform:translateY(1px); box-shadow:var(--lk-pressed, none); }
+@media (hover:hover) { #corner-account:hover span { opacity:1; } }
+#corner-account:focus-visible { outline:none; }
+#corner-account:focus-visible span { outline:2px solid currentColor; outline-offset:2px; }
+.reduce-motion #corner-account span { transition:none; }
+.reduce-motion #corner-account:active span { transform:none; }

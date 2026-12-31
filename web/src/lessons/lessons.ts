@@ -845,6 +845,8 @@ export type BeatCtx = {
   card: number | null;
   /** A Bloom / Blast is being placed (its tiles are the next touch). */
   placing: 'bloom' | 'blast' | null;
+  /** The Bloom's tiles already touched: their light is out, the next ones stay lit (a staged game). */
+  laid?: readonly string[];
   /** A card is picked; the throw is the swipe up or the Throw pile (the card id). */
   throwPending: number | null;
   seen: ReadonlySet<string>;
@@ -1183,15 +1185,16 @@ const lightFor = (lesson: Lesson, s: State, ctx: BeatCtx, move: Action, legal: r
 
 /**
  * A staged game's beat: what is lit, and nothing else. `say` is for a screen reader only (first-games/):
- * it is never painted. A Bloom or a Blast is lit as its own cards, never as a key: the cards jump.
+ * it is never painted. A Bloom or a Blast is lit as its key on the cockpit, then tile after tile.
  */
 const stagedBeat = (lesson: Lesson, s: State, ctx: BeatCtx): Beat | null => {
   if (s.actor !== YOU) return { id: 'their-turn', say: W.theirTurn, status: true, lit: { t: 'none' } };
   const move = suggestMove(lesson, s);
   if (!move) return null;
-  if ((move.t === 'Bloom' || move.t === 'MegaBomb') && ctx.placing === null)
-    return { id: move.t === 'Bloom' ? 'bloom' : 'blast', say: move.t === 'Bloom' ? W.tapBloom : W.tapBlast, lit: { t: 'cards', ids: move.cards } };
-  const { id, say, lit } = lightFor(lesson, s, ctx, move, [move]);
+  const { id, say, lit: all } = lightFor(lesson, s, ctx, move, [move]);
+  // A Bloom's tile already touched is done: its light goes out, and the hand moves to the next one.
+  const left = all.t === 'hexes' ? all.keys.filter((k) => !ctx.laid?.includes(k)) : [];
+  const lit = left.length ? { t: 'hexes' as const, keys: left } : all;
   return { id, lit, ...(say ? { say } : {}) };
 };
 

@@ -4207,3 +4207,20 @@ about 1.4 kB of script, zipped; each is a few of the browser's own animations of
 (leaving takes 0.6 s in the middle and 2 s at most on a machine slowed four times; the live code reads the same); it now follows where Back led.
 `short-course-ios` lost the page at a win twice, at `/`, where nothing of this work is painted, and passed on the same commit's other run: Linux's
 drawing library, as above.
+
+## Lights, words and the hand in the first games (2026-12-31, /test only)
+
+390 x 844, processor slowed twice, nobody touching, one build after the other on a quiet machine; milliseconds of work a second in two-second windows.
+
+| | 60c01127 (black and white) | this work |
+| --- | --- | --- |
+| level 1, the light and the hand showing | 230 to 359 | 233 to 307 |
+| level 4, the hint showing | 254 to 297 | 251 to 373 |
+| about 20 s without a touch, both levels | - | 0 to 4, then nothing |
+
+The old lesson arrow went on moving while hidden by the new hand, and kept the page drawing (level 4 read 289 to 419 with it): it is still now.
+Lifecycle at `/test/`: no frame and no picture upload on the idle board, the sleeping menu, the settled Planet or a hidden page at 390; the board at 1440 likewise.
+
+**A wrong pile, found on the way, in every build since the piles began to swell (the live one too).** When your Draw step starts, the two piles slide
+about 50 px left in 300 ms. A tap aimed at the Draw pile in that moment landed on the Throw pile, and drew from it. `web/src/app/pile-aim.ts` gives a tap in the
+first 400 ms to the pile that stood under the finger when the step began: two boxes read once, no timers at rest. `desktop-input` presses it at 1440 x 900 and 844 x 390.

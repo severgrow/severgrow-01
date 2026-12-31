@@ -19,6 +19,7 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { chromium, webkit } from 'playwright-core';
 import type { Page } from 'playwright-core';
+import { CAMPAIGN_LEVELS } from '../../src/campaign/levels.js';
 import { newGame } from '../../src/engine/index.js';
 import { positionSave } from './position.js';
 import { resumeSavedGame } from './helpers/menu-nav.js';
@@ -674,6 +675,28 @@ await leaveFor(phone, `${fixture.origin}/?seed=219682080`);
 await phone.waitForFunction(() => document.querySelector('#hand [data-card]'), null, { timeout: 30000 });
 check('phone: a match shows no desk window and no plate', await phone.evaluate(() => { const el = document.getElementById('desk-window'); return !document.getElementById('match-plate') && (!el || el.hidden || getComputedStyle(el).display === 'none'); }) === true);
 await phone.close();
+
+// The piles slide aside as my Draw step starts: a press already on its way to the Draw pile must not take the Throw
+// pile's card (app/pile-aim.ts). Pressed where the Draw pile stood, a fifth of a second into the step.
+for (const [width, height] of [[1440, 900], [844, 390]] as const) {
+  const q = await (await browser.newContext({ viewport: { width, height }, hasTouch: width < 1000 })).newPage();
+  q.on('pageerror', (e) => { if (!/access control checks/.test(String(e))) errors.push(String(e)); });
+  await q.addInitScript((ids) => { for (const x of ['futa05:', 'futa05-test:']) { localStorage.setItem(x + 'severgrow.unlocks.v1', 'all'); localStorage.setItem(x + 'severgrow.campaign.progress.v3', JSON.stringify({ version: 1, unlocked: 12, completed: ids, best: {} })); } }, CAMPAIGN_LEVELS.slice(0, 11).map((l) => l.id));
+  await q.goto(`${fixture.origin}/test/`);
+  await q.waitForFunction('window.__severgrow?.ready()');
+  await q.waitForTimeout(400);
+  await q.click('#menu-play');
+  await q.waitForTimeout(700);
+  await q.click('#menu-campaign');
+  await q.waitForFunction("window.__severgrow.state()?.actor === 1 && document.documentElement.dataset.step !== 'draw' && document.querySelector('#deck').getBoundingClientRect().width > 0");
+  const at = await q.evaluate(`new Promise((done) => { let last; const look = () => { if (document.documentElement.dataset.step === 'draw') return done(last); const r = document.querySelector('#deck').getBoundingClientRect(); last = { x: r.left + r.width / 2, y: r.top + r.height / 2 }; requestAnimationFrame(look); }; look(); })`) as { x: number; y: number };
+  await q.waitForTimeout(200);
+  if (width < 1000) await q.touchscreen.tap(at.x, at.y); else await q.mouse.click(at.x, at.y);
+  await q.waitForTimeout(500);
+  const from = await q.evaluate("window.__severgrow.state().history.filter((e) => e.t === 'Draw' && e.player === 0).at(-1)?.from ?? 'nothing'");
+  check(`${width}x${height}: a press on the Draw pile as the piles slide aside draws from it`, from === 'deck', String(from));
+  await q.close();
+}
 
 check('no page error', errors.length === 0, errors.join(' | ').slice(0, 300));
 await browser.close();

@@ -1,18 +1,22 @@
-/* The first three games, without words (first-games/mount.ts, docs/game/FIRST-GAMES.md). Everything here hangs on
+/* The first three games, (first-games/mount.ts, docs/game/FIRST-GAMES.md). Everything here hangs on
    html[data-first], which only a staged game sets. */
 
-/* COLOUR MEANS "TOUCH ME". A sheet that takes the colour out of the table and leaves its light alone, with the lit
-   thing cut out of it (the lesson light's own cut-outs, player/glass-surface.ts). It only fades; at rest it is a
-   still picture. */
-#first-grey { position:fixed; inset:0; z-index:33; width:100vw; height:100dvh; pointer-events:none;
-  mix-blend-mode:saturation; opacity:0; transition:opacity 460ms cubic-bezier(.22,1,.36,1); }
-#first-grey path { fill:#000; }
-html[data-first='mine'] #first-grey { opacity:.88; transition-duration:260ms; }
-#first-grey[hidden] { display:none; }
-/* with the colour gone the rest needs far less shade: the whole table stays readable */
-html[data-first] #tutorial-focus[data-lesson='1'][data-tier] .focus-dim { fill:rgba(0,0,0,.12); }
-/* the hand points, so the arrow does not */
+/* THE LIGHTS GO DOWN (owner, 2026-12-31: "use the dimmed light and light on the tappable as we had before"). A dark sheet
+   with the lit thing cut out of it (the lesson light's own cut-outs, player/glass-surface.ts); where it goes, and the two
+   homes, show faintly. On their turn the lights are up. It only fades; at rest it is a still picture. */
+#first-lights { position:fixed; inset:0; z-index:33; width:100vw; height:100dvh; pointer-events:none;
+  opacity:0; transition:opacity 420ms cubic-bezier(.22,1,.36,1); }
+#first-lights .first-dark { fill:#000; fill-opacity:.7; }
+html[data-first='mine'] #first-lights { opacity:1; transition-duration:300ms; }
+/* my own move being carried out: half way up, so the room does not blink three times a turn */
+html[data-first='settle'] #first-lights { opacity:.42; }
+/* levels 4-10, after a pause */
+html[data-first='hint'] #first-lights { opacity:.8; transition-duration:600ms; }
+#first-lights[hidden] { display:none; }
+/* one sheet is dark, not two; and the hand points, so the arrow does not */
+html[data-first] #tutorial-focus[data-lesson='1'][data-tier] .focus-dim { fill:transparent; }
 html[data-first] #tutorial-focus .focus-pointer-root { display:none; }
+html[data-first] #tutorial-focus .focus-pointer { animation:none; } /* a hidden arrow must not keep the page drawing */
 
 #first-show { position:fixed; inset:0; z-index:36; pointer-events:none; overflow:hidden; contain:strict; }
 #first-show[hidden] { display:none; }
@@ -29,5 +33,15 @@ html[data-first] #tutorial-focus .focus-pointer-root { display:none; }
 #board .first-road circle.is-done { opacity:0; transition:opacity 500ms ease-out; }
 
 .first-said { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap; }
-/* No words: the card's name in its own bubble neither. */
-html[data-first] #card-tip { display:none; }
+/* (the card's name in its own bubble would be one thing too many) */
+html[data-first]:not([data-first='hint']) #card-tip { display:none; }
+
+/* THE WORDS (say.ts): no box, no frame; a soft dark behind the letters keeps them readable over anything. */
+/* The mark's own cream, dimmed as the mark is (owner, 2026-12-31: "our cream color as logo rather than pure white"). */
+.first-words { position:fixed; z-index:37; margin:0; width:max-content; pointer-events:none; transform:translate(-50%, -50%);
+  font:var(--w-display,700) clamp(19px, 5.4vmin, 24px)/1.18 var(--font-display,Besley,Georgia,serif); letter-spacing:-.005em;
+  text-align:center; text-wrap:balance; color:rgb(252 238 210 / .86); transition:top 240ms cubic-bezier(.22,1,.36,1);
+  text-shadow:0 0 2px rgba(0,0,0,.9), 0 1px 8px rgba(0,0,0,.85), 0 0 22px rgba(0,0,0,.8); }
+.first-words span { display:inline-block; }
+.first-words.is-small { font-size:15.5px; line-height:1.14; }
+.large-text .first-words:not(.is-small) { font-size:clamp(23px, 6.4vmin, 28px); }

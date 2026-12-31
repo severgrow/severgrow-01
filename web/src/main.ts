@@ -163,6 +163,7 @@ import { mountAnimLog } from './app/anim-log.js';
 import { mountAccountLevel } from './app/account-level.js';
 import { mountCampaignScreen } from './app/campaign-screen.js';
 import { mountHeldTap } from './app/held-tap.js';
+import { mountPileAim } from './app/pile-aim.js';
 import { mountHomeBeat } from './app/home-beat.js';
 import { mountFinish } from './app/finish.js';
 import { mountMenuKeys } from './app/menu-keys.js';
@@ -220,6 +221,8 @@ import type { DeskPaneId } from './logic/desk-window-plan.js';
 import { mountFaceDown } from './face-down/index.js';
 import { mountRanked } from './ranked/index.js';
 import { mountUnlocks } from './menu/unlocks.js';
+import { mountCornerKey } from './accounts/corner-key.js';
+import { newStartOnRoute } from './switches.js';
 // ONE SPACE (0.75): the stars are on screen before anything else mounts (no plain background).
 if (FEATURES.space) mountSpaceBackdrop();
 // THE GATE BEHIND THE GLASS: while a veil is up, nothing behind it animates (measured win; see
@@ -420,6 +423,8 @@ const heldTap = mountHeldTap({
   },
   shut: (pile) => sayWhyPile(pile),
 });
+// ...and never give it to the wrong one: the piles slide aside as my Draw step starts (app/pile-aim.ts).
+mountPileAim();
 /** The tune of the Bloom being played or painted now: decided by the match, the turn and the player. */
 const bloomTuneNow = (player: Player, tiles: number): number[] =>
   bloomMelody(tiles, melodyKey(session?.state.seed ?? 0, session?.state.turnNumber ?? 0, player, tiles));
@@ -1112,11 +1117,17 @@ let accountClears: readonly number[] | null = cachedAccountClearsForThisDevice(s
 let campaignRandomDeals = randomDealsEnabled(store);
 // ---------- the account's place: the one read, the foreground re-check, random deals (app/account-level.ts) ----------
 const { syncAccountLevel, bootAccountLevel } = mountAccountLevel({
-  layoutMenu, renderCampaignScreen, renderLevelGrid, saveCampaignProgress, syncMenuResume,
+  layoutMenu, renderCampaignScreen, renderLevelGrid, saveCampaignProgress, syncMenuResume, known: () => cornerKey.known(),
   get accountClears() { return accountClears; }, set accountClears(v) { accountClears = v; },
   get campaignProgress() { return campaignProgress; }, set campaignProgress(v) { campaignProgress = v; },
   get campaignRandomDeals() { return campaignRandomDeals; }, set campaignRandomDeals(v) { campaignRandomDeals = v; },
   get shownScreen() { return shownScreen; },
+});
+// SIGN IN, or the player's name, under the corner mark (accounts/corner-key.ts).
+const cornerKey = mountCornerKey({
+  on: newStartOnRoute(),
+  wonThisLevel: () => (campaignLevel?.number ?? Infinity) < unlockedThrough(campaignProgress),
+  toPlay: () => { $('gm-main').click(); openPlayMenu(); },
 });
 let lastBoard: unknown = null;
 let coachWhyOpen = false;
@@ -1390,7 +1401,7 @@ let lessonRepeatOpen = false;
 const {
   resetLessonRepeat, hideLessonPlate, lessonActive, updateFuta04Help, resetLessonRuntime, placeLessonPlate,
   toggleMatchIntel, saveLessonMeta, startLessonStage, saveLessonMastery, lessonOpponentCueOwnsDisplay,
-  renderHud, lessonStageActive, note, renderOnboardingGuide, renderGuide, intelModel,
+  renderHud, lessonStageActive, renderLessonGuide, note, renderOnboardingGuide, renderGuide, intelModel,
   bloomsShown, canRepeatLesson, discardEndsTurn, LESSON_REPEAT_LABEL, lessonCtx, paintLessonRepeatCue,
   openHowToReference, openAllRules, toggleLessonRepeat,
 } = mountLessons({
@@ -1704,6 +1715,7 @@ const {
   asksConfirm, banner, blocking, bloomTuneNow, board, boardWrapPoint, busy, DRAW0, drawCombo, fastForward,
   grewThisTurn, humanPlay, lessonActive, renderThenAutoPlay, myTurn, onlineGateShut, pump, refreshBoardDrag,
   rememberRemoved, render, renderBoard, renderTooltip, revealWaitNotice, sound, theirsDim,
+  renderLessonGuide,
   updateFuta04MoveActive,
   get anyNoteCard() { return anyNoteCard; }, set anyNoteCard(v) { anyNoteCard = v; },
   get blastHoverKey() { return blastHoverKey; }, set blastHoverKey(v) { blastHoverKey = v; },

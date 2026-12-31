@@ -216,6 +216,35 @@ try {
   releaseExchange!();await dismiss.waitForTimeout(400);
   check('a dismissed sign-in cannot reload or switch this device',reloads===0&&await dismiss.evaluate(()=>(window as Window&{__sameDocument?:boolean}).__sameDocument===true&&location.pathname==='/'&&localStorage.getItem('futasaku.account.v1')===null));
   await dismiss.close();
+  // FROM INSIDE THE FIRST GAME (owner, 2026-12-31: "player who has an account isn't forced to do levels 1-3 ... just
+  // isn't logged in"). A new device's PLAY starts game 1 at once; SIGN IN is under the corner mark there, and the
+  // account's own level (12 here) takes the player out of the lesson to PLAY, with their name in the same place.
+  {
+    const known=await browser.newContext({viewport:{width:390,height:844},isMobile:true,hasTouch:true});
+    // (the new start is /test/'s: the same page is answered there)
+    await known.route(`${origin}/test/**`,(r)=>r.continue({url:r.request().url().replace('/test/','/')}));
+    await known.route('**/v1/players/me/campaign',async(r)=>{const res=await r.fetch();const headers={...res.headers()};delete headers['content-length'];await r.fulfill({status:200,headers:{...headers,'content-type':'application/json','access-control-allow-origin':'*'},body:JSON.stringify({campaign:{highestLevel:12}})});});
+    const door=await known.newPage();const seen:string[]=[];door.on('request',(r)=>{if(/campaign/.test(r.url()))seen.push(r.url());});
+    await door.goto(`${origin}/test/`);await door.waitForSelector('#menu-login[data-owned="1"]');
+    check('the main menu has its own SIGN IN and none in the corner',!(await door.locator('#corner-account').isVisible()));
+    await door.click('#menu-play');await door.waitForFunction(()=>document.documentElement.dataset.first!==undefined);
+    const corner=door.locator('#corner-account');await corner.waitFor();
+    check('game 1 offers SIGN IN under the corner mark',(await corner.innerText()).trim()==='SIGN IN');
+    const [markBox,keyBox]=[(await door.locator('#hud-brand').boundingBox())!,(await corner.boundingBox())!];
+    check(`…a full target, its right edge on the mark's (${JSON.stringify(keyBox)})`,keyBox.height>=44&&keyBox.width>=44&&Math.abs(keyBox.x+keyBox.width-markBox.x-markBox.width)<=1);
+    await corner.tap();await door.waitForSelector('#acct-email:not([hidden])');
+    await door.fill('#acct-email-address','known@example.com');await door.click('[data-acct="email-submit"]');
+    await door.waitForSelector('#acct-email-code:not([hidden]):not(:disabled)');await door.fill('#acct-email-code','12345678');await door.click('[data-acct="email-submit"]');
+    await door.waitForSelector('#acct-nickname:not([hidden])');await door.fill('#acct-nickname input','Fern');await door.click('[data-acct="nickname-save"]');
+    await door.waitForSelector('#play-menu:not([hidden])').catch(()=>{throw new Error(`still in game 1; asked ${JSON.stringify(seen)}`);});
+    check('signed in, the lesson lets go and PLAY offers the account\'s own level',/13/.test(await door.locator('#menu-campaign').innerText()));
+    await door.waitForFunction(()=>document.querySelector('#corner-account')?.textContent==='Fern');
+    check('…with the player\'s name under the mark',await corner.isVisible());
+    await door.screenshot({path:'/tmp/account-polish-shots/corner-name.png'});
+    await corner.tap();await door.waitForSelector('#sheet-profile:not([hidden])');
+    check('the name opens the profile',true);
+    await known.close();
+  }
   googleOn=true;
   const desktop=await browser.newPage({viewport:{width:1280,height:800}});
   await desktop.goto(origin);await desktop.waitForSelector('#menu-login[data-owned="1"]');await desktop.click('#menu-login');

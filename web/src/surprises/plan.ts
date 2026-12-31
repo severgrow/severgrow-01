@@ -15,20 +15,21 @@ const roll = (seed: number, ask: number): number => {
 
 /**
  * What happens as my `turn`-th turn of this match opens. The first games have theirs at a set moment, so everybody
- * meets them once; after that about one match in three writes in the sky, one in three hums, one in three is quiet.
+ * meets them once, on a turn when no words are up (first-games/words.ts); after that about one match in three writes in the sky, one in three hums, one in three is quiet.
  */
 export const atTurn = (o: { seed: number; level: number; turn: number; left: number }): Surprise | null => {
-  if (o.level === 1) return o.turn === 2 ? 'sky' : null;
+  if (o.level === 1) return o.turn === 1 ? 'sky' : null;
   if (o.level === 2) return o.turn === 3 ? 'hum' : null;
-  if (o.level === 3) return o.turn === 2 ? 'sky' : null;
+  if (o.level === 3) return null;
   if (o.left <= 6 || o.turn !== 3 + (roll(o.seed, 1) % 4)) return null;
   return (['sky', 'hum', null] as const)[roll(o.seed, 2) % 3]!;
 };
 
-/** The picture slips: the first time something of yours is lost, in game 2; later a big Cut does it, one in eight. */
+/** The picture slips: the first time something of yours is lost, in game 2; when the first Blast lands, in game 3; later a big Cut does it, one in eight. */
 export const atCut = (o: { seed: number; level: number; turn: number; tiles: number; mine: boolean }): Surprise | null => {
   if (o.level === 2) return o.mine ? 'slip' : null;
-  return o.level !== 1 && o.level !== 3 && o.tiles >= 6 && roll(o.seed, 100 + o.turn) % 8 === 0 ? 'slip' : null;
+  if (o.level === 3) return o.mine ? null : 'slip';
+  return o.level !== 1 && o.tiles >= 6 && roll(o.seed, 100 + o.turn) % 8 === 0 ? 'slip' : null;
 };
 
 /** 16 by 16 dots, four hex digits a row (Unifont's own bitmaps): sprout, flower, forest, fire, star, wind, mountain, root, moon, stone. */
@@ -44,8 +45,8 @@ export const KANJI: readonly (readonly [char: string, rows: string])[] = Object.
   ['月', '000007f804080408040807f804080408040807f8040808080808100820380000'],
   ['石', '00007ffe020002000400040008001ffc2804480408040804080408040ffc0000'],
 ] as const);
-/** The first game writes "sprout" and the third, before its Blast, "fire"; after that any of them. */
-export const kanjiFor = (seed: number, level = 0): readonly [string, string] => KANJI[level === 1 ? 0 : level === 3 ? 3 : roll(seed, 3) % KANJI.length]!;
+/** The first game writes "sprout"; after that any of them. */
+export const kanjiFor = (seed: number, level = 0): readonly [string, string] => KANJI[level === 1 ? 0 : roll(seed, 3) % KANJI.length]!;
 
 export type Dot = { x: number; y: number };
 /** The dots in the order a hand would reach them: from the top left, each time to the nearest one not written yet. */

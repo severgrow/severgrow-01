@@ -22,11 +22,12 @@ export type StagedTurn = { from?: 'deck' | 'discard'; acts: readonly StagedAct[]
 export type StagedScript = {
   you: readonly StagedTurn[];
   them: readonly StagedTurn[];
-  /** The plan, drawn once as a dotted road before the first move (game 3): the hexes it runs through, in order. */
+  /** The plan, drawn as a dotted road (games 1 and 3): the hexes it runs through, in order. */
   road?: readonly string[];
 };
 
-const MOVED = new Set(['Sprout', 'Strengthen', 'Overgrow', 'Bloom', 'FruitCard', 'MegaBomb']);
+/** One of these lines per move (an Overgrow only says what a Bloom or a Grow landed on). */
+const MOVED = new Set(['Sprout', 'Strengthen', 'Bloom', 'FruitCard', 'MegaBomb']);
 const is = ([suit, rank]: CardSpec) => (c: Card): boolean => c.suit === suit && c.rank === rank;
 
 /** `player`'s turn now, from 0: how many times they have thrown. */
@@ -38,16 +39,7 @@ export const stagedActs = (s: State, player: Player): number => {
   const h = s.history ?? [];
   let from = h.length;
   while (from > 0 && !(h[from - 1]!.t === 'Discard' && (h[from - 1] as { player: Player }).player === player)) from--;
-  let acts = 0;
-  let inBloom = 0;
-  for (const e of h.slice(from)) {
-    if (!('player' in e) || e.player !== player || !MOVED.has(e.t)) continue;
-    // A Bloom writes one line for itself and may write one for each of its tiles.
-    if (inBloom > 0 && e.t !== 'Bloom' && e.t !== 'FruitCard' && e.t !== 'MegaBomb') { inBloom--; continue; }
-    acts++;
-    inBloom = e.t === 'Bloom' ? (e as { cards?: readonly unknown[] }).cards?.length ?? 0 : 0;
-  }
-  return acts;
+  return h.slice(from).filter((e) => 'player' in e && e.player === player && MOVED.has(e.t)).length;
 };
 
 /** The written move for this position, or null when it is off the script (or the game is over). */

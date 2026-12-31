@@ -195,7 +195,8 @@ export const mountProfiles = ({ kv, signedIn, menuLogin }: ProfileHooks): { open
     };
     facts.matchesWon = matchesWonEver(facts.offline, facts.online);
     ownProfileCache.set(identity.playerId, { at: Date.now(), facts });
-    profile.open(facts, menuLogin);
+    // (the key under the corner mark presses the menu's own: accounts/corner-key.ts)
+    profile.open(facts, document.activeElement?.id === 'corner-account' ? (document.activeElement as HTMLElement) : menuLogin);
 
     // REOPENING WITHIN THE TTL SPENDS NO REQUEST AT ALL (owner: "once profiles load - they
     // shouldnt reload when going back to it"). The device's own game result is published by the

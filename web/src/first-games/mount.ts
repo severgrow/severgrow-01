@@ -1,7 +1,8 @@
-// THE FIRST THREE GAMES ON SCREEN, WITHOUT WORDS (owner, 2026-12-31; docs/game/FIRST-GAMES.md).
+// THE FIRST THREE GAMES ON SCREEN (owner, 2026-12-31; docs/game/FIRST-GAMES.md).
 //
-// Five signs and nothing else: colour means "touch me", a hand of dots shows the move, the display does sums
-// (app/lessons.ts writes them), a wrong tap shakes its head, and in game 3 a road of lights draws the plan.
+// The lights go down and only the thing to touch is lit; a hand of dots shows the move; the display does sums
+// (app/lessons.ts writes them); a wrong tap shakes its head; a road of lights draws the plan; and the few things a
+// picture cannot say pop up as a line of words (say.ts).
 //
 // COST. Two still layers and one small moving group. The hand is a Web Animation with an end: it shows a step a
 // few times and rests, and a quiet spell asks for it again (lessons/idle.ts). No frame loop, no timer at rest,
@@ -10,8 +11,10 @@ import './first-games.css';
 import type { Action, State } from '../../../src/engine/index.js';
 import type { Beat } from '../lessons/lessons.js';
 import { DOT, TIP, cardPicture, handPicture } from './dots.js';
-import { gestureFor, handWait } from './plan.js';
+import { gestureFor, goesTo, handWait } from './plan.js';
 import type { Gesture } from './plan.js';
+import { mountSay, sayPlace } from './say.js';
+import type { Words } from './words.js';
 
 export type FirstGamesHooks = {
   game: HTMLElement;
@@ -21,6 +24,8 @@ export type FirstGamesHooks = {
   /** The knock of a tap that is not the one. */
   knock: () => void;
 };
+/** Whose light it is: my step, my move being made, their turn, a step left to me, or a hint in a real game. */
+export type Light = 'mine' | 'settle' | 'theirs' | 'free' | 'hint';
 export type FirstGames = ReturnType<typeof mountFirstGames>;
 
 const SVG = 'http://www.w3.org/2000/svg';
@@ -35,7 +40,7 @@ export const SHOW = Object.freeze({
 });
 
 export function mountFirstGames(h: FirstGamesHooks) {
-  let grey: SVGSVGElement | null = null;
+  let lights: SVGSVGElement | null = null;
   let layer: HTMLElement | null = null;
   let said: HTMLElement | null = null;
   let hand: HTMLElement | null = null;
@@ -50,11 +55,13 @@ export function mountFirstGames(h: FirstGamesHooks) {
 
   const build = (): void => {
     if (layer) return;
-    grey = document.createElementNS(SVG, 'svg');
-    grey.id = 'first-grey';
-    grey.setAttribute('aria-hidden', 'true');
-    // the same cut-outs the lesson's light uses: one shape, one edge
-    grey.innerHTML = '<g mask="url(#tutorial-cutouts)"><path fill-rule="evenodd"/></g>';
+    lights = document.createElementNS(SVG, 'svg');
+    lights.id = 'first-lights';
+    lights.setAttribute('aria-hidden', 'true');
+    // the same cut-outs the lesson's light uses (one shape, one edge), and inside them the half light of its own mask
+    lights.innerHTML = '<defs><radialGradient id="first-pool"><stop offset=".35" stop-color="#000" stop-opacity=".62"/><stop offset="1" stop-color="#000" stop-opacity="0"/></radialGradient>'
+      + '<mask id="first-half" maskUnits="userSpaceOnUse" maskContentUnits="userSpaceOnUse"><rect width="100%" height="100%" fill="#fff"/><g/></mask></defs>'
+      + '<g mask="url(#tutorial-cutouts)"><rect class="first-dark" width="100%" height="100%" mask="url(#first-half)"/></g>';
     layer = document.createElement('div');
     layer.id = 'first-show';
     layer.setAttribute('aria-hidden', 'true');
@@ -65,18 +72,20 @@ export function mountFirstGames(h: FirstGamesHooks) {
     layer.append(ring, ghost, hand);
     said = Object.assign(document.createElement('p'), { className: 'first-said' });
     said.setAttribute('role', 'status');
-    grey.setAttribute('hidden', '');
-    h.game.append(grey, layer, said);
+    lights.setAttribute('hidden', '');
+    h.game.append(lights, layer, said);
     // The screen changed shape: once it is still, point at where things are now.
     let settle = 0;
     window.addEventListener('resize', () => {
       clearTimeout(settle);
-      settle = window.setTimeout(() => { if (!layer!.hidden) { cutDisplay(); again?.(); } }, 350);
+      settle = window.setTimeout(() => { say.settle(); if (!layer!.hidden) { halfLight(); again?.(); } }, 350);
     }, { passive: true });
   };
 
   const stop = (): void => {
     cancelAnimationFrame(frame);
+    clearTimeout(looks);
+    aim = null;
     for (const a of running) a.cancel();
     running = [];
     layer?.classList.remove('is-still');
@@ -159,13 +168,28 @@ export function mountFirstGames(h: FirstGamesHooks) {
     ], SHOW.carryMs, delay);
   };
 
-  const perform = (g: Gesture, wait: number): void => {
+  /** What the hand was aimed at and where that was: a table still finding its place takes the hand along (a few looks, then done). */
+  let aim: { at: { q: string; p: P }[]; g: Gesture; due: number } | null = null, looks = 0;
+  const LOOKS = [420, 900, 1500, 2400];
+  const follow = (i = 0): void => {
+    clearTimeout(looks);
+    if (i < LOOKS.length) looks = window.setTimeout(() => {
+      if (!aim || !layer || layer.hidden) return;
+      const strayed = aim.at.some(({ q, p }) => { const now = touch(q); return !!now && Math.hypot(now.x - p.x, now.y - p.y) > 6; });
+      if (strayed) { halfLight(); perform(aim.g, Math.max(0, aim.due - performance.now()), i + 1); } else follow(i + 1);
+    }, LOOKS[i]! - (LOOKS[i - 1] ?? 0));
+  };
+
+  const perform = (g: Gesture, wait: number, look = 0): void => {
     stop();
+    const due = performance.now() + wait;
     // the light finds its target in this same frame; the hand reads where things are in the next one
     frame = requestAnimationFrame(() => {
       if (!layer || layer.hidden) return;
-      const points = (g.t === 'press' ? g.at : [g.from]).map(touch).filter((p): p is P => !!p);
+      const at = (g.t === 'press' ? g.at : [g.from]).flatMap((q) => { const p = touch(q); return p ? [{ q, p }] : []; }), points = at.map((a) => a.p);
       if (!points.length) return;
+      aim = { at, g, due };
+      follow(look);
       if (!h.lively()) {
         hand!.style.transform = tipAt(points[0]!);
         layer.classList.add('is-still');
@@ -179,13 +203,44 @@ export function mountFirstGames(h: FirstGamesHooks) {
     });
   };
 
-  /** The sheet, with the display left out of it: the score keeps its colours, the player's green and their red. */
-  const cutDisplay = (): void => {
-    const r = document.getElementById('smart-led')?.getBoundingClientRect();
-    const d = `M0 0H${innerWidth}V${innerHeight}H0Z${r && r.width ? `M${r.left} ${r.top}h${r.width}v${r.height}h${-r.width}Z` : ''}`;
-    const sheet = grey!.querySelector('path')!;
-    if (sheet.getAttribute('d') !== d) sheet.setAttribute('d', d);
+  /** What shows faintly in the dark: where the lit thing goes, the two homes, and the display with the score. */
+  let half: readonly string[] = [], homes = false, settled = 0;
+  const halfLight = (): void => {
+    const shapes: string[] = [];
+    for (const q of half) {
+      const el = document.querySelector<SVGGraphicsElement>(q.startsWith('#board') ? `${q} > path.hex` : q);
+      const m = el?.getScreenCTM?.(), box = el?.getBoundingClientRect();
+      if (m) shapes.push(`<path d="${el!.getAttribute('d')}" transform="matrix(${[m.a, m.b, m.c, m.d, m.e, m.f].map((n) => n.toFixed(3)).join(' ')})" fill-opacity=".62"/>`);
+      else if (box?.width) shapes.push(`<rect x="${box.left}" y="${box.top}" width="${box.width}" height="${box.height}" rx="7" fill-opacity=".62"/>`);
+    }
+    if (homes) for (const q of ['#board .lm-tree', '#board .lm-volcano']) {
+      const box = document.querySelector(q)?.getBoundingClientRect();
+      if (box?.width) shapes.push(`<circle cx="${(box.left + box.width / 2).toFixed(1)}" cy="${(box.top + box.height / 2).toFixed(1)}" r="${(box.width * 0.72).toFixed(1)}" fill="url(#first-pool)"/>`);
+    }
+    const led = document.getElementById('smart-led')?.getBoundingClientRect();
+    if (led?.width) shapes.push(`<rect x="${led.left}" y="${led.top}" width="${led.width}" height="${led.height}" rx="8"/>`);
+    const g = lights!.querySelector('mask > g')!, html = shapes.join('');
+    if (g.innerHTML !== html && g.getAttribute('data-was') !== html) { g.innerHTML = html; g.setAttribute('data-was', html); }
   };
+  /** Set the light. The board may still be easing into place: measured in the next frame, and once more when it is still. */
+  const dim = (to: Light): void => {
+    if (document.documentElement.dataset.first !== to) document.documentElement.dataset.first = to;
+    lights!.removeAttribute('hidden');
+    if (to === 'mine' || to === 'hint') requestAnimationFrame(() => { if (!lights!.hasAttribute('hidden')) halfLight(); });
+    clearTimeout(settled);
+    settled = window.setTimeout(() => { say.settle(); if (!lights!.hasAttribute('hidden')) halfLight(); }, 420);
+  };
+
+  const say = mountSay({
+    game: h.game, lively: h.lively,
+    place: () => {
+      const box = (q: string): DOMRect | undefined => { const r = document.querySelector(q)?.getBoundingClientRect(); return r?.width ? r : undefined; };
+      const wrap = box('#board-wrap')!, menu = box('#hud-menu'), brand = box('#hud-brand'), led = box('#smart-led'), deck = box('#deck');
+      const drawn = ['#board .hex-cell > path.hex', '#board .lm-volcano'].flatMap((q) => [...document.querySelectorAll(q)].map((e) => e.getBoundingClientRect()));
+      const top = Math.min(...drawn.map((r) => r.top)), edge = Math.max(...drawn.map((r) => r.right));
+      return sayPlace({ screen: { w: innerWidth, h: innerHeight }, wrap, edge, menu, brand, led, deck, top });
+    },
+  });
 
   /** The road's lights, on the board's own ground, so the camera carries them. */
   let road: SVGGElement | null = null;
@@ -225,21 +280,19 @@ export function mountFirstGames(h: FirstGamesHooks) {
 
   return {
     /**
-     * One step, shown. `mine`: it is the player's to make (the table is black and white but for it); otherwise the
-     * table is in colour. `staged`: false in levels 4-10, where only the hand comes out, after a quiet spell. `wake`: a quiet spell has passed, show it again now.
+     * One step, shown. `light`: see Light. `beat`: what to touch, or null when nothing is shown. In levels 4-10 (`hint`)
+     * only the light and the hand come, after a pause. `wake`: a quiet spell has passed, show it again now.
      */
-    show(o: { beat: Beat | null; move: Action | null; state: State; level: number; mine: boolean; staged: boolean; wake: number; road?: readonly string[] | undefined }): void {
+    show(o: { beat: Beat | null; move: Action | null; state: State; level: number; light: Light; wake: number; road?: readonly string[] | undefined; say?: string }): void {
       build();
       layer!.hidden = false;
-      if (o.staged) {
-        grey!.removeAttribute('hidden');
-        document.documentElement.dataset.first = o.mine && o.beat ? 'mine' : 'theirs';
-        cutDisplay();
-      }
+      half = o.beat ? goesTo(o.beat.lit, o.move) : [];
+      homes = o.light !== 'hint';
+      dim(o.light);
       if (o.road) lay(o.road, new Set(Object.keys(o.state.board).filter((k) => o.state.board[k]?.owner === 0)));
-      const text = o.beat?.say ?? '';
+      const text = [o.say, o.beat?.say].filter(Boolean).join(' ');
       if (said!.textContent !== text) said!.textContent = text;
-      const next = o.mine && o.beat ? `${o.beat.id}|${JSON.stringify(o.beat.lit)}` : '';
+      const next = o.beat ? `${o.beat.id}|${JSON.stringify(o.beat.lit)}` : '';
       const woken = o.wake > wake;
       wake = o.wake;
       if (next === key && !woken) return;
@@ -260,6 +313,9 @@ export function mountFirstGames(h: FirstGamesHooks) {
       }
       again?.();
     },
+    /** The line of words for this step, or null (words.ts). */
+    words(w: Words | null): void { say.sync(w); },
+    hush(): void { say.clear(); },
     clear(): void {
       if (!layer || layer.hidden) return;
       key = '';
@@ -271,7 +327,8 @@ export function mountFirstGames(h: FirstGamesHooks) {
       roadKey = '';
       delete document.documentElement.dataset.first;
       layer.hidden = true;
-      grey!.setAttribute('hidden', '');
+      clearTimeout(settled);
+      lights!.setAttribute('hidden', '');
       said!.textContent = '';
     },
   };

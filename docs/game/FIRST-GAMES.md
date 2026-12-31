@@ -1,58 +1,73 @@
-# The first three games, without words (built 2026-12-31)
+# The first three games: lights, a hand, a few words
 
-Owner: "see if levels 1-3 can be explain without text or super minimal text without a window that's
-interrupting, but by guiding the game ... all staged ... 10 year old kid from any country should understand
-first 3 levels with no text." Target: anyone from 8 to 80, and still a serious game.
+Owner, 2026-12-31: "a 10 year old kid from any country should understand first 3 levels", for anyone from 8 to 80,
+and still a serious game. The same day, after playing the black-and-white version: "use the lights turned off style",
+"show text but in a pop up way over the screen no separate windows", "during bloom clickable should be the bloom icon".
 
 Switch: `NEW_START_LIVE` in `web/src/switches.ts` (/test only until the owner says otherwise).
 
-## What a newcomer gets today, filmed
+## The language
 
-Three windows of text before the first card can be touched (9 seconds), eight sentences in the first game,
-80 seconds to the first win. The board is dimmed, but nothing shows HOW a card reaches a tile.
+1. **The lights go down.** The table is dark. The one thing to touch is lit, and the place it goes to is half lit
+   (`goesTo`, `first-games/plan.ts`), so the eye finds both ends of the move. On their turn, and while things land,
+   the lights come up. Nothing turns grey; colours stay colours.
+2. **The hand.** A small hand made of the display's own dots does the move first: it taps the pile, carries a ghost
+   of the card to its tile, pushes a card to the Throw pile. If the table is still moving when it arrives, it
+   follows (`follow`, `first-games/mount.ts`). With Reduce motion it stands still on the thing to touch.
+3. **A few words.** One short line over the empty part of the screen, never a window, never over anything, never
+   catching a tap (`first-games/say.ts`). It arrives and leaves word by word, in the logo's cream. One idea a line,
+   once a game, no full stop.
+4. **The display does sums.** `8 > 3` when a card can take a tile, `3 < 6` when it cannot.
+5. **No is a shake of the head.** A wrong tap shakes what was touched, with a dull knock, and the hand shows the
+   right thing again.
+6. **The road.** In games 1 and 3 the plan is a line of dots to their home, and each move of yours fills one in.
 
-## The language: five signs, no words
+A Bloom and a Blast are started from their key on the cockpit: the key is lit, its cards and tiles half lit. Then
+the tiles are lit, and each one goes dark as it is laid. They may be laid in any order.
 
-1. **Colour means "touch me".** The table is black and white. The one thing to touch has its colour. When
-   the move is made the colour floods back, and on their turn the whole table is in colour: it is theirs.
-2. **The hand.** A small hand made of the display's own dots does the move first: it taps the pile, carries a
-   ghost of the card to its tile, pushes a card to the Throw pile. It comes at once in game 1, later in
-   game 2, last in game 3, and never while you are already moving.
-3. **The display does sums.** `8 > 3` when a card can take a tile, `3 < 6` when it cannot. A number is the
-   same in every country. No words.
-4. **No is a shake of the head.** A wrong tap shakes the thing you touched, with a dull knock, and the hand
-   shows the right thing again. No window, no sentence, never silence.
-5. **The road.** In game 3 the plan is drawn once as a line of dots through the rocks to their home, and each
-   move of yours fills one in.
-
-Screen readers still get the sentence for every step; it is only never painted.
+Screen readers get a sentence for every step.
 
 ## The games
 
-Every move of both sides is written (`web/src/lessons/first-games.ts`, played by `staged.ts`), each one a
-legal move of the real engine. Only the lit move can be played. The hand grows with the player: 4 cards, 5, 7.
+Every move of both sides is written (`web/src/lessons/first-games.ts`, played by `staged.ts`), each one a legal move
+of the real engine. Only the lit move can be played; a held card may be put back. The hand grows: 4 cards, 5, 7.
 
-| Game | Turn | What happens | Land after it |
+| Game | Turn | What happens | The words (`FIRST_WORDS`, `src/strings.ts`) |
 | --- | --- | --- | --- |
-| **1 Grow** (small map) | 1 | Draw, put a card beside home, throw one. | 1:0 |
-| | 2 | The same again: the road reaches the middle. They grow on two sides of their home. | 2:2 |
-| | 3 | The card you draw is the third 7. Three cards jump together: **Bloom** over all three sides of their home, over both their tiles. **Knock-out.** | 5:0 |
-| **2 Cut** (full board, they lead) | 1 | Grow on gold: it counts double. Then they take your weak 2 and **your gold falls off the board. The first loss.** | 6:7, then 3:8 |
-| | 2 | `8 > 3`: take one tile in the middle of their road and everything behind it falls. **The first Cut.** | 4:5 |
-| | 3 | A wall of 9 nothing beats. The **Bomb** does: four tiles fall. | 4:7, then 4:1 |
-| | 4 | Three 3s **Bloom** back over the ground you lost, gold included. Win on points. | 8:3 |
-| **3 Plan** (a rock wall with one gate) | 1 | The road is drawn through the gate. A 9 on the golden gate: nobody passes. | 3:6 |
-| | 2 | They throw the 6 you were waiting for. Take it from the Throw pile: **Bloom** behind your own wall. | 6:7 |
-| | 3 | Two Bombs make a **Blast**: eight tiles gone. Three 8s Bloom round their home in the same turn. **Knock-out.** | 6:8, then 9:0 |
+| **1 Grow** (small map) | 1 | Draw, put a card beside home, throw one | Surround their home to win · Grow from your home · Throw a card to end your turn |
+| | 2 | The same again, reaching the middle | none: it is the player's to repeat |
+| | 3 | The third 7 comes: a **Bloom** over all three sides of their home. **Knock-out** | Three of one number make a Bloom |
+| **2 Cut** (full board, they lead) | 1 | Grow on gold. Then they take a weak 2 and the gold falls: **the first loss** | Gold is worth two points · Tiles cut off from home fall |
+| | 2 | An 8 takes one tile of their road and all behind it falls: **the first Cut** | A higher card takes the tile |
+| | 3 | A 9 no card beats. The **Bomb** does | A Bomb beats any tile |
+| | 4 | Three 3s **Bloom** over the lost ground, and one more tile. The pile runs out: a win on points | Last card, most points wins · A Bloom is extra, you can still grow |
+| **3 Plan** (a rock wall, one gate) | 1 | A 9 on their own 4 in the golden gate: nobody passes | Nothing grows on rock · A higher card makes your tile stronger |
+| | 2 | They throw a 5. Take it: 5, 6, 7 **Bloom** behind the wall | You can take the card they threw · 5, 6, 7 of one kind Bloom too |
+| | 3 | Two Bombs, a **Blast**. Then three 8s round their home. **Knock-out** | Two Bombs make a Blast · Your move, finish it |
 
-Every idea of the game is in there: draw, grow, throw, take, cut, gold, rocks, Bloom, Bomb, Blast, the Throw
-pile, both ways to win. Ten turns, no sentence.
+Level 4 opens with one last line: *Your game now, play your way*.
+
+Later in each game the steps the player already knows are left to them first (`leaveMs`): the light and the hand come
+after a pause, or at once after a wrong tap.
 
 ## Levels 4-10: the light keeps your pace
 
-Now a hint waits 6, 12 and 20 seconds. New: about 2, 4.5 and 8 seconds, and the wait follows the player:
-three quick moves in a row and the hints step back, a pause and they return. The one-sentence windows go too:
-the three games have already shown those ideas.
+Nothing points while the player is playing. After a pause the thing to touch glows, then the lights go down and the
+hand shows the move (`paceSteps`, `lessons/idle.ts`). The pause grows and never passes 7 seconds. Three moves in a
+row under 2.6 s give level 10's pause until the player slows down.
+
+| Level | 4 | 5 | 6 | 7 | 8 | 9 | 10 |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| It glows after | 1.5 s | 2 s | 2.5 s | 3.2 s | 4 s | 4.5 s | 5 s |
+| The hand shows it after | 3 s | 3.8 s | 4.6 s | 5.4 s | 6.2 s | 7 s | 7 s |
+
+## The key under the mark
+
+A player with an account is not made to play this again. Under the kanji mark stands a small dark-glass key
+(`web/src/accounts/corner-key.ts`): **SIGN IN** in games 1-3 and on PLAY, the player's name on PLAY once signed in (it
+opens the profile). It presses the menu's own sign-in key: there is one way to sign in. When the account has already
+won the level being played, the player goes to PLAY, at their own level. On wide and low screens it stands beside
+the mark. In every other match the header stays without words.
 
 ## Doors
 
@@ -70,9 +85,10 @@ PLAY goes straight into the first game.
 `web/src/surprises/`: `plan.ts` says which and when (pure, the same match always the same), `show.ts` draws.
 
 - **The sky writes.** Stars beside the board come together into one kanji, a stroke for each note the melody
-  plays, stay a breath, and drift apart. Game 1 writes 芽 (sprout), game 3 writes 火 (fire) before its Blast.
+  plays, stay a breath, and drift apart. Game 1 writes 芽 (sprout), on the turn that has no words.
 - **The picture slips.** For a fifth of a second the screen loses its hold, like an old display: the first time
-  something of yours falls in game 2, and later for about one in eight Cuts of six tiles or more.
+  something of yours falls in game 2, when the Blast lands in game 3, and later for about one in eight Cuts of six
+  tiles or more.
 - **The land hums.** A soft light walks along your land from home to its far end, a tile a note. Game 2.
 
 After the first games about one match in three writes, one in three hums, one in three stays quiet: never two of
@@ -96,6 +112,8 @@ others show their owners' colours, the rest is night. A tap goes straight to the
 
 ## Checks
 
-`web/tests/first-games.test.ts` (each game played to its end, only one move possible at any time, no word on
-the screen), `web/tests/course.test.ts`, `web/tests/unlocks.test.ts`, `web/e2e/short-course.ts` and
+`web/tests/first-games.test.ts` (each game played to its end, only one move possible at any time, the words
+short and once a game), `web/tests/course.test.ts`, `web/tests/unlocks.test.ts`, `web/tests/corner-key.test.ts`, `web/e2e/first-games.ts` (the hand's
+fingertip is on the lit thing at every step, the words cover nothing, wrong taps play nothing), `web/e2e/accounts-email.ts`
+(signing in from inside game 1), `web/e2e/short-course.ts` and
 `course-robust.ts` on both engines, and the measurements in `docs/PERFORMANCE-RELIABILITY-2026-11.md`.

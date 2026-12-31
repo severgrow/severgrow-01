@@ -12,7 +12,7 @@ import { CAMPAIGN, HELP, LESSON, OPP } from '../../../src/strings.js';
 import { FEATURES, IS_FUTA04 } from '../channel.js';
 import { tapAnswer } from '../lessons/answer.js';
 import { SMALL_HOMES } from '../lessons/authored.js';
-import { IDLE_STEPS_MS, createIdleWatch, paceSteps } from '../lessons/idle.js';
+import { IDLE_STEPS_MS, createIdleWatch, paceSteps, stagedSteps } from '../lessons/idle.js';
 import { skipPlan } from '../logic/emptyturn.js';
 import { LESSON_META_KEY, encodeLessonMeta } from '../lessons/lesson-save.js';
 import { litTarget, litTargetAndQuiet, tapOf } from '../lessons/lesson-view.js';
@@ -46,7 +46,9 @@ import { matchModeWord } from './desk-window.js';
 import type { DeskWindow } from './desk-window.js';
 import type { GlassSurface, IntelGuide, IntelTabId } from '../player/glass-surface.js';
 import { lightLessonRanks } from '../player/lesson-rank-light.js';
-import { stagedTakes, sumFor } from '../first-games/plan.js';
+import { leaveMs, stagedTakes, sumFor } from '../first-games/plan.js';
+import { realWords, stagedWords } from '../first-games/words.js';
+import { stagedTurn } from '../lessons/staged.js';
 import { sum } from '../logic/tap-why.js';
 import type { FirstGames } from '../first-games/mount.js';
 import type { BoardView } from '../ui/board.js';
@@ -160,6 +162,9 @@ export function mountLessons(app: LessonsHooks) {
   /** How long the player's last steps took, ms, and when the one now waiting began (levels 4-10 of the new start). */
   let pace: number[] = [];
   let stepAt = 0;
+  /** A staged game's step left to the player first, ms (first-games/plan.ts), and whether a wrong tap has asked for the light. */
+  let leave = 0;
+  let helped = false;
   /** The step the idle count was last started for (history length and phase of my turn). */
   let lessonIdleStep = '';
   let lessonShownBeatId = '';
@@ -198,7 +203,7 @@ export function mountLessons(app: LessonsHooks) {
     const oldCard = before?.t === 'card' ? before.id : null;
     const newCard = after?.t === 'card' ? after.id : null;
     if (oldCard !== newCard) renderHand(app.session.view, currentAdvice());
-  }, globalThis, () => (lessonActive()?.quick ? paceSteps(pace) : IDLE_STEPS_MS));
+  }, globalThis, () => { const l = lessonActive(); return l?.script ? stagedSteps(leave) : l?.quick ? paceSteps(l.level, pace) : IDLE_STEPS_MS; });
 
   // ---------- levels 1-10: the lessons ----------
   // Levels 1-10 ARE the tutorial (owner, FUTASAKU /3). Each opens from an authored position
@@ -316,6 +321,7 @@ export function mountLessons(app: LessonsHooks) {
     return {
       card: app.session?.sel.card ?? null,
       placing: lessonPlacing(),
+      laid: app.draw.desk.phase === 'live' ? [app.draw.desk.start] : app.draw.shape,
       throwPending: pending?.t === 'Discard' ? pending.card : null,
       seen: app.lessonSeen as ReadonlySet<string>,
       powerSeen: powerSeen as ReadonlySet<PowerKind>,
@@ -1036,6 +1042,7 @@ export function mountLessons(app: LessonsHooks) {
       app.lessonBreath?.clear();
       glass.hide();
       firstGames.clear();
+      if (!waiting && !app.pregameHold) firstGames.hush();
       app.lessonShownKey = '';
       if (app.lessonHoldingScore) { app.lessonHoldingScore = false; app.smartCockpit?.holdScore?.(false); }
       app.smartCockpit?.quiet?.(waiting);
@@ -1046,16 +1053,29 @@ export function mountLessons(app: LessonsHooks) {
     let beat = lessonBeat(lesson, st, lessonCtx());
     if (beat?.id === 'end' && lessonEndsByItself()) beat = null;
     const stepKey = mine ? `${st.history?.length ?? 0}|${st.phase}|${beat?.id ?? ''}` : '';
-    if (stepKey && stepKey !== lessonIdleStep) { lessonIdleStep = stepKey; lessonArmIdle(); }
+    if (stepKey && stepKey !== lessonIdleStep) {
+      lessonIdleStep = stepKey;
+      const turn = stagedTurn(st, HUMAN);
+      leave = beat ? leaveMs({ level: lesson.level, id: beat.id, opening: turn === 0 && beat.id === 'draw', last: turn === lesson.script!.you.length - 1 }) : 0;
+      helped = false;
+      lessonArmIdle();
+    }
     if (!mine) lessonIdleStep = '';
-    publishLessonBeat(beat, true);
+    // Left to the player: the lights stay on and nothing points, until a pause or a wrong tap asks for it.
+    const shown = mine && !!beat && (!leave || helped || app.lessonIdleStage > 0);
+    publishLessonBeat(beat, shown);
     const move = mine ? suggestMove(lesson, st) : null;
-    const lit = beat && mine ? litTarget(beat.lit, SMALL_HOMES) : { selectors: [] as string[], shape: 'none' as const };
+    const lit = shown ? litTarget(beat!.lit, SMALL_HOMES) : { selectors: [] as string[], shape: 'none' as const };
     app.lessonBreath?.sync(lit.selectors, lit.shape, lit.selectors.length > 0 && motionOn() && !app.settings.reduceMotion);
-    firstGames.show({ beat: mine ? beat : null, move, state: st, level: lesson.level, mine, staged: true, wake: app.lessonIdleStage, road: lesson.script!.road });
+    const words = stagedWords(lesson.level, st, mine ? beat?.id ?? null : null);
+    firstGames.show({
+      beat: shown ? beat : null, move, state: st, level: lesson.level, wake: app.lessonIdleStage, road: lesson.script!.road,
+      light: st.actor !== HUMAN ? 'theirs' : !mine ? 'settle' : shown && lit.selectors.length ? 'mine' : beat ? 'free' : 'settle', ...(words ? { say: words.text } : {}),
+    });
+    firstGames.words(words);
     // The display: hello until the first card, then a sum while there is one to do, then the score.
     const word = openingDisplay(lesson, st, app.lessonSeen) ?? (mine ? wrongSum ?? sumFor(move, st) : null);
-    const key = JSON.stringify(['staged', lesson.level, mine, beat?.id, lit.selectors, word, app.settings.reduceMotion]);
+    const key = JSON.stringify(['staged', lesson.level, mine, beat?.id, shown, lit.selectors, word, app.settings.reduceMotion]);
     if (key === app.lessonShownKey) return;
     app.lessonShownKey = key;
     app.smartCockpit?.quiet?.(true);
@@ -1075,10 +1095,10 @@ export function mountLessons(app: LessonsHooks) {
     if (!myTurn() || !firstGames) return true;
     const pe = e as PointerEvent;
     const tap = tapOf(target as never, () => (Number.isFinite(pe.clientX) ? board.keyAtClient(pe.clientX, pe.clientY) : null));
-    const beat = app.lessonBeatNow;
+    const beat = app.lessonBeatNow, move = suggestMove(lessonActive()!, app.session!.state);
     if (beat && stagedTakes(beat.lit, tap, app.session!.sel.card)) return false;
-    // (the Bloom's own key is on the table too, and it does the same as its cards)
-    if (beat?.id === 'bloom' && target.closest('#smart-bloom-button')) return false;
+    // The key is what is lit (it presses the recipe's own hidden button, `data-kind`); its cards do the same (app/input.ts).
+    if (beat?.lit.t === 'bloom' && (target.closest('#smart-bloom-button, #moves button[data-kind]') || (tap.t === 'card' && move && 'cards' in move && move.cards.includes(tap.id)))) return false;
     if (tap.t === 'other' && !target.closest('button')) return false;
     // a card held over a tile it cannot take: the display does the sum
     const st = app.session!.state;
@@ -1088,7 +1108,7 @@ export function mountLessons(app: LessonsHooks) {
     wrongSum = held && held.suit !== null && tile && !tile.root && held.rank <= tile.strength ? sum(held.rank, tile.strength) : null;
     if (wrongSum) wrongSumTimer = window.setTimeout(() => { wrongSum = null; render(); }, 1800);
     firstGames.no(tap.t === 'hex' ? document.querySelector(`#board .hex-cell[data-key="${tap.key}"]`) : target);
-    if (wrongSum) render();
+    if (leave && !helped) { helped = true; render(); } else if (wrongSum) render();
     return true;
   }
 
@@ -1119,6 +1139,7 @@ export function mountLessons(app: LessonsHooks) {
       app.smartCockpit?.quiet?.(false);
       if (!app.lessonHoldingScore) app.smartCockpit?.led?.(null);
       firstGames?.clear();
+      if (!app.pregameHold) firstGames?.hush();
       if (app.lessonShownKey) {
         app.lessonShownKey = '';
         app.glassSurface.hide();
@@ -1205,6 +1226,8 @@ export function mountLessons(app: LessonsHooks) {
       : beat?.explain ? 'spotlight'
       : beat?.status ? 'guide'
       : beat?.hello ? 'whisper'
+      // The new start's real games: nothing until a pause, then the glow, then the lights go down and the hand shows it.
+      : lesson.quick && kind ? (app.lessonEscalated || app.lessonIdleStage >= 2 ? 'guide' : app.lessonIdleStage === 1 ? 'whisper' : 'silent')
       : kind ? displayTier({
         mastery: app.lessonMastery, kind, level: lesson.level, newActions: lesson.newActions,
         safety: app.lessonIdleStage, escalation: app.lessonEscalated,
@@ -1232,8 +1255,9 @@ export function mountLessons(app: LessonsHooks) {
     const lit = shown && mine ? litTarget(shown.lit, SMALL_HOMES) : { selectors: [] as string[], shape: 'none' as const };
     // A real game of the new start: still quiet after the light, and the hand of dots shows the move.
     if (lesson.quick && firstGames) {
-      if (shown && mine && app.lessonIdleStage >= 2) firstGames.show({ beat: shown, move: suggestMove(lesson, st), state: st, level: lesson.level, mine, staged: false, wake: app.lessonIdleStage });
+      if (shown && mine && lit.selectors.length && (app.lessonIdleStage >= 2 || app.lessonEscalated)) firstGames.show({ beat: shown, move: suggestMove(lesson, st), state: st, level: lesson.level, light: 'hint', wake: Math.max(1, app.lessonIdleStage) });
       else firstGames.clear();
+      firstGames.words(mine ? realWords(lesson.level, st) : null);
     }
     // The lit thing keeps breathing for as long as the beat is live: a card, a pile, a key. A hex
     // already breathes on the board and the display is its own light, so neither is doubled.
@@ -1284,6 +1308,7 @@ export function mountLessons(app: LessonsHooks) {
   function renderOnboardingGuide(v: View) {
     if (lessonActive()) return renderLessonGuide();
     firstGames?.clear();
+    firstGames?.hush();
     // Every other screen keeps its own chrome: the plate never shows outside a lesson.
     hideLessonPlate();
     app.lessonBreath?.clear();

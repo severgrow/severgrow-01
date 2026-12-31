@@ -6,15 +6,22 @@
 export const IDLE_STEPS_MS = Object.freeze([6_000, 12_000, 20_000] as const);
 
 /**
- * THE NEW START'S PACE, levels 4-10 (owner, 2026-12-31: "have quick idle calls to action so it's ultra obvious what
- * to do unless someone is quick with it already"): the light at 2 s, the hand that shows the move at 4.5 s, the
- * hand again at 9 s. Three quick moves in a row say this player knows, and the help steps back until they slow down.
+ * THE NEW START'S PACE, levels 4-10 (owner, 2026-12-31: "Up to level 10 the screen can show what to do a bit after
+ * increasing idle, maxing at 7s or so"). For each level: the thing to touch glows, then the lights go down and the
+ * hand shows the move, then the hand once more. The wait grows as the player does; nobody waits more than 7 s for the
+ * move. Three quick moves in a row say this player knows: they get level 10's wait until they slow down.
  */
-export const QUICK_STEPS_MS = Object.freeze([2_000, 4_500, 9_000] as const);
+const PACE: Readonly<Record<number, readonly [number, number, number]>> = Object.freeze({
+  4: [1_500, 3_000, 9_000], 5: [2_000, 3_800, 10_000], 6: [2_500, 4_600, 11_000], 7: [3_200, 5_400, 12_000],
+  8: [4_000, 6_200, 13_000], 9: [4_500, 7_000, 14_000], 10: [5_000, 7_000, 14_000],
+});
 export const FLUENT_MS = 2_600;
 /** `last`: how long the player's latest steps took, newest last. */
-export const paceSteps = (last: readonly number[]): readonly number[] =>
-  last.length >= 3 && last.slice(-3).every((ms) => ms < FLUENT_MS) ? IDLE_STEPS_MS : QUICK_STEPS_MS;
+export const paceSteps = (level: number, last: readonly number[]): readonly number[] =>
+  last.length >= 3 && last.slice(-3).every((ms) => ms < FLUENT_MS) ? PACE[10]! : PACE[level] ?? PACE[10]!;
+
+/** A staged game (1-3): what is lit is lit at once, or after `leave` ms when the step is left to the player first. */
+export const stagedSteps = (leave: number): readonly number[] => [leave || IDLE_STEPS_MS[0], IDLE_STEPS_MS[1], IDLE_STEPS_MS[2]];
 
 export type IdleStage = 0 | 1 | 2 | 3;
 

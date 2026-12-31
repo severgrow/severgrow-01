@@ -1,4 +1,4 @@
-// THE FIRST THREE GAMES, WITHOUT WORDS (owner, 2026-12-31). Every move of both sides is written; each must be a
+// THE FIRST THREE GAMES (owner, 2026-12-31). Every move of both sides is written; each must be a
 // legal move of the real engine, the player must have exactly one move at any moment, and each game must end in
 // the win it promises, by way of the loss, the cuts and the blows it promises.
 import { describe, expect, it, vi } from 'vitest';
@@ -9,8 +9,11 @@ import { FIRST_COURSE, FIRST_GAMES } from '../src/lessons/first-games.js';
 import { graduates, isTeaching, lessonBeat, lessonFor, lessonLegal, lessonLocked, lessonOpening, lessonTakes, suggestMove, teachingLessons } from '../src/lessons/lessons.js';
 import type { BeatCtx, Lesson } from '../src/lessons/lessons.js';
 import { lessonOpponentAction } from '../src/lessons/opponent.js';
-import { FLUENT_MS, IDLE_STEPS_MS, QUICK_STEPS_MS, createIdleWatch, paceSteps } from '../src/lessons/idle.js';
-import { gestureFor, handWait, stagedTakes, sumFor } from '../src/first-games/plan.js';
+import { FLUENT_MS, IDLE_STEPS_MS, createIdleWatch, paceSteps, stagedSteps } from '../src/lessons/idle.js';
+import { gestureFor, goesTo, handWait, leaveMs, stagedTakes, sumFor } from '../src/first-games/plan.js';
+import { mountSay, readMs, sayPlace, saysAt } from '../src/first-games/say.js';
+import { realWords, stagedWords } from '../src/first-games/words.js';
+import { FIRST_WORDS } from '../../src/strings.js';
 import { sum } from '../src/logic/tap-why.js';
 import { stagedMove } from '../src/lessons/staged.js';
 
@@ -67,10 +70,12 @@ describe('one move at a time', () => {
       if (s.actor === 0) {
         const all = legalActions(viewFor(s, 0));
         const open = all.filter((a) => lessonTakes(lesson, s, a));
-        expect(open).toHaveLength(1);
-        expect(lessonLegal(lesson, s)).toEqual(open);
+        // (a row's three cards may lie on their three tiles in any order: one move to the player, any way round)
+        expect(new Set(open.map((a) => (a.t === 'Bloom' ? `Bloom ${[...a.cards].sort()} ${a.hexes.map(coordKey).sort()}` : JSON.stringify(a)))).size).toBe(1);
+        expect(lessonLegal(lesson, s)).toHaveLength(1);
+        expect(open).toContainEqual(lessonLegal(lesson, s)[0]);
         expect(lessonLocked(lesson, s)).toBe(true);
-        s = apply(s, open[0]!);
+        s = apply(s, open.at(-1)!);
       } else s = apply(s, lessonOpponentAction(lesson, s));
     }
   });
@@ -87,8 +92,8 @@ describe('one move at a time', () => {
   });
 });
 
-describe('no words', () => {
-  for (const n of [1, 2, 3]) it(`game ${n}: nothing is ever explained; something is lit whenever it is your turn`, () => {
+describe('no sentence window', () => {
+  for (const n of [1, 2, 3]) it(`game ${n}: nothing opens a window; something is lit whenever it is your turn`, () => {
     const lesson = game(n);
     expect(isTeaching(lesson)).toBe(true);
     let s = lessonOpening(lesson);
@@ -106,9 +111,15 @@ describe('no words', () => {
           const placed = lessonBeat(lesson, s, { ...ctx, card: a.card })!;
           expect(placed.lit).toMatchObject({ t: 'hex', key: coordKey(a.coord) });
         }
+        // (owner, 2026-12-31: "During bloom clickable should be the bloom icon on the cockpit maybe instead of cards")
+        if (a.t === 'MegaBomb') expect(beat.lit).toEqual({ t: 'bloom' });
         if (a.t === 'Bloom') {
-          expect(beat.lit).toEqual({ t: 'cards', ids: a.cards });
-          expect(lessonBeat(lesson, s, { ...ctx, placing: 'bloom' })!.lit).toMatchObject({ t: 'hexes' });
+          expect(beat.lit).toEqual({ t: 'bloom' });
+          const tiles = lessonBeat(lesson, s, { ...ctx, placing: 'bloom' })!.lit;
+          if (tiles.t !== 'hexes') throw new Error('a Bloom being placed lights its tiles');
+          // A tile already touched goes dark: the light and the hand are always on what is left.
+          const [first, ...rest] = tiles.keys;
+          expect(lessonBeat(lesson, s, { ...ctx, placing: 'bloom', laid: [first!] })!.lit).toEqual({ t: 'hexes', keys: rest });
         }
       }
       s = apply(s, a);
@@ -134,7 +145,7 @@ describe('game 1: grow', () => {
 });
 
 describe('game 2: cut', () => {
-  it('gold, the first loss, the first Cut, the Bomb, the Bloom, and a win on points from behind', () => {
+  it('gold, the first loss, the first Cut, the Bomb, the Bloom, a Grow in the same turn, and a win on points from behind', () => {
     const { end, shots } = play(game(2));
     const open = lessonOpening(game(2));
     expect(open.hands[0]).toHaveLength(5);
@@ -147,7 +158,9 @@ describe('game 2: cut', () => {
     expect(mine.map((x) => x.a.t)).toEqual(['Sprout', 'PlayFruit']);
     expect(mine.map((x) => cut(x.events))).toEqual([2, 4]);
     expect(shots.filter((x) => x.a.t === 'Bloom')).toHaveLength(1);
-    expect(end.result).toMatchObject({ winner: 0, reason: 'deck_exhaustion', scores: [8, 3] });
+    expect(end.result).toMatchObject({ winner: 0, reason: 'deck_exhaustion', scores: [9, 2] });
+    const bloom = shots.findIndex((x) => x.a.t === 'Bloom');
+    expect(shots[bloom + 1]).toMatchObject({ by: 0, a: { t: 'Sprout' } });
     expect(turns(end)).toBe(4);
   });
 });
@@ -198,7 +211,7 @@ describe('the hand of dots', () => {
     let s = lessonOpening(game(2));
     const sums: string[] = [];
     for (const { by, a } of shots) { if (by === 0) { const x = sumFor(a, s); if (x) sums.push(x); } s = apply(s, a); }
-    expect(sums).toEqual(['8 > 3']);
+    expect(sums).toEqual(['8 > 3', '7 > 5']);
   });
   it('only the lit thing takes a tap, or the card already held', () => {
     expect(stagedTakes({ t: 'deck' }, { t: 'deck' }, null)).toBe(true);
@@ -210,25 +223,31 @@ describe('the hand of dots', () => {
 });
 
 describe('levels 4-10 keep the player\'s pace', () => {
-  it('quick help for someone who waits, and none in the way of someone who does not', () => {
-    expect(paceSteps([])).toBe(QUICK_STEPS_MS);
-    expect(paceSteps([9000, 1200, 900])).toBe(QUICK_STEPS_MS);
-    expect(paceSteps([9000, 1200, 900, FLUENT_MS - 1])).toBe(IDLE_STEPS_MS);
-    expect(paceSteps([1200, 900, 1000, 6000])).toBe(QUICK_STEPS_MS);
-    expect(QUICK_STEPS_MS[0]).toBeLessThanOrEqual(2_000);
+  it('the wait grows with the level and never passes 7 seconds; a quick player gets the longest one', () => {
+    const all = [4, 5, 6, 7, 8, 9, 10].map((n) => paceSteps(n, []));
+    for (const [i, [glow, show, again]] of (all as [number, number, number][]).entries()) {
+      expect(glow).toBeLessThan(show);
+      expect(show).toBeLessThanOrEqual(7_000);
+      expect(again).toBeGreaterThan(show);
+      if (i) { expect(glow).toBeGreaterThanOrEqual(all[i - 1]![0]!); expect(show).toBeGreaterThanOrEqual(all[i - 1]![1]!); }
+    }
+    expect(all[0]![1]).toBeLessThanOrEqual(3_000);
+    expect(paceSteps(4, [1200, 900])).toBe(all[0]);
+    expect(paceSteps(4, [9000, 1200, 900, FLUENT_MS - 1])).toBe(all[6]);
+    expect(paceSteps(4, [1200, 900, 1000, 6000])).toBe(all[0]);
   });
   it('the watch asks for its steps again each time', () => {
     vi.useFakeTimers();
     try {
-      let steps: readonly number[] = QUICK_STEPS_MS;
+      let steps: readonly number[] = paceSteps(4, []);
       const seen: number[] = [];
       const watch = createIdleWatch((x) => seen.push(x), globalThis, () => steps);
       watch.reset();
-      vi.advanceTimersByTime(5_000);
+      vi.advanceTimersByTime(4_000);
       expect(seen).toEqual([1, 2]);
-      steps = IDLE_STEPS_MS;
+      steps = paceSteps(10, []);
       watch.reset();
-      vi.advanceTimersByTime(5_000);
+      vi.advanceTimersByTime(4_000);
       expect(seen).toEqual([1, 2]);
       watch.stop();
     } finally { vi.useRealTimers(); }
@@ -242,5 +261,168 @@ describe('levels 4-10 keep the player\'s pace', () => {
         s = apply(s, s.actor === 0 ? suggestMove(game(n), s) ?? { t: 'EndAct' } : lessonOpponentAction(game(n), s));
       }
     }
+  });
+});
+
+/** Every line a staged game says, in order, as a player who follows the light meets them. */
+const saidIn = (n: number): string[] => {
+  const lesson = game(n), out: string[] = [];
+  const ctx: BeatCtx = { card: null, placing: null, throwPending: null, seen: new Set(), powerSeen: new Set(), firsts: new Set() };
+  let s = lessonOpening(lesson), last = '';
+  const note = (id: string | undefined): void => { if (id && id !== last) out.push(last = id); };
+  while (s.phase !== 'GAME_OVER') {
+    const mine = s.actor === 0;
+    note(stagedWords(n, s, mine ? lessonBeat(lesson, s, ctx)?.id ?? null : null)?.id);
+    s = apply(s, mine ? suggestMove(lesson, s)! : lessonOpponentAction(lesson, s));
+  }
+  return out;
+};
+
+describe('the words that pop up', () => {
+  it('each idea once, in the game that shows it', () => {
+    expect(saidIn(1)).toEqual(['aim', 'grow', 'toss', 'bloom']);
+    expect(saidIn(2)).toEqual(['gold', 'fell', 'take', 'bomb', 'points', 'extra']);
+    expect(saidIn(3)).toEqual(['rock', 'strong', 'pile', 'row', 'blast', 'finish']);
+    const all = [1, 2, 3].flatMap(saidIn);
+    expect(new Set(all).size).toBe(all.length);
+    expect(Object.keys(FIRST_WORDS).sort()).toEqual([...all, 'free'].sort());
+  });
+  it('short enough to read at a glance: nine words at most, no full stop', () => {
+    for (const line of Object.values(FIRST_WORDS)) {
+      expect(line.split(' ').length, line).toBeLessThanOrEqual(9);
+      expect(line, line).toMatch(/^[A-Z5][^.]*[a-z]$/);
+      expect(line).not.toMatch(/\b(set|run|fruit|campaign|bot|tree|suit|take over|green|red|amber|teal|purple)\b/i);
+      expect(readMs(line)).toBeGreaterThanOrEqual(1_900);
+      expect(readMs(line)).toBeLessThanOrEqual(3_200);
+    }
+  });
+  it('the line stays through the tap on the card and the tap on its tile', () => {
+    let s = lessonOpening(game(1));
+    s = apply(s, suggestMove(game(1), s)!);
+    expect(stagedWords(1, s, 'pick:62')?.id).toBe('grow');
+    expect(stagedWords(1, s, 'tile:-1,1')?.id).toBe('grow');
+  });
+  it('after the three games only one line is left, at the start of level 4', () => {
+    const mine = (n: number): State => { let s = lessonOpening(game(n)); while (s.actor !== 0) s = apply(s, lessonOpponentAction(game(n), s)); return s; };
+    expect(realWords(4, mine(4))?.id).toBe('free');
+    expect(realWords(5, mine(5))).toBeNull();
+    const s = mine(4);
+    expect(realWords(4, apply(s, suggestMove(game(4), s)!))).toBeNull();
+  });
+  it('sits between the header and the board, or on the board\'s top edge when there is no room', () => {
+    expect(saysAt({ top: 60, board: 160, height: 26 })).toBe(110);
+    expect(saysAt({ top: 60, board: 80, height: 40 })).toBe(80);
+  });
+  it('has a free place on every screen: over the board, over the display in landscape, in the header on the smallest phone', () => {
+    const box = (left: number, top: number, right: number, bottom: number) => ({ left, top, right, bottom });
+    const phone = sayPlace({ screen: { w: 390, h: 844 }, wrap: box(2, 44, 388, 844), menu: box(6, 0, 50, 44), brand: box(315, 16, 384, 38), led: box(12, 590, 100, 630), top: 133 });
+    expect(phone).toEqual({ x: 195, top: 42, board: 133, width: 330, small: false });
+    const wide = sayPlace({ screen: { w: 844, h: 390 }, wrap: box(2, 8, 500, 382), menu: box(6, 0, 50, 44), brand: box(781, 16, 838, 34), led: box(520, 115, 610, 155), deck: box(650, 92, 710, 180), top: 17 });
+    expect(wide).toMatchObject({ x: 672, top: 34, board: 92, small: false });
+    const tiny = sayPlace({ screen: { w: 320, h: 568 }, wrap: box(2, 0, 318, 576), menu: box(6, 0, 50, 44), brand: box(257, 16, 314, 34), led: box(10, 350, 100, 390), top: 24 });
+    expect(tiny.small).toBe(true);
+    expect(tiny.x - tiny.width / 2).toBeGreaterThan(50);
+    expect(tiny.x + tiny.width / 2).toBeLessThan(257);
+    // (a computer: the header's own line, level with the menu key and the mark)
+    const desk = sayPlace({ screen: { w: 1440, h: 900 }, wrap: box(52, 35, 719, 833), menu: box(6, 0, 61, 55), brand: box(1334, 14, 1420, 41), led: box(777, 550, 901, 605), top: 104 });
+    expect(saysAt({ ...desk, height: 28 })).toBeGreaterThan(24);
+    expect(saysAt({ ...desk, height: 28 })).toBeLessThan(34);
+    // (a new board can be wider than what is drawn on it: the display beside it still counts as beside)
+    expect(sayPlace({ screen: { w: 844, h: 390 }, wrap: box(2, 8, 500, 382), edge: 421, menu: box(6, 0, 50, 44), brand: box(781, 16, 838, 34), led: box(468, 113, 560, 157), deck: box(632, 90, 695, 205), top: 17 }).x).toBeGreaterThan(560);
+  });
+});
+
+describe('every rule', () => {
+  it('the three games between them show every way to play a turn and both ways to win', () => {
+    const all = [1, 2, 3].map((n) => play(game(n)));
+    const mine = all.flatMap((g) => g.shots.filter((x) => x.by === 0));
+    const events = new Set(mine.flatMap((x) => x.events.map((e) => e.t)));
+    for (const t of ['Draw', 'Sprout', 'Discard', 'Overgrow', 'Strengthen', 'Bloom', 'FruitCard', 'MegaBomb', 'Sever', 'Strangle']) expect(events, t).toContain(t);
+    expect(new Set(all.map((g) => g.end.result!.reason))).toEqual(new Set(['strangle', 'deck_exhaustion']));
+    // both kinds of Bloom: one number, and a row of one kind
+    const kinds = [1, 2, 3].flatMap((n) => {
+      let s = lessonOpening(game(n)); const out: string[] = [];
+      while (s.phase !== 'GAME_OVER') {
+        const a = stagedMove(game(n).script!, s)!;
+        if (a.t === 'Bloom') out.push(new Set(a.cards.map((id) => s.hands[0].find((c) => c.id === id)!.rank)).size === 1 ? 'same' : 'row');
+        s = apply(s, a);
+      }
+      return out;
+    });
+    expect(kinds).toEqual(['same', 'same', 'row', 'same']);
+  });
+});
+
+describe('the lights', () => {
+  it('half light where the lit thing goes: a card to its tile, the Bloom key to its cards and tiles', () => {
+    const s = lessonOpening(game(1)), move = { t: 'Bloom', cards: [1, 2, 3], hexes: [{ q: 0, r: 0 }, { q: 0, r: 1 }, { q: 1, r: 0 }] } as Action;
+    expect(goesTo({ t: 'bloom' }, move)).toHaveLength(6);
+    expect(goesTo({ t: 'deck' }, suggestMove(game(1), s))).toEqual([]);
+    const grow = apply(s, suggestMove(game(1), s)!), m = suggestMove(game(1), grow)!;
+    expect(goesTo({ t: 'card', id: (m as { card: number }).card }, m)).toEqual(['#board .hex-cell[data-key="-1,1"]']);
+  });
+  it('a game opens lit; games 1 and 2 light every step at once; game 3 leaves the known ones to the player first', () => {
+    expect(leaveMs({ level: 1, id: 'draw', opening: true, last: false })).toBeGreaterThan(1000);
+    for (const level of [1, 2]) for (const id of ['draw', 'pick:1', 'throw:1', 'bloom']) expect(leaveMs({ level, id, opening: false, last: true })).toBe(0);
+    expect(leaveMs({ level: 3, id: 'pick:1', opening: false, last: false })).toBe(0);
+    expect(leaveMs({ level: 3, id: 'draw', opening: false, last: false })).toBeGreaterThan(1000);
+    const finish = leaveMs({ level: 3, id: 'bloom', opening: false, last: true });
+    expect(finish).toBeGreaterThan(3000);
+    expect(finish).toBeLessThan(IDLE_STEPS_MS[1]);
+    expect(stagedSteps(0)).toEqual(IDLE_STEPS_MS);
+    expect(stagedSteps(finish)[0]).toBe(finish);
+  });
+});
+
+describe('one line after another', () => {
+  it('each is read in full, never two at once, and a step without words does not cut a line short', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'performance'] });
+    const lines: { id: string; gone: boolean }[] = [];
+    const node = (): any => {
+      const line = { id: '', gone: false }, el: any = { dataset: new Proxy({}, { set: (_t, k, v) => { if (k === 'words') { line.id = v; lines.push(line); } if (k === 'leaving') line.gone = true; return true; } }), style: {}, children: [], classList: { toggle: () => undefined }, offsetHeight: 24, append: () => undefined, setAttribute: () => undefined, remove: () => { line.gone = true; }, animate: () => ({ finished: Promise.resolve() }) };
+      return el;
+    };
+    vi.stubGlobal('window', globalThis);
+    vi.stubGlobal('document', { createElement: node });
+    try {
+      const say = mountSay({ game: { append: () => undefined, querySelectorAll: () => [] } as unknown as HTMLElement, lively: () => true, place: () => ({ x: 0, top: 0, board: 90, width: 300, small: false }) });
+      const w = (id: 'aim' | 'grow' | 'toss') => ({ id, text: FIRST_WORDS[id] }), up = () => lines.filter((l) => !l.gone).map((l) => l.id);
+      say.sync(w('aim'));
+      expect(up()).toEqual(['aim']);
+      vi.advanceTimersByTime(300);
+      say.sync(w('grow'));
+      say.sync(w('grow'));
+      expect(up()).toEqual(['aim']);
+      for (let i = 0; i < 120 && !up().includes('grow'); i++) { vi.advanceTimersByTime(50); say.sync(w('grow')); expect(up().length).toBeLessThanOrEqual(1); }
+      expect(up()).toEqual(['grow']);
+      say.sync(null); say.sync(null);
+      vi.advanceTimersByTime(900);
+      expect(up()).toEqual(['grow']);
+      vi.advanceTimersByTime(4000);
+      expect(up()).toEqual([]);
+      say.sync(w('grow')); // the same step comes round again: it has been said
+      vi.advanceTimersByTime(3000);
+      expect(lines.map((l) => l.id)).toEqual(['aim', 'grow']);
+      expect(vi.getTimerCount()).toBe(0);
+    } finally { vi.useRealTimers(); vi.unstubAllGlobals(); }
+  });
+
+  it('a line follows a board that is still flying into its place, then rests', () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'performance'] });
+    let board = 90;
+    const made: any[] = [], node = (): any => { const el: any = { dataset: {}, style: {}, children: [], classList: { toggle: () => undefined }, offsetHeight: 24, append: () => undefined, setAttribute: () => undefined, remove: () => undefined, animate: () => ({ finished: Promise.resolve() }) }; made.push(el); return el; };
+    vi.stubGlobal('window', globalThis);
+    vi.stubGlobal('document', { createElement: node });
+    try {
+      const say = mountSay({ game: { append: () => undefined, querySelectorAll: () => [] } as unknown as HTMLElement, lively: () => true, place: () => ({ x: 0, top: 0, board, width: 300, small: false }) });
+      say.sync({ id: 'rock', text: FIRST_WORDS.rock });
+      const line = made[0]!;
+      expect(line.style.top).toBe(`${saysAt({ top: 0, board: 90, height: 24 })}px`);
+      board = 60;
+      vi.advanceTimersByTime(1000);
+      expect(line.style.top).toBe(`${saysAt({ top: 0, board: 60, height: 24 })}px`);
+      vi.advanceTimersByTime(3000);
+      expect(vi.getTimerCount()).toBe(0); // nothing keeps looking
+    } finally { vi.useRealTimers(); vi.unstubAllGlobals(); }
   });
 });

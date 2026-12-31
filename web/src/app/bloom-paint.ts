@@ -69,6 +69,8 @@ export type BloomPaintHooks = {
   readonly rememberRemoved: (steps: readonly Step[], before: State) => void;
   readonly render: () => void;
   readonly renderBoard: (v: View, advice: Advice | null) => void;
+  /** A staged game's light and hand move on as each Bloom tile is laid (app/lessons.ts). */
+  readonly renderLessonGuide: () => void;
   readonly renderTooltip: (v: View) => void;
   replayBeats: boolean;
   replaying: boolean;
@@ -90,7 +92,7 @@ export function mountBloomPaint(app: BloomPaintHooks) {
     asksConfirm, banner, blocking, bloomTuneNow, board, boardWrapPoint, busy, DRAW0, drawCombo, fastForward,
     grewThisTurn, humanPlay, lessonActive, renderThenAutoPlay, myTurn, onlineGateShut, pump, refreshBoardDrag,
     rememberRemoved, render, renderBoard, renderTooltip, revealWaitNotice, sound, theirsDim,
-    updateFuta04MoveActive,
+    renderLessonGuide, updateFuta04MoveActive,
   } = app;
 
   let drawFrame = 0;
@@ -176,6 +178,7 @@ export function mountBloomPaint(app: BloomPaintHooks) {
         renderDrawInfo(c, g);
         // Keep next-hex wells in sync with the painted path (ghost layer alone used to lag).
         refreshBoardDrag();
+        if (lessonActive()?.script) renderLessonGuide();
       } catch (error) {
         // A preview must never take the page down. Drop the ghost and leave the paint state for the
         // next frame; the commit path has its own calm refusal (see `humanPlay`).

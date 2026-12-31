@@ -2031,6 +2031,35 @@ export const COURSE = Object.freeze({
   complete: (level: number): string => `Level ${level} Complete`,
 });
 
+/**
+ * THE NEW START'S WORDS (owner, 2026-12-31: "Show text but in a pop up way over the screen ... just things that should
+ * really be explained in text"). One idea each, once, at the moment it matters; nine words at most,
+ * and no full stop (owner, same day: "should look organic ... no dots at the end of sentence ... clear short messages").
+ */
+export const FIRST_WORDS = Object.freeze({
+  // game 1
+  aim: 'Surround their home to win',
+  grow: 'Grow from your home',
+  toss: 'Throw a card to end your turn',
+  bloom: 'Three of one number make a Bloom',
+  // game 2
+  gold: 'Gold is worth two points',
+  fell: 'Tiles cut off from home fall',
+  take: 'A higher card takes the tile',
+  bomb: 'A Bomb beats any tile',
+  points: 'Last card, most points wins',
+  extra: 'A Bloom is extra, you can still grow',
+  // game 3
+  rock: 'Nothing grows on rock',
+  strong: 'A higher card makes your tile stronger',
+  pile: 'You can take the card they threw',
+  row: '5, 6, 7 of one kind Bloom too',
+  blast: 'Two Bombs make a Blast',
+  finish: 'Your move, finish it',
+  // level 4
+  free: 'Your game now, play your way',
+});
+
 /** Modes open as you play (web/src/logic/unlocks.ts): one line in PLAY, one on the win that opened it. */
 const MODE_NAMES = Object.freeze({ practice: 'Practice', online: 'Play online', planet: 'The Planet', 'face-down': 'Face Down', ranked: 'Ranked' });
 type ModeName = keyof typeof MODE_NAMES;

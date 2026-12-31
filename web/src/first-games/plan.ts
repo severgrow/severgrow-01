@@ -42,6 +42,33 @@ export const sumFor = (move: Action | null, s: State): string | null => {
   return card && tile && tile.owner === 1 ? sum(card.rank, tile.strength) : null;
 };
 
+/**
+ * THE HALF LIGHT: where the lit thing goes. The room is dark, the thing to touch is lit, and the place it belongs to
+ * shows faintly, so the eye finds both ends of the move. For the Bloom key: its cards, and the tiles they will take.
+ */
+export const goesTo = (lit: Lit, move: Action | null): readonly string[] => {
+  if (!move || (lit.t !== 'card' && lit.t !== 'bloom')) return [];
+  switch (move.t) {
+    case 'Sprout': return [hexSel(`${move.coord.q},${move.coord.r}`)];
+    case 'PlayFruit': return [hexSel(`${move.target.q},${move.target.r}`)];
+    case 'MegaBomb': return [...move.cards.map(cardSel), hexSel(`${move.target.q},${move.target.r}`)];
+    case 'Bloom': return [...move.cards.map(cardSel), ...move.hexes.map((c) => hexSel(`${c.q},${c.r}`))];
+    case 'Discard': return ['#discard'];
+    default: return [];
+  }
+};
+
+/**
+ * LEFT TO THE PLAYER, ms: the lights stay on and nothing is shown until this has passed (or a wrong tap). A game opens
+ * with the lights on, for a look at the table. In game 3 the Draw is known by now, and the last move is the player's own.
+ */
+export const leaveMs = (o: { level: number; id: string; opening: boolean; last: boolean }): number => {
+  if (o.opening) return o.level === 1 ? 1700 : 1400;
+  if (o.level !== 3) return 0;
+  if (o.id === 'draw') return 1600;
+  return o.last && o.id === 'bloom' ? 4500 : 0;
+};
+
 /** How long the hand waits before it shows a step, ms: at once in game 1, later as the player knows more. */
 export const HAND_WAIT: Readonly<Record<number, number>> = Object.freeze({ 1: 350, 2: 1100, 3: 1900 });
 /** A step nobody has ever seen is shown at once, whichever game it is in. */
