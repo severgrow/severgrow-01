@@ -1,78 +1,90 @@
 // THE BAND's instruments, in plain maths (band.ts says who they are and what they play).
 //
-//   the clay drum   a skin has overtones that are not in tune with it (1, 1.59, 2.14, 2.65); struck in the
-//                   middle it is a round low note that falls a little as it lets go, near the edge a
-//                   higher open one, with the fingers a dry slap
-//   the shaker      seeds in a gourd: many small grains of noise that swing one way and stop
-//   the block       a hollow piece of wood: two close resonances and nothing else
-//   the bamboo      a wide tube that knocks on a stone: hollow, lower, with the tube's own fifth
-//   the bowl        a small bronze bowl: three pure tones, each a pair a fraction apart, so it breathes
 //   the keys        a tine struck by a hammer (a sine bent by a sine), leaning from ear to ear
 //   the flute       breath across bamboo: air first, then the note scooped up into place, a slow shake
+//   the felt        a small piano with felt before its strings: two strings a hair apart to every note, the
+//                   overtones a little sharp as real strings are, and gone long before the note is
+//   the bowed glass a wet finger round the rim: no beginning to hear, it only arrives; it shimmers and leaves slowly
+//   the low         a soft round note at the bottom, nearly a sine
 //
-// NO TWO STROKES ARE THE SAME: every hit has its own pitch (a few cents), its own place on the skin (how
-// loud each overtone is) and its own noise. Pure and deterministic: the same hits give the same samples.
+// (The clay drum, the shaker, the wooden block, the bamboo and the bronze bowl of 2026-12-22 are gone: owner,
+// 2026-12-31, "remove percussion from the music".) Pure and deterministic: the same notes give the same samples.
 import { lcg } from './synth.js';
-import type { Hit } from './band.js';
 import type { VoiceNote } from './voices.js';
 
 const TWO_PI = Math.PI * 2;
-const HOME_HZ = 440 * 2 ** (-15 / 12); // F#3, the score's own root
 
-type Mode = readonly [ratio: number, level: number, seconds: number];
-const LOW: readonly Mode[] = [[1, 1, 0.2], [1.59, 0.34, 0.1], [2.14, 0.2, 0.07], [2.65, 0.1, 0.05]];
-const OPEN: readonly Mode[] = [[1, 0.9, 0.13], [1.59, 0.5, 0.085], [2.14, 0.3, 0.06], [2.92, 0.14, 0.04]];
-const SLAP: readonly Mode[] = [[1.59, 0.34, 0.04], [2.65, 0.3, 0.03], [3.5, 0.22, 0.022]];
-const BLOCK: readonly Mode[] = [[1, 1, 0.05], [1.47, 0.6, 0.034], [2.9, 0.12, 0.014]];
-const BAMBOO: readonly Mode[] = [[1, 1, 0.085], [1.52, 0.55, 0.06], [2.76, 0.26, 0.026]];
-const BOWL: readonly Mode[] = [[1, 1, 1.9], [2.71, 0.32, 1.1], [5.1, 0.08, 0.5]];
+/** A decaying sine added to `out` from `start`: two multiplications a sample, no call to Math.sin. */
+const ring = (out: Float32Array, start: number, len: number, w: number, phase: number, amp: number, decay: number, rise: number, off: number, gone: number): void => {
+  const k = 2 * Math.cos(w);
+  let a = Math.sin(phase - w), b = Math.sin(phase - 2 * w), e = amp;
+  for (let i = 0; i < len; i++) {
+    const v = k * a - b; b = a; a = v;
+    out[start + i] = out[start + i]! + v * e * (i < rise ? 0.5 - 0.5 * Math.cos(Math.PI * i / rise) : 1);
+    e *= i > off ? gone : decay;
+  }
+};
 
-export const renderHits = (hits: readonly Hit[], seconds: number, sampleRate: number, seed = 1): [Float32Array, Float32Array] => {
-  const n = Math.max(0, Math.ceil(seconds * sampleRate)), left = new Float32Array(n), right = new Float32Array(n);
-  hits.forEach((hit, index) => {
-    const rand = lcg((seed ^ Math.imul(index + 1, 0x9e3779b1) ^ Math.round(hit.at)) >>> 0);
-    for (let i = 0; i < 3; i++) rand();
-    const start = Math.round(hit.at / 1000 * sampleRate);
-    const v = hit.vel, bend = 2 ** ((rand() - 0.5) * 26 / 1200), hz = HOME_HZ * 2 ** (hit.semis / 12) * bend;
-    const gl = Math.cos((hit.pan + 1) * Math.PI / 4), gr = Math.sin((hit.pan + 1) * Math.PI / 4);
-    const put = (i: number, s: number): void => { const at = start + i; if (at >= 0 && at < n) { left[at] = left[at]! + s * gl; right[at] = right[at]! + s * gr; } };
-    /** A struck body: its modes, each decaying in its own time. Struck harder, its overtones come up more. */
-    const body = (f0: number, modes: readonly Mode[], level: number, fall: number, attack: number): void => {
-      const top = Math.max(...modes.map((m) => m[2])), len = Math.ceil(top * 7 * sampleRate), rise = Math.max(1, attack * sampleRate);
-      for (const [ratio, amount, decay] of modes) {
-        const d = Math.exp(-1 / (decay * sampleRate)), w = TWO_PI * f0 * ratio / sampleRate, slide = Math.exp(-1 / (0.022 * sampleRate));
-        // where on the skin it is struck: each overtone a little more or less
-        let env = level * amount * (ratio === 1 ? 1 : (0.45 + 0.55 * v) * (0.7 + rand() * 0.6)), phase = rand() * 0.6, extra = fall;
-        for (let i = 0; i < len; i++) { phase += w * (1 + extra); extra *= slide; put(i, env * Math.sin(phase) * (i < rise ? i / rise : 1)); env *= d; }
-      }
-    };
-    /** Noise between two corners, shaped by `shape(seconds)`. */
-    const air = (lowHz: number, highHz: number, length: number, level: number, shape: (t: number) => number): void => {
-      const a = 1 - Math.exp(-TWO_PI * highHz / sampleRate), b = 1 - Math.exp(-TWO_PI * lowHz / sampleRate);
-      let x1 = 0, x2 = 0, y = 0;
-      for (let i = 0, len = Math.ceil(length * sampleRate); i < len; i++) {
-        x1 += (rand() * 2 - 1 - x1) * a; x2 += (x1 - x2) * a; y += (x2 - y) * b;
-        put(i, (x2 - y) * level * shape(i / sampleRate));
-      }
-    };
-    switch (hit.kind) {
-      case 'low': { // (an octave below the key's home note, kept between 85 and 150 Hz)
-        let f = hz; while (f > 150) f /= 2;
-        body(f, LOW, 0.62 * v, 0.34 * v, 0.003); air(160, 1100, 0.05, 0.5 * v * v, (t) => Math.exp(-t / 0.009)); break;
-      }
-      case 'open': { let f = hz; while (f > 260) f /= 2; body(f, OPEN, 0.44 * v, 0.1 * v, 0.002); air(300, 1500, 0.04, 0.4 * v * v, (t) => Math.exp(-t / 0.006)); break; }
-      case 'slap': body(210 * bend, SLAP, 0.5 * v, 0, 0.001); air(700, 2600, 0.09, 2.3 * v, (t) => Math.min(1, t / 0.001) * Math.exp(-t / 0.016)); break;
-      case 'shake': { // the seeds swing across (a soft rise) and land together
-        const swing = 0.018 + rand() * 0.016, grain = 26 + rand() * 20, at = rand() * TWO_PI;
-        air(2300, 5200, 0.16, 2.9 * v, (t) => (t < swing ? (t / swing) ** 2 : Math.exp(-(t - swing) / (0.02 + 0.016 * v))) * (0.72 + 0.28 * Math.sin(TWO_PI * grain * t + at)));
-        break;
-      }
-      case 'block': { let f = hz; while (f < 560) f *= 2; while (f > 1120) f /= 2; body(f, BLOCK, 0.4 * v, 0.02, 0.0012); break; }
-      case 'bamboo': { let f = hz; while (f < 300) f *= 2; while (f > 600) f /= 2; body(f, BAMBOO, 0.62 * v, 0.03, 0.0016); air(500, 2200, 0.03, 0.7 * v, (t) => Math.exp(-t / 0.004)); break; }
-      case 'bowl': body(hz, BOWL, 0.16 * v, 0, 0.012); body(hz * 1.0021, BOWL, 0.13 * v, 0, 0.012); break;
+/** The felt piano: left and right (low notes a little to the left, as at the keyboard). */
+export const renderFelt = (notes: readonly VoiceNote[], seconds: number, sampleRate: number, seed = 1): [Float32Array, Float32Array] => {
+  const n = Math.max(0, Math.ceil(seconds * sampleRate)), left = new Float32Array(n), right = new Float32Array(n), rand = lcg(seed ^ 0xfe17);
+  const gone = Math.exp(-1 / (0.22 * sampleRate)), one = new Float32Array(Math.ceil(7 * sampleRate));
+  for (const note of notes) {
+    const start = Math.round(note.at * sampleRate), len = Math.min(n - start, one.length, Math.ceil((note.dur + 1.1) * sampleRate));
+    if (len <= 0) continue;
+    one.fill(0, 0, len);
+    const soft = 0.35 + 0.65 * note.vel, off = note.dur * sampleRate, rise = (0.011 - 0.005 * note.vel) * sampleRate, low = (185 / note.hz) ** 0.45;
+    for (let k = 1; k <= 7; k++) {
+      const hz = note.hz * k * Math.sqrt(1 + 0.00042 * k * k);
+      if (hz > sampleRate * 0.42) break;
+      // (felt: every overtone well under the one before, less so the harder it is played)
+      const amp = 0.5 * note.vel * soft ** (k - 1) / k ** 1.75 * (0.85 + rand() * 0.3), life = 1.9 * low / k ** 0.85;
+      for (const cents of [-0.7, 0.9]) ring(one, 0, len, TWO_PI * hz * 2 ** (cents / 1200) / sampleRate, rand() * 0.5, amp / 2, Math.exp(-1 / (life * sampleRate)), rise, off, gone);
     }
-  });
+    const pan = Math.max(-0.3, Math.min(0.3, Math.log2(note.hz / 330) * 0.22)), gl = Math.cos((pan + 1) * Math.PI / 4), gr = Math.sin((pan + 1) * Math.PI / 4);
+    for (let i = 0; i < len; i++) { left[start + i] = left[start + i]! + one[i]! * gl; right[start + i] = right[start + i]! + one[i]! * gr; }
+  }
   return [left, right];
+};
+
+/** The bowed glass: left and right (its two tones lean apart). */
+export const renderBowed = (notes: readonly VoiceNote[], seconds: number, sampleRate: number, seed = 1): [Float32Array, Float32Array] => {
+  const n = Math.max(0, Math.ceil(seconds * sampleRate)), left = new Float32Array(n), right = new Float32Array(n), rand = lcg(seed ^ 0xb0ed);
+  for (const note of notes) {
+    const start = Math.round(note.at * sampleRate), len = Math.min(n - start, Math.ceil((note.dur + 1.6) * sampleRate)), hold = note.dur * sampleRate;
+    const arrive = 1 - Math.exp(-1 / (Math.min(0.34, note.dur * 0.3) * sampleRate)), leave = Math.exp(-1 / (0.42 * sampleRate));
+    const beat = 2 ** (1.6 / 1200), shimmer = 0.9 + rand() * 0.8, slow = rand() * TWO_PI;
+    let a = rand() * TWO_PI, b = rand() * TWO_PI, env = 0, wa = 0, wb = 0, sway = 1;
+    for (let i = 0; i < len; i++) {
+      if (i % 32 === 0) {
+        const t = i / sampleRate, w = TWO_PI * note.hz * 2 ** (3.5 * Math.sin(TWO_PI * 0.7 * t + slow) / 1200) / sampleRate;
+        wa = w; wb = w * beat; sway = 0.86 + 0.14 * Math.sin(TWO_PI * shimmer * t + slow);
+      }
+      a += wa; b += wb;
+      env = i < hold ? env + (1 - env) * arrive : env * leave;
+      const g = env * sway * (0.3 + 0.7 * note.vel) * 0.34, over = 0.09 * env * Math.sin(2 * a) + 0.035 * env * Math.sin(3 * b);
+      const x = Math.sin(a), y = Math.sin(b);
+      left[start + i] = left[start + i]! + g * (x + 0.45 * y + over); right[start + i] = right[start + i]! + g * (y + 0.45 * x + over);
+    }
+  }
+  return [left, right];
+};
+
+/** The low note, one channel. */
+export const renderLow = (notes: readonly VoiceNote[], seconds: number, sampleRate: number, seed = 1): Float32Array => {
+  const n = Math.max(0, Math.ceil(seconds * sampleRate)), out = new Float32Array(n), rand = lcg(seed ^ 0x10e);
+  const arrive = 1 - Math.exp(-1 / (0.3 * sampleRate)), leave = Math.exp(-1 / (0.55 * sampleRate));
+  for (const note of notes) {
+    const start = Math.round(note.at * sampleRate), len = Math.min(n - start, Math.ceil((note.dur + 2.6) * sampleRate)), hold = note.dur * sampleRate;
+    const w = TWO_PI * note.hz / sampleRate;
+    let phase = rand() * TWO_PI, env = 0;
+    for (let i = 0; i < len; i++) {
+      phase += w; env = i < hold ? env + (1 - env) * arrive : env * leave;
+      // (its octave and twelfth are what a small speaker can play of it)
+      out[start + i] = out[start + i]! + env * note.vel * (0.6 * Math.sin(phase) + 0.2 * Math.sin(2 * phase) + 0.07 * Math.sin(3 * phase));
+    }
+  }
+  return out;
 };
 
 /** The electric piano: left and right (it leans slowly from ear to ear). */

@@ -14,9 +14,11 @@ import { ECHO, renderVoice, tapeEcho } from './synth.js';
 import type { Echo } from './synth.js';
 import { roomWet, secondOrder } from './room.js';
 import { bandOf } from './band.js';
-import type { Band } from './band.js';
-import { renderFlute, renderHits, renderKeys } from './band-voices.js';
-import { MOODS, partsOf, planClip, planStream } from './score.js';
+import { ANSWER_SECONDS, answerOf } from './band.js';
+import type { Answer, Band } from './band.js';
+import { renderBowed, renderFelt, renderFlute, renderKeys, renderLow } from './band-voices.js';
+import type { Cue } from './place.js';
+import { MOODS, partsOf, planBand, planClip, planStream } from './score.js';
 import type { PartName, Parts, Plan, Style, Tone } from './score.js';
 import { colour, crackle, wobble } from './vinyl.js';
 import { renderGlass, renderPad, renderPluck } from './voices.js';
@@ -68,9 +70,12 @@ export const SCORE_LUFS = -26.5;
  */
 export const GAME = Object.freeze({ lead: 0.8, pluck: 0.75, arp: 0.85, dipHz: 900, dipDb: -3, dipQ: 0.7, lowpassHz: 5200 });
 
-/** THE BAND (band.ts): each player's level into the mix and into the room. Set by measurement: the hands
- *  sit about 15 dB under the bed (short strokes: their peaks some 5 dB under its own), the keys where the pad was, the flute where the melody was. */
-export const BAND_MIX = Object.freeze({ hits: 0.17, hitsSend: 0.4, keys: 0.075, keysSend: 0.5, flute: 0.041, fluteSend: 0.85 });
+/** THE BAND (band.ts): each player's level into the mix and into the room, set by measurement: each stands where the
+ *  one whose notes it plays stood (the felt and the bowed glass have two jobs, so two levels), the low well under the bed. */
+export const BAND_MIX = Object.freeze({
+  feltBed: 0.28, feltVoice: 0.25, feltSend: 0.6, bowedBed: 0.14, bowedVoice: 0.125, bowedSend: 0.8,
+  keys: 0.075, keysSend: 0.5, flute: 0.041, fluteSend: 0.85, low: 0.066, lowSend: 0.15,
+});
 
 /** The pluck's echo: one whole beat, more repeats than the lead's, thinner, further to the sides. */
 export const PLUCK_ECHO: Echo = Object.freeze({ ...ECHO, beats: 1, feedback: 0.46, wet: 0.42, lowpassHz: 2900, highpassHz: 380, cross: 0.15 });
@@ -78,7 +83,7 @@ export const PLUCK_ECHO: Echo = Object.freeze({ ...ECHO, beats: 1, feedback: 0.4
 export const ARP_ECHO: Echo = Object.freeze({ ...ECHO, beats: 0.75, feedback: 0.3, wet: 0.24, lowpassHz: 2600, highpassHz: 400, cross: 0.2 });
 
 /** The band's players, by name. */
-export type BandName = 'hits' | 'keys' | 'flute';
+export type BandName = keyof Band;
 export type RenderOptions = {
   seed?: number;
   /** The record's finish (colour, wobble; the crackle is added by the callers). On unless switched off. */
@@ -87,6 +92,8 @@ export type RenderOptions = {
   solo?: PartName | BandName;
   /** The band, and what it plays. */
   band?: Band | null;
+  /** Does the felt or the bowed glass lay the bed (else it sings)? */
+  bedOf?: string;
   /** A looping clip's length in seconds: the slow movements fit it a whole number of times. */
   loopSeconds?: number;
 };
@@ -200,7 +207,9 @@ export const renderParts = (parts: Parts, plan: Plan, sampleRate: number, o: Ren
     add(l, r, MIX.pad * mood.pad, MIX.padSend, 0);
   }
   const band = o.band;
-  if (band && on('hits') && band.hits.length > 0) add(...renderHits(band.hits, seconds, sampleRate, seed), BAND_MIX.hits, BAND_MIX.hitsSend, 70);
+  if (band && on('felt') && band.felt.length > 0) add(...renderFelt(voiceNotes(band.felt), seconds, sampleRate, seed), o.bedOf === 'felt' ? BAND_MIX.feltBed : BAND_MIX.feltVoice * mood.lead, BAND_MIX.feltSend, 90);
+  if (band && on('bowed') && band.bowed.length > 0) add(...renderBowed(voiceNotes(band.bowed), seconds, sampleRate, seed), o.bedOf === 'bowed' ? BAND_MIX.bowedBed : BAND_MIX.bowedVoice * mood.lead, BAND_MIX.bowedSend, 120);
+  if (band && on('low') && band.low.length > 0) { const low = renderLow(voiceNotes(band.low), seconds, sampleRate, seed); add(low, low, BAND_MIX.low, BAND_MIX.lowSend, 0); }
   if (band && on('keys') && band.keys.length > 0) add(...renderKeys(voiceNotes(band.keys), seconds, sampleRate, seed), BAND_MIX.keys * mood.pad, BAND_MIX.keysSend, 150);
   if (band && on('flute') && band.flute.length > 0) {
     const [l, r] = tapeEcho(renderFlute(voiceNotes(band.flute), seconds, sampleRate, seed), sampleRate, beatMs * ECHO.beats, seed ^ 0xf1, ECHO);
@@ -258,6 +267,8 @@ export type StreamSection = {
   notes: number[];
   /** How long the section itself is, in seconds: the next one starts this long after this one. */
   seconds: number;
+  /** One beat, in seconds: what the page waits for when the music answers the game, or turns to another place. */
+  beat: number;
 };
 
 /**
@@ -265,16 +276,17 @@ export type StreamSection = {
  * `seconds` after the one before, so a tail rings under the start of the next: echoes, the room and
  * the pad's pivot chord carry straight across. A pure function of the seed and the section's number.
  */
-export const streamSection = (seed: number, index: number, sampleRate: number, o: { vinyl?: boolean; solo?: PartName | BandName; style?: Style; band?: boolean } = {}): StreamSection => {
-  const plan = planStream(seed, index, 1, o.style ?? 'full');
+export const streamSection = (seed: number, index: number, sampleRate: number, o: { vinyl?: boolean; solo?: PartName | BandName; style?: Style; /** With the band: the cue of every section so far, this one last (place.ts). */ line?: readonly Cue[] } = {}): StreamSection => {
+  const line = o.line ?? null;
+  const plan = line ? planBand(seed, line.map((c) => c.mood)) : planStream(seed, index, 1, o.style ?? 'full');
   const seconds = (plan.notes * plan.noteMs) / 1000;
   const vinyl = o.vinyl !== false;
-  const written = partsOf(plan), played = o.band ? bandOf(seed, plan, written) : { band: null, parts: written };
-  const [l, r] = renderParts(played.parts, plan, sampleRate, { seed, vinyl, band: played.band, ...(o.solo ? { solo: o.solo } : {}) });
+  const written = partsOf(plan), played = line ? bandOf(seed, plan, written, line) : null;
+  const [l, r] = renderParts(played?.parts ?? written, plan, sampleRate, { seed, vinyl, band: played?.band ?? null, ...(played ? { bedOf: played.cast.bed } : {}), ...(o.solo ? { solo: o.solo } : {}) });
   if (vinyl && o.solo === undefined) {
     // the crackle belongs to the section itself: the tail lies under the next section's own
     const own = Math.round(seconds * sampleRate);
-    const [dl, dr] = crackle(own, sampleRate, { seed: (seed ^ Math.imul(index + 1, 0x9e3779b1)) >>> 0 });
+    const [dl, dr] = crackle(own, sampleRate, { seed: (seed ^ Math.imul(index + 1, 0x9e3779b1)) >>> 0, ...(line ? { dust: true, amount: 0.7 } : {}) });
     for (let i = 0; i < own; i++) {
       l[i] = l[i]! + dl[i]!;
       r[i] = r[i]! + dr[i]!;
@@ -287,5 +299,24 @@ export const streamSection = (seed: number, index: number, sampleRate: number, o
     l[l.length - 1 - i] = l[l.length - 1 - i]! * g;
     r[r.length - 1 - i] = r[r.length - 1 - i]! * g;
   }
-  return { channels: [l, r], seconds, notes: written.lead.map((t) => t.at) };
+  return { channels: [l, r], seconds, beat: plan.noteMs / 2000, notes: written.lead.map((t) => t.at) };
+};
+
+/**
+ * WHAT THE MUSIC SAYS TO A GOOD OR A BAD MOMENT, in this section's key and with this section's player: the lift,
+ * then the fall, each `ANSWER_SECONDS` long, one channel. Short and quiet, in a small room of its own.
+ */
+export const streamAnswers = (seed: number, line: readonly Cue[], sampleRate: number): Float32Array => {
+  const plan = planBand(seed, line.map((c) => c.mood)), s = plan.sections[0]!, beatMs = plan.noteMs / 2, n = Math.round(ANSWER_SECONDS * sampleRate);
+  const out = new Float32Array(n * 2), felt = line.at(-1)!.cast % 2 === 1;
+  (['lift', 'fall'] as const satisfies readonly Answer[]).forEach((which, k) => {
+    const notes = voiceNotes(answerOf(seed, s, beatMs, which));
+    const dry = felt ? renderFelt(notes, ANSWER_SECONDS, sampleRate, seed)[0] : renderPluck(notes, ANSWER_SECONDS, sampleRate, seed);
+    const [l, r] = tapeEcho(dry, sampleRate, beatMs * PLUCK_ECHO.beats, seed ^ 0xa1, PLUCK_ECHO);
+    const one = l.map((x, i) => (x + r[i]!) / 2 * (felt ? BAND_MIX.feltVoice * 1.2 : MIX.pluck * GAME.pluck));
+    colour([one], sampleRate);
+    const fade = Math.round(0.6 * sampleRate);
+    for (let i = 0; i < n; i++) out[k * n + i] = one[i]! * Math.min(1, (n - i) / fade);
+  });
+  return out;
 };

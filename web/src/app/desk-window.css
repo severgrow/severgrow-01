@@ -64,6 +64,8 @@ html.futa04-tutorial #desk-window { display: none !important; }
 }
 .dw-keys { display: flex; gap: 6px; flex: none; }
 .dw-kicker {
+  flex: 1;
+  text-align: right;
   margin: 0;
   min-width: 0;
   overflow: hidden;
@@ -145,6 +147,42 @@ html.futa04-tutorial #desk-window { display: none !important; }
   background: var(--c-you, #7fcf8d);
   box-shadow: 0 0 6px var(--c-you, #7fcf8d);
 }
+
+/* THE MARK IN THE CORNER (app/desk-window.ts): all there is of the window until it is asked for. The full-screen
+   mark's own ink, size and place (logic/app-window.ts), in the same row under the wordmark. */
+#hud-desk {
+  position: relative;
+  width: calc(44px * var(--head-k, 1));
+  height: calc(44px * var(--head-k, 1));
+  display: grid;
+  place-items: center end;
+  padding: 0;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--c-text, #e8ddc5);
+  opacity: .66;
+  cursor: pointer;
+  transition: opacity .16s ease;
+}
+#hud-desk[hidden] { display: none; }
+#hud-desk > .dw-icon { width: calc(25px * var(--head-k, 1)); height: calc(25px * var(--head-k, 1)); stroke-width: 1.6; opacity: 1; }
+#hud-desk:is(:focus-visible, [aria-expanded='true'], [data-news]) { opacity: 1; }
+@media (hover: hover) { #hud-desk:hover { opacity: 1; } }
+#hud-desk:focus-visible { outline: 2px solid var(--c-text, #e8ddc5); outline-offset: -2px; }
+#hud-desk[data-news]::after {
+  content: '';
+  position: absolute;
+  top: calc(9px * var(--head-k, 1));
+  right: -1px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--c-you, #7fcf8d);
+  box-shadow: 0 0 6px var(--c-you, #7fcf8d);
+}
+.dw-head > .dw-close { flex: none; }
+#desk-window[data-mode='hand'] > .dw-head > .dw-close { display: none; }
 
 /* THE PANES: straight on the glass (no screen of their own), clipped by the window's corners. */
 .dw-body {

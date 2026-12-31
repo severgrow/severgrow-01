@@ -2145,6 +2145,9 @@ export const HAND_WORDS = Object.freeze({
 
 export const DESK = Object.freeze({
   window: 'Match window',
+  /** The key in the corner that opens it, and shuts it. */
+  open: 'Planet and chat',
+  close: 'Close',
   keys: 'Show in the window',
   chat: 'Match chat',
   planet: 'The Planet',

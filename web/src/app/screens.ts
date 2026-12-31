@@ -407,6 +407,7 @@ export function mountScreens(app: ScreensHooks) {
     $('levels').hidden = name !== 'levels';
     $('campaign').hidden = name !== 'campaign';
     $('game').hidden = name !== 'game';
+    if (name === 'game' && !same) app.settings = { ...app.settings, handSort: 'number' };
     if (name === 'game' && !same) seenAfter(document.getElementById('board-wrap'), BOARD_RISE_MS);
     // EXPERIMENTAL Blitz: leaving the board takes its draining ring and vignette with it, and a
     // clock that was running must not end a match nobody is looking at.

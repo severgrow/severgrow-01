@@ -202,25 +202,37 @@ with the owner's word. Not done yet for the game: the ending on the home note (i
 volume slider. Idea 10 (the taps following the key) is no longer needed for the game: the in-game
 mode goes the other way and keeps the music in keys the taps' notes belong to.
 
-## The band (2026-12-22, /test only)
+## The band (/test only)
 
-Owner: "Check music - if you have some ways to make better - go for it - have fun with it. If you feel
-like adding some other instruments, live sounding percussions - go for it." `src/music/band.ts` says
-who they are and what they play, `src/music/band-voices.ts` builds their sounds, `BAND_MIX` in
-`render.ts` holds their levels, `BAND_LIVE` in `web/src/switches.ts` keeps them on /test until the
-owner has heard them. Without the band the score is what it was, sample for sample.
+Owner, 2026-12-22: "If you feel like adding some other instruments, live sounding percussions - go for it." Owner,
+2026-12-31, having lived with it: "remove percussion from the music, find ways to make music less repetitive and more
+alligned with the game and games fx sounds etc, 2027 level big studio sound." The hand drum, shaker, block, bamboo and
+bowl are gone. `BAND_LIVE` in `web/src/switches.ts` keeps all of this on /test until the owner has heard it; without
+it the score is what it was, sample for sample.
 
-| Player | What it is | When |
+**Less repetitive.** What tired the ear was one glass note every 2.7 s, in every section, for as long as the music played.
+
+| What changes | How | Where |
 | --- | --- | --- |
-| **The hands** | A clay drum (low, open, finger slap), a shaker, a wooden block. Struck like a person strikes: no two strokes alike (pitch, place on the skin, noise), the drum a hair behind the beat, the shaker a hair ahead, the whole player leaning forward and back by up to 7 ms, an idea of two bars kept for a section and a small fill to close a phrase. | Never the first section, never more than three running; often in rain and song, almost never in mist and night. In a breath only the shaker, if anything. |
-| **The keys** | An electric piano. It takes some of the pad's later chords, rolled from the bottom, then twice more off the beat, each softer. | About two pad sections in three. |
-| **The flute** | A bamboo flute: air first, then the note scooped into place. | Takes one whole phrase from the melody in about half its sections. |
-| **The garden** | A bamboo that fills with water and knocks, once; a small bronze bowl. | The bamboo where no drum plays; the bowl when a chapter opens in its new key. |
+| Who plays | Six casts of three: who walks underneath (glass, a felt piano, a bowed string), who sings (lead, flute, string, felt), who holds the chords (strings, electric piano). Another cast every chapter, never one of the last two. | `CASTS`, `src/music/band.ts` |
+| The walk underneath | It walks, plays only the bars, plays in pairs, or stays away and leaves the chords alone. Never three running alike. | `forms`, `bedPlays` |
+| Tempo and length | Each mood has its own: 74 to 94 beats a minute, sections of 28 to 37 s (they were all 90 and 32 s). | `MoodSpec`, `src/music/score.ts` |
+| A tune to remember | Each sitting makes one theme of four or five notes. It returns plain, higher, upside down, backwards, slower or shortened, always inside the key of the moment. | `src/music/theme.ts` |
+| The record | Dust only. The pops and the scratch that came round every 1.8 s were a beat too. | `src/music/vinyl.ts` |
 
-The keys and the flute are handed notes the score had already written, so every rule above still holds
-(never busy, prepared keys, one speaker at a time). Measured over eight sections: the hands about 15 dB
-under the bed, the whole music no louder (-24.8 LUFS with and without). A section costs about 0.1 s
-more to write, on the music's own thread.
+**It belongs to the game.**
+
+| What | How | Where |
+| --- | --- | --- |
+| It knows where you are | The menu sings, a match leaves room, Blitz moves, the Planet is wide and slow. Arriving somewhere starts a new chapter on the next beat, over 2.6 s, at most every 20 s. | `src/music/place.ts`, `to()` in `web/src/music/player.ts` |
+| Your taps are notes of it | The music visits three neighbouring keys; the game's taps move one semitone where they must, so a card landing is a note of the chord ringing. | `followSemis`, `follow` in `web/src/ui/recorded.ts` |
+| It answers | After a Bloom, a Bomb, a Blast, a Huge Cut or a new lead: three or four rising notes on the beat. When your tiles are cut, or the moment is the opponent's: falling. At most one in 14 s. | `answerOf`, `ANSWERS` in `web/src/ui/sound.ts` |
+| It ducks its head | A Bomb, a Blast or a Huge Cut closes the music to its lowest notes for a moment, then it opens again. | `swallow()` |
+
+The players are handed notes the score had already written, so the rules above still hold (never busy, prepared keys, one
+speaker at a time). There is still no timer: every one of these is the audio clock's, and never more than two sections are
+held. Levels (four sittings of sixteen sections, LUFS): glass walk -26.3, felt -27.6, bowed -27.6; voices -32.4 to -33.8;
+chords -32.9; the low -33.2; an answer -31.5; whole sections -26.4 to -28.4 by mood.
 
 ## The plan
 

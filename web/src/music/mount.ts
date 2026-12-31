@@ -24,6 +24,7 @@ import { browserStorage } from '../../../server/src/client.js';
 import { SETTINGS } from '../../../src/strings.js';
 import { faderLevel, mountFader } from '../ui/fader.js';
 import { MusicPlayer, type MusicDeps, type SectionPort } from './player.js';
+import type { Place } from '../../../src/music/place.js';
 import type { SectionReply, SectionRequest } from './music.worker.js';
 import { bandOnRoute, musicOnRoute } from '../switches.js';
 
@@ -204,5 +205,10 @@ export const mountMusic = (hooks: MusicHooks): Music | null => {
     ask();
     other.changed(ask);
   }
+  // Where the player is leans the music (src/music/place.ts). A match says so itself, at its first turn (main.ts):
+  // the menu's music carries on under the ceremony before it.
+  const view = doc.defaultView;
+  view?.addEventListener('futasaku:screen', (event) => { if ((event as CustomEvent<string>).detail !== 'game') player.to('menu'); });
+  view?.addEventListener('futasaku:place', (event) => player.to((event as CustomEvent<Place>).detail));
   return { on: () => on, setOn, withSound, player };
 };

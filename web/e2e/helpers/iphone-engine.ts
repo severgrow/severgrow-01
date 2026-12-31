@@ -6,11 +6,40 @@
 // So when, and only when, the engine's own process died on Linux, the suite is played again once, and says so.
 // Any failed check, page error or silence fails at once, and so does a second death.
 import { spawn } from 'node:child_process';
+import { readFileSync, readdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
+import type { Page } from 'playwright-core';
 
-export const ENGINE_DIED = /(?:Target|Page) crashed/;
+// (31 Dec: face-down hears of the death from the page's own crash event, and says so in these words; and a page load
+// can end in the engine's "internal error", its own word for a process of its own that failed, not for an answer it got.)
+export const ENGINE_DIED = /(?:Target|Page) crashed|the engine's page process died|WebKit encountered an internal error/;
 export const playAgain = (code: number, log: string, platform: string, round: number): boolean =>
   code !== 0 && round === 1 && platform === 'linux' && ENGINE_DIED.test(log);
+
+/** The engine's own page processes and what the system says of each: its state, and whether it is being written to a crash file. */
+const engineProcesses = (): string[] => {
+  try {
+    return readdirSync('/proc').filter((d) => /^\d+$/.test(d)).flatMap((pid) => {
+      try {
+        const s = readFileSync(`/proc/${pid}/status`, 'utf8'), of = (key: string): string => new RegExp(`^${key}:\\s*(.*)$`, 'm').exec(s)?.[1] ?? '';
+        return /WebProcess/.test(of('Name')) ? [`${of('Name')} ${of('State')}, dumping ${of('CoreDumping')}`] : [];
+      } catch { return []; }
+    });
+  } catch { return []; }
+};
+
+/**
+ * What a page that has stopped says for itself. A process that died on the engine's own check is silent for as long as
+ * the system takes to write its crash file (GitHub's machines write one, 31 Dec): that is a dead page, not a slow one.
+ */
+export const lastWord = async (page: Page): Promise<string> => {
+  const answer = await Promise.race([page.evaluate(() => JSON.stringify({ classes: document.documentElement.className })), new Promise<null>((said) => setTimeout(() => said(null), 5000))]).catch((e: unknown) => String(e));
+  if (answer !== null) return answer;
+  const now = engineProcesses();
+  if (now.some((p) => /dumping 1/.test(p))) return `Page crashed: its process is being written to a crash file (${now.join('; ')})`;
+  const died = await page.waitForEvent('crash', { timeout: 45_000 }).then(() => true, () => false);
+  return died ? `Page crashed (${now.join('; ')})` : `the page no longer answers (${now.join('; ') || 'no page process'})`;
+};
 
 const play = (file: string): Promise<{ code: number; log: string }> => new Promise((done) => {
   const child = spawn(process.execPath, [...process.execArgv, file], { env: { ...process.env, PW_ENGINE: 'webkit' }, stdio: ['ignore', 'pipe', 'pipe'] });

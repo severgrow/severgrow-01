@@ -83,7 +83,7 @@ export const DEFAULT_SETTINGS: Settings = {
   confirmPolicy: 'smart',
   eyeCandy: true,
   placementList: false,
-  handSort: 'suit',
+  handSort: 'number',
   autoSkip: true,
   sfxVolume: 80,
   musicVolume: 60,
@@ -95,10 +95,12 @@ export const SETTINGS_KEY = 'severgrow.settings.v1';
 /**
  * The fields a player still sets on the Futasaku channels (owner, 2026-10-23: "settings is just
  * essentials"): the Sound fader (on or off, and its level: owner, 2026-12-13) and the three switches
- * in Settings, the bot level (chosen by the level, not in Settings) and the hand order (switched by
- * the game's own Sort key). Hand side lives in player/thumb.ts.
+ * in Settings, and the bot level (chosen by the level, not in Settings). Hand side lives in
+ * player/thumb.ts. The hand's order is NOT kept (owner, 2026-12-31: "by default ALWAYS sort the cards
+ * by numbers"): every game starts sorted by number, and the Sort key is a look at the colours for
+ * that game (app/screens.ts puts it back).
  */
-export const ESSENTIAL_SETTINGS = ['level', 'handSort', 'sound', 'sfxVolume', 'vibration', 'reduceMotion', 'largeText'] as const;
+export const ESSENTIAL_SETTINGS = ['level', 'sound', 'sfxVolume', 'vibration', 'reduceMotion', 'largeText'] as const;
 
 /**
  * Settings from a saved string; `systemReduce` is the device's reduce-motion wish. With

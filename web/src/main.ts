@@ -210,7 +210,6 @@ import { mountSpeedWatch, startSpeedReports } from './platform/speed-watch.js';
 import { mountWakeLock } from './platform/wake-lock.js';
 import { mountLaunchShortcuts } from './app/launch-shortcuts.js';
 import { mountYourMovePush } from './platform/your-move-push.js';
-import { mountWinter } from './player/winter.js';
 import { mountBigUi } from './player/big-ui.js';
 import { mountDeskKeys } from './app/desk-keys.js';
 import { mountScreenFocus } from './app/screen-focus.js';
@@ -432,6 +431,7 @@ const announceTurn = (player: Player, label?: string, soundDelay = 0) => {
   const o = bannerOpts(settings);
   pill.show(player, o, label);
   const tone = turnTone(player, o);
+  music?.player.to(blitzMatch ? 'blitz' : 'match');
   // `soundDelay` (seconds): the first turn's ring waits for the last card of the deal. When THEY
   // start, the ceremony's "who starts" call has said so and they are already moving: no ring.
   if (tone && settings.sound && !(soundDelay > 0 && player !== HUMAN)) sound.turnFor(player === HUMAN, soundDelay);
@@ -2112,11 +2112,8 @@ else if (params.get('tutorial') === '1' || params.get('tutorial') === 'pro') {
 } else if (Number.isSafeInteger(urlSeed) && urlSeed > 0) startGame(urlSeed);
 else showScreen('menu');
 // Only when the boot painted the menu: the installed app's icon shortcuts (./?open=practice|online|planet;
-// app/launch-shortcuts.ts) and the winter touch, 1 December to 6 January (player/winter.ts).
-if (!$('menu').hidden) {
-  mountLaunchShortcuts(params);
-  mountWinter(params);
-}
+// app/launch-shortcuts.ts).
+if (!$('menu').hidden) mountLaunchShortcuts(params);
 // "Your move" alerts (docs/online/YOUR-MOVE-PUSH.md): inert until a build carries the owner's push key.
 mountYourMovePush({
   key: (import.meta as { env?: Record<string, string | undefined> }).env?.VITE_PUSH_VAPID_PUBLIC ?? '',

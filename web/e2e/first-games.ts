@@ -8,6 +8,7 @@
 //   the menu's keys that are not open yet are there, dimmed, and a tap names the level to finish.
 // SIZE=844x390 plays all three at one size.
 //     FUTA_DIST=… node --import tsx web/e2e/first-games.ts        (PW_ENGINE=webkit for the iPhone engine)
+import { lastWord } from './helpers/iphone-engine.js';
 import assert from 'node:assert/strict';
 import { chromium, webkit, type Page } from 'playwright-core';
 import { CAMPAIGN_LEVELS } from '../../src/campaign/levels.js';
@@ -142,10 +143,8 @@ const play = async (level: number, surprises: string[], size = { width: 390, hei
   assert.ok(wrong >= 5, `${name}: only ${wrong} wrong taps were tried`);
   assert.deepEqual(await page.evaluate(() => (window as any).__seen), surprises, `${name}: the small surprises`);
   await page.waitForSelector('#gameover:not([hidden])', { timeout: 30_000 }).catch(async (cause) => {
-    // say whether the page died (helpers/iphone-engine.ts), went silent, or runs on without its card
-    const answer = await Promise.race([page.evaluate(() => ({ busy: (window as any).__severgrow.busy(), classes: document.documentElement.className })),
-      new Promise<string>((said) => setTimeout(() => said('the page no longer answers'), 5000))]).catch((e) => String(e));
-    throw new Error(`${name}: the result card did not come: ${JSON.stringify(answer)}`, { cause });
+    // say whether the page died, went silent, or runs on without its card
+    throw new Error(`${name}: the result card did not come: ${await lastWord(page)}`, { cause });
   });
   await page.waitForFunction(() => !document.querySelector('.surprise'), undefined, { timeout: 15_000 });
   assert.deepEqual(errors, []);

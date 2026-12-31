@@ -110,6 +110,11 @@ the browser suite `desktop-input(-ios)`.
   open window or screen by where they sit; F full screen; H (or ?) How to play in a match; the pause
   legend shows H and Esc.
 
+**Shut until asked for (owner, 2026-12-31: "closable and closed by default - its too distracting").** Every match starts
+with one planet mark in the corner, beside the full-screen mark. It opens the window described below and shuts it; so do
+the window's close key and Escape inside it. The chat's key opens it on the chat, and an unread message lights the mark.
+Nothing of it is built until then, and it is not remembered from match to match.
+
 **D1, replaced (2026-12-18): the desk window.** The D1 score plate (2026-12-16) is gone (owner: "i
 dont love the score board and your turn thing --- led display was supposed to do that ... in the
 space above the cockpit design a window similar to the window in the planet view"). The LED keeps

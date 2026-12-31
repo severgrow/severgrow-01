@@ -16,6 +16,8 @@
 // Only the palette's takes are fetched (about 25 small files); the key takes decode before the first
 // tap (see `warm`), so even that tap is a recording. MP3's silent lead-in is skipped per take.
 
+import { followSemis } from '../../../src/music/place.js';
+
 /**
  * Where the takes are served, relative to the page (works at the root and at /test/).
  *
@@ -100,6 +102,8 @@ export type Voice = {
    * random pick, and never a different sound.
    */
   also?: readonly string[];
+  /** Its notes move with the key the music is in (src/music/place.ts followSemis), so a tap is a note of the chord ringing. Not a run that resolves into a ring of its own (a Bloom's tiles). */
+  follow?: true;
   /** Played by a hand (see `VARY`): each play a little under this level and a touch brighter or softer. */
   vary?: true;
 };
@@ -202,31 +206,31 @@ export const PALETTE = Object.freeze({
   /** A card lands on the pile. */
   throw: { file: 'throw-a.mp3', also: ['throw-b.mp3', 'throw-c.mp3'], volume: 0.9, priority: 2, layer: 'growth', room: 0.15, vary: true },
   /** A tile lands: a soft mallet on a wood bar, nine notes for card values 1-9. Theirs: the same, duller. */
-  land: { file: 'wood-a.mp3', also: ['wood-b.mp3', 'wood-c.mp3'], volume: 0.9, priority: 2, layer: 'growth', pitch: 'value', notes: 9, room: 0.45, vary: true },
+  land: { file: 'wood-a.mp3', also: ['wood-b.mp3', 'wood-c.mp3'], volume: 0.9, priority: 2, layer: 'growth', pitch: 'value', notes: 9, room: 0.45, vary: true, follow: true },
   /** SPECIAL: a top-rank tile lands: the highest note with a glass sparkle above it. */
   landTop: { file: 'land-top.mp3', volume: 0.95, priority: 2, layer: 'growth', room: 0.48, tail: 0.26 },
   /** A tile lands ON an enemy tile: the same note with a dry knock under it. */
-  landTake: { file: 'take-a.mp3', also: ['take-b.mp3'], volume: 0.9, priority: 2, layer: 'growth', pitch: 'value', notes: 9, room: 0.45, vary: true },
+  landTake: { file: 'take-a.mp3', also: ['take-b.mp3'], volume: 0.9, priority: 2, layer: 'growth', pitch: 'value', notes: 9, room: 0.45, vary: true, follow: true },
   /** A gold hex taken: one high glass tap after the tile's note. */
-  gold: { file: 'glass.mp3', volume: 0.55, priority: 2, layer: 'growth', pitch: 'countDown', notes: 9, at: 8, room: 0.3, over: true },
+  gold: { file: 'glass.mp3', volume: 0.55, priority: 2, layer: 'growth', pitch: 'countDown', notes: 9, at: 8, room: 0.3, over: true, follow: true },
   /** Strengthen: the new value on glass (the tile was wood; the upgrade is brighter). */
-  strengthen: { file: 'glass.mp3', volume: 0.9, priority: 2, layer: 'growth', pitch: 'value', notes: 9, room: 0.42 },
+  strengthen: { file: 'glass.mp3', volume: 0.9, priority: 2, layer: 'growth', pitch: 'value', notes: 9, room: 0.42, follow: true },
   /** The Blitz clock's last five seconds: one glass tap a second. (2026-12-12: 0.6 to 0.8; it was the quietest sound that carries news.) */
-  timer: { file: 'glass.mp3', volume: 0.8, priority: 2, layer: 'growth', notes: 9, at: 5 },
+  timer: { file: 'glass.mp3', volume: 0.8, priority: 2, layer: 'growth', notes: 9, at: 5, follow: true },
   finalTurns: { file: 'final-turns.mp3', volume: 0.9, priority: 2, layer: 'growth', room: 0.3, tail: 0.24 },
   notify: { file: 'notify.mp3', volume: 0.9, priority: 2, layer: 'growth', cooldown: 1000 },
   /** A chat message arrives: one very soft tap, at most one every three seconds. */
-  chatIn: { file: 'glass.mp3', volume: 0.45, priority: 2, layer: 'growth', notes: 9, at: 3, cooldown: 3000 },
+  chatIn: { file: 'glass.mp3', volume: 0.45, priority: 2, layer: 'growth', notes: 9, at: 3, cooldown: 3000, follow: true },
   /** Seeds counting: glass, one step of the key up per tick. */
-  seedTick: { file: 'glass.mp3', volume: 0.8, priority: 2, layer: 'growth', pitch: 'count', notes: 9, room: 0.2 },
+  seedTick: { file: 'glass.mp3', volume: 0.8, priority: 2, layer: 'growth', pitch: 'count', notes: 9, room: 0.2, follow: true },
   /** Their tiles falling in a cut I made: glass, one step DOWN per ring, from high. */
-  cutTick: { file: 'glass.mp3', volume: 0.75, priority: 2, layer: 'growth', pitch: 'countDown', notes: 9, at: 7, room: 0.28 },
+  cutTick: { file: 'glass.mp3', volume: 0.75, priority: 2, layer: 'growth', pitch: 'countDown', notes: 9, at: 7, room: 0.28, follow: true },
   /** The tiles closing around a strangled home: rising wood taps. */
   closing: { file: 'wood-a.mp3', also: ['wood-b.mp3', 'wood-c.mp3'], volume: 0.9, priority: 2, layer: 'growth', pitch: 'count', notes: 9, at: 2, room: 0.4 },
   /** The owner: "maybe use coins" (2026-12-01): his take, shortened, its front rounded (it held the hottest peak in the game). The first beat of a Seeds payout. */
   coins: { file: 'coins.mp3', volume: 0.8, priority: 2, layer: 'growth', room: 0.12 },
   /** Painting a Bloom: each hex chosen is a light glass tap, one step of the key up per hex (a sketch; the wood is the landing). */
-  paint: { file: 'glass.mp3', volume: 0.5, priority: 2, layer: 'growth', pitch: 'count', notes: 9, room: 0.3 },
+  paint: { file: 'glass.mp3', volume: 0.5, priority: 2, layer: 'growth', pitch: 'count', notes: 9, room: 0.3, follow: true },
   // ---- THE CEREMONY before a match: one sound for each thing the deck visibly does ------------------
   /** The deck is set down (and, at the end, lands on the draw pile). */
   deckDown: { file: 'deck-down.mp3', volume: 0.9, priority: 2, layer: 'growth', room: 0.22 },
@@ -287,6 +291,8 @@ export type PlayOpts = {
   step?: number;
   /** The opponent's version of this sound: duller and 3 dB softer (`THEIRS`). */
   theirs?: boolean;
+  /** The key area of the music right now, in fifths from home (`follow`). */
+  area?: number;
   /** Where the sound sits, left (-1) to right (1); ui/stereo.ts keeps it subtle. Centre when left out. */
   pan?: number;
 };
@@ -748,7 +754,8 @@ export class RecordedFx {
     const stepOf = voice.pitch && opts.step !== undefined ? Math.round(opts.step) : null;
     const index = set ? noteIndex(voice, stepOf) : 0;
     const shift = !set && stepOf !== null ? scaleSemis(stepOf) * (voice.pitch === 'countDown' ? -1 : 1) : 0;
-    const rate = Math.max(0.25, Math.min(4, semitones(SOUND_TUNE + (voice.semis ?? 0) + (opts.semis ?? 0) + shift)));
+    const moved = set && voice.follow && opts.area ? followSemis(index, opts.area) : 0;
+    const rate = Math.max(0.25, Math.min(4, semitones(SOUND_TUNE + moved + (voice.semis ?? 0) + (opts.semis ?? 0) + shift)));
     const begin = loaded.offset + (set ? index * NOTE_SLOT : 0);
     const dur = (set ? Math.min(NOTE_SLOT - 0.012, loaded.buffer.duration - begin) : loaded.buffer.duration - loaded.offset) / rate;
     if (dur <= 0) return false;

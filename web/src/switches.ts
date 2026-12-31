@@ -83,7 +83,7 @@ export const faceDownOnRoute = gate(FACE_DOWN_LIVE);
 export const RANKED_LIVE = false;
 export const rankedOnRoute = gate(RANKED_LIVE);
 
-/** The band: hand percussion, electric piano, bamboo flute (src/music/band.ts), until the owner has heard it. */
+/** The band (src/music/band.ts): new players every chapter, a theme, no percussion, and music that follows the game, until the owner has heard it. */
 export const BAND_LIVE = false;
 export const bandOnRoute = gate(BAND_LIVE);
 

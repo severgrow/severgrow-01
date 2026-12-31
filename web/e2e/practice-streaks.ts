@@ -383,6 +383,13 @@ try {
     await p.dblclick('.difficulty-tile[data-difficulty="hard"]');
     await p.waitForTimeout(700);
     assert(await p.locator('#sheet-practice-ask').isVisible(), 'a double click still leaves the question open');
+    // Nor on a machine so slow that its second half comes late (GitHub's iPhone engine, 31 Dec): the browser says which half it is.
+    const start = (await p.locator('#psa-start').boundingBox())!;
+    await p.mouse.move(start.x + start.width / 2, start.y + start.height / 2);
+    await p.mouse.down({ clickCount: 2 });
+    await p.mouse.up({ clickCount: 2 });
+    await p.waitForTimeout(300);
+    assert(await p.locator('#sheet-practice-ask').isVisible(), 'the late second half of a double click is not an answer');
     await p.click('#psa-start');
     await p.waitForFunction(`(() => { const s = window.__severgrow.state(); return !!s && s.seed !== ${left.seed}; })()`, undefined, { timeout: WAIT });
     // Read from the device: a reload would seed this suite's own numbers again.

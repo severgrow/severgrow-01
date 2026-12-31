@@ -136,7 +136,7 @@ const descent = async (width: number, height: number) => {
   assert.ok(rides.every((o) => o.view === view), `${name}: the board has one size from the first frame: ${[...new Set(rides.map((o) => o.view))]} -> ${view}`);
   assert.equal(await page.evaluate(() => document.querySelectorAll('.descent-home').length), 0, `${name}: then the board's own home is there alone`);
   ok(`${name}: my home rides down on my land (${off.toFixed(2)} px off at most in ${rides.length} frames)`);
-  if (width >= 1200) await page.waitForSelector('#desk-window:visible', { timeout: 5_000 });
+  if (width >= 1200) await page.waitForSelector('#hud-desk:visible', { timeout: 5_000 });
   ok(`${name}: then only the board is left`);
 
   // Back to the menu: the globe rises from that hex.

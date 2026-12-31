@@ -434,6 +434,8 @@ export const installOnlineLobby = (hooks: LobbyUiHooks): OnlineLobbyController =
     // half-finished entrance can never surface later. No transform on the game: these are menus.
     const way = (next ? ONLINE_RANK[next] : 0) < (shownOnline ? ONLINE_RANK[shownOnline] : 0) ? -1 : 1;
     const cameFrom = shownOnline;
+    // (the music leans another way on the Planet: music/mount.ts)
+    if ((next === 'world') !== (cameFrom === 'world')) window.dispatchEvent(new CustomEvent('futasaku:place', { detail: next === 'world' ? 'planet' : 'menu' }));
     shownOnline = next;
     for (const [key, el] of Object.entries(screens) as [keyof typeof screens, HTMLElement][]) {
       const head = el.querySelector<HTMLElement>('.online-head');

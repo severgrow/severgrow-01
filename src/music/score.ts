@@ -50,6 +50,8 @@ import { BED, bedTempo } from './bed.js';
 import { LEAD, leadNotes } from './melody.js';
 import { CHAPTER_SECTIONS, HOME_KEY, journey, keyChord, keyClasses, keyPlaces, keyScale, keySemis, reseed, rng, sameKey, sharedClasses, tonicClass } from './keys.js';
 import type { Key } from './keys.js';
+import { TURNS, developed, themeOf } from './theme.js';
+import type { Theme } from './theme.js';
 
 export const SCORE = Object.freeze({
   /** One bed note, in ms, when nothing bends the tempo: two beats at 90 a minute. */
@@ -101,6 +103,9 @@ export type MoodSpec = {
   pad: number;
   room: number;
   lowpassHz: number;
+  /** WITH THE BAND (band.ts): the mood's own tempo (beats a minute) and how many bed notes its sections have. Without it: 90 and 24. */
+  bpm: number;
+  notes: number;
 };
 /**
  *   drift   the music as it was: every voice in turn
@@ -110,11 +115,11 @@ export type MoodSpec = {
  *   night   the least of everything: breath, long rests, the darkest
  */
 export const MOODS: Readonly<Record<Mood, MoodSpec>> = Object.freeze({
-  drift: { scenes: { lead: 1, duet: 1, pluck: 1, pad: 1, still: 1 }, arp: 1, bedRest: 0.1, leadRests: 1, pluck: 0.55, lead: 1, pluckLevel: 1, pad: 1, room: 1, lowpassHz: 5200 },
-  mist: { scenes: { lead: 0.5, duet: 0.6, pluck: 0.6, pad: 2.2, still: 1.6 }, arp: 0.4, bedRest: 0.2, leadRests: 2, pluck: 0.45, lead: 0.9, pluckLevel: 0.9, pad: 1.3, room: 1.25, lowpassHz: 4200 },
-  rain: { scenes: { lead: 0.6, duet: 1.3, pluck: 2.2, pad: 0.6, still: 0.4 }, arp: 2.2, bedRest: 0.08, leadRests: 1, pluck: 0.68, lead: 0.95, pluckLevel: 1.1, pad: 0.9, room: 0.85, lowpassHz: 6000 },
-  song: { scenes: { lead: 2.2, duet: 1.5, pluck: 0.5, pad: 0.6, still: 0.5 }, arp: 0.7, bedRest: 0.1, leadRests: 1, pluck: 0.5, lead: 1.1, pluckLevel: 0.95, pad: 0.85, room: 1, lowpassHz: 5600 },
-  night: { scenes: { lead: 0.5, duet: 0.4, pluck: 0.7, pad: 1.6, still: 2.4 }, arp: 0.5, bedRest: 0.3, leadRests: 2, pluck: 0.4, lead: 0.85, pluckLevel: 0.85, pad: 1.1, room: 1.15, lowpassHz: 3600 },
+  drift: { scenes: { lead: 1, duet: 1, pluck: 1, pad: 1, still: 1 }, arp: 1, bedRest: 0.1, leadRests: 1, pluck: 0.55, lead: 1, pluckLevel: 1, pad: 1, room: 1, lowpassHz: 5200, bpm: 90, notes: 24 },
+  mist: { scenes: { lead: 0.5, duet: 0.6, pluck: 0.6, pad: 2.2, still: 1.6 }, arp: 0.4, bedRest: 0.2, leadRests: 2, pluck: 0.45, lead: 0.9, pluckLevel: 0.9, pad: 1.3, room: 1.25, lowpassHz: 4200, bpm: 78, notes: 20 },
+  rain: { scenes: { lead: 0.6, duet: 1.3, pluck: 2.2, pad: 0.6, still: 0.4 }, arp: 2.2, bedRest: 0.08, leadRests: 1, pluck: 0.68, lead: 0.95, pluckLevel: 1.1, pad: 0.9, room: 0.85, lowpassHz: 6000, bpm: 94, notes: 28 },
+  song: { scenes: { lead: 2.2, duet: 1.5, pluck: 0.5, pad: 0.6, still: 0.5 }, arp: 0.7, bedRest: 0.1, leadRests: 1, pluck: 0.5, lead: 1.1, pluckLevel: 0.95, pad: 0.85, room: 1, lowpassHz: 5600, bpm: 86, notes: 24 },
+  night: { scenes: { lead: 0.5, duet: 0.4, pluck: 0.7, pad: 1.6, still: 2.4 }, arp: 0.5, bedRest: 0.3, leadRests: 2, pluck: 0.4, lead: 0.85, pluckLevel: 0.85, pad: 1.1, room: 1.15, lowpassHz: 3600, bpm: 74, notes: 20 },
 });
 
 /** The mood of every chapter, `count` of them: `drift` first, then never the same twice running. */
@@ -172,6 +177,8 @@ export type Plan = {
   /** Seconds of music before this plan on the endless score's clock (0 for a clip). */
   origin: number;
   style: Style;
+  /** The sitting's small idea, when the band plays (theme.ts). */
+  theme?: Theme;
 };
 
 /** A written note: ms from the start of the plan, ms held, semitones above F#3, how hard. */
@@ -191,14 +198,14 @@ const pick = <T>(rand: () => number, items: readonly T[], weights: readonly numb
 };
 
 /** The scene of every section, `count` of them. No scene follows itself; a breath is followed by a voice. */
-export const scenes = (seed: number, count: number, clip: boolean, style: Style = 'full'): Scene[] => {
+export const scenes = (seed: number, count: number, clip: boolean, style: Style = 'full', line: readonly Mood[] | null = null): Scene[] => {
   const rand = rng(reseed(seed, 0x5343454e));
   const base: Record<Scene, number> = clip
     ? { lead: 0.4, duet: 0.3, pluck: 0.25, pad: 0.05, still: 0 }
     : style === 'game'
       ? { lead: 0.24, duet: 0.2, pluck: 0.18, pad: 0.24, still: 0.14 }
       : { lead: 0.3, duet: 0.26, pluck: 0.2, pad: 0.16, still: 0.08 };
-  const mood = !clip && style === 'game' ? sectionMoods(seed, count) : null;
+  const mood = line ?? (!clip && style === 'game' ? sectionMoods(seed, count) : null);
   const out: Scene[] = [];
   for (let i = 0; i < count; i++) {
     // the endless score opens quietly: the pad, and the signature on the pluck
@@ -257,10 +264,10 @@ export const planClip = (durationMs: number, seed: number, loop: boolean): Plan 
 };
 
 /** THE PLAN OF THE ENDLESS SCORE: sections `from` to `from + count - 1`, each of twelve bars. */
-export const planStream = (seed: number, from: number, count = 1, style: Style = 'full'): Plan => {
+export const planStream = (seed: number, from: number, count = 1, style: Style = 'full', line: readonly Mood[] | null = null): Plan => {
   const keys = journey(seed, from + count + 1, { stay: style === 'game' });
-  const kinds = scenes(seed, from + count, false, style);
-  const mood = style === 'game' ? sectionMoods(seed, from + count) : null;
+  const mood = line ?? (style === 'game' ? sectionMoods(seed, from + count) : null);
+  const kinds = scenes(seed, from + count, false, style, line);
   const figures = arps(seed, kinds, mood);
   const sections: Section[] = [];
   for (let i = from; i < from + count; i++) {
@@ -270,6 +277,18 @@ export const planStream = (seed: number, from: number, count = 1, style: Style =
     sections.push({ index: i, key: keys[i]!, next: keys[i + 1]!, prev: i > 0 ? keys[i - 1]! : null, from: (i - from) * SCORE.sectionNotes, notes: SCORE.sectionNotes, scene: kinds[i]!, seed: reseed(seed, i + 1), signature: i === 0 || returns, arp: figures[i]!, mood: mood ? mood[i]! : 'drift' });
   }
   return { noteMs: SCORE.noteMs, notes: count * SCORE.sectionNotes, sections, loop: false, origin: (from * SCORE.sectionNotes * SCORE.noteMs) / 1000, style };
+};
+
+/**
+ * ONE SECTION FOR THE BAND: `line` is the mood of every section so far, this one last (place.ts keeps it: where
+ * the player is decides the moods). Its tempo and its length are its mood's own, and it carries the theme.
+ */
+export const planBand = (seed: number, line: readonly Mood[]): Plan => {
+  const index = line.length - 1, mood = line[index]!, { bpm, notes } = MOODS[mood], noteMs = 60_000 / bpm * BED.beatsPerNote;
+  const plan = planStream(seed, index, 1, 'game', line), s = plan.sections[0]!;
+  // (a shorter section: the arp still leaves the last two bars to the change of key)
+  const fits = s.arp && s.arp.window + s.arp.windows < notes / 4;
+  return { ...plan, noteMs, notes, sections: [{ ...s, notes, arp: fits ? s.arp : null }], theme: themeOf(seed) };
 };
 
 // ── the bed ─────────────────────────────────────────────────────────────────────────────────────
@@ -507,6 +526,7 @@ export const partsOf = (plan: Plan): Parts => {
     const t0 = s.from * noteMs;
     const rand = rng(reseed(s.seed, 0xc0de));
     const places = keyPlaces(s.key);
+    const ideas = rng(reseed(s.seed, 0x1dea));
 
     // THE BED
     const steps = bedSteps(s);
@@ -529,8 +549,15 @@ export const partsOf = (plan: Plan): Parts => {
       // a note still sounding in the last bar before a key change is one the next key has too
       const common = s.next && !sameKey(s.next, s.key) ? new Set(sharedClasses(s.key, s.next)) : null;
       const lastBar = (s.notes - 2) * noteMs;
+      // THE THEME, sung: the section's first phrase, about every other time (never one that runs into the change of key)
+      const opening = [0, 1, 2].find(leadSpeaks);
+      const sung = plan.theme && opening !== undefined && ideas() < 0.55 ? developed(plan.theme, s.key, TURNS[Math.floor(ideas() * TURNS.length)]!, LEAD.low, LEAD.high) : null;
+      sung?.slots.forEach((slot, i) => {
+        const held = (sung.slots[i + 1] ?? Math.min(16, slot + 5)) - slot;
+        parts.lead.push({ at: t0 + (opening! * 16 + slot) * slotMs + ideas() * 14, ms: held * slotMs * 0.92, semis: keySemis(s.key, sung.steps[i]!), vel: 0.62 + (i === 0 ? 0.08 : 0) - i * 0.03, slide: false });
+      });
       for (const n of written) {
-        if (!leadSpeaks(n.phrase)) continue;
+        if (!leadSpeaks(n.phrase) || (sung && n.phrase === opening)) continue;
         let step = n.step;
         if (common && n.at + n.ms > lastBar && !common.has(keySemis(s.key, step) % 12)) step += common.has(keySemis(s.key, step - 1) % 12) ? -1 : 1;
         parts.lead.push({ at: t0 + n.at, ms: n.ms, semis: keySemis(s.key, step), vel: n.vel, slide: n.slide });
@@ -558,7 +585,8 @@ export const partsOf = (plan: Plan): Parts => {
         const home = 10 + places.tonic;
         group = { slots: SIGNATURE.slots, steps: SIGNATURE.steps.map((x) => home + x) };
       } else {
-        group = pluckGroup(rand, s.key, memory);
+        const idea = plan.theme && ideas() < 0.62 ? developed(plan.theme, s.key, TURNS[Math.floor(ideas() * TURNS.length)]!, SCORE.pluckLow, SCORE.pluckHigh) : null;
+        group = idea ?? pluckGroup(rand, s.key, memory);
         memory ??= group;
         if (rand() < 0.4) memory = group;
       }

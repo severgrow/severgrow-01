@@ -421,6 +421,13 @@ const desk = () => p.evaluate(`(() => {
     ledShown: !!led && led.getClientRects().length > 0,
   };
 })()`) as Promise<DeskRead>;
+// SHUT UNTIL ASKED FOR (owner, 2026-12-31: "closable and closed by default - its too distracting"): a match starts
+// with one mark in the corner, in line with the full-screen one, and nothing of the window is built.
+const shut = await p.evaluate(`(() => { const m = document.getElementById('hud-desk'), r = m && m.getBoundingClientRect(), f = document.getElementById('hud-window').getBoundingClientRect(), w = document.getElementById('desk-window');
+  return { mark: !!m && !m.hidden && r.width >= 44 && r.height >= 44, inLine: !!m && Math.abs(r.top - f.top) < 1 && r.right <= f.left, expanded: m && m.getAttribute('aria-expanded'),
+    shown: !!w && getComputedStyle(w).display !== 'none', built: !!w && w.querySelectorAll('.dw-pane > *').length, pane: document.documentElement.dataset.deskPane || '' }; })()`) as Record<string, unknown>;
+check('a match starts with the window shut: one mark in the corner, nothing built', shut.mark === true && shut.inLine === true && shut.expanded === 'false' && !shut.shown && shut.built === 0 && shut.pane === '', JSON.stringify(shut));
+await p.click('#hud-desk'); await p.waitForTimeout(400);
 const dw = await desk();
 check('the desk window shows on a 1920 x 1080 computer', dw.shown && dw.fit === '1', JSON.stringify(dw));
 check('the window stands on the cockpit\'s own inner edges', Math.abs(dw.x - dw.inLeft) <= 1 && Math.abs(dw.x + dw.w - dw.inRight) <= 1, `${dw.x}..${dw.x + dw.w} vs ${dw.inLeft}..${dw.inRight}`);
@@ -436,13 +443,21 @@ check('the score plate is gone; the LED carries the read-out', !dw.plate && dw.l
 const tabs = async (id: string) => { await p.click(`#dw-key-${id}`); await p.waitForTimeout(250);
   return p.evaluate(`(() => ({ pane: document.documentElement.dataset.deskPane || '',
     sel: [...document.querySelectorAll('#desk-window .dw-key')].filter((k) => k.getAttribute('aria-selected') === 'true').map((k) => k.dataset.pane).join(','),
-    tab: [...document.querySelectorAll('#desk-window .dw-key')].filter((k) => k.tabIndex === 0).map((k) => k.dataset.pane).join(','),
+    tab: [...document.querySelectorAll('#desk-window .dw-keys .dw-key')].filter((k) => k.tabIndex === 0).map((k) => k.dataset.pane).join(','),
     shown: [...document.querySelectorAll('#desk-window .dw-pane')].filter((h) => !h.hidden).map((h) => h.dataset.pane).join(',') }))()`) as Promise<{ pane: string; sel: string; tab: string; shown: string }>; };
 const toWorld = await tabs('world');
 check('the global chat key shows the global chat, alone', toWorld.pane === 'world' && toWorld.sel === 'world' && toWorld.tab === 'world' && toWorld.shown === 'world', JSON.stringify(toWorld));
 check('the global chat moved into the window', await p.evaluate(`!!document.querySelector('#dw-pane-world #online-world-chat-panel[data-desk="true"]')`));
 await p.keyboard.press('ArrowLeft'); await p.waitForTimeout(250);
 check('the arrow keys walk the window\'s keys', await p.evaluate(`document.documentElement.dataset.deskPane === 'planet' && document.activeElement?.id === 'dw-key-planet'`));
+// ...and it shuts three ways: its own key, Escape inside it, the mark. The keyboard goes back to the mark.
+for (const [how, act] of [['its close key', () => p.click('.dw-close')], ['Escape', () => p.keyboard.press('Escape')], ['the mark', () => p.click('#hud-desk')]] as const) {
+  await act(); await p.waitForTimeout(250);
+  const away = await p.evaluate(`({ shown: getComputedStyle(document.getElementById('desk-window')).display !== 'none', pane: document.documentElement.dataset.deskPane || '', at: document.activeElement && document.activeElement.id, menu: !!document.querySelector('#sheet-menu:not([hidden])') })`) as Record<string, unknown>;
+  check(`the window shuts with ${how}`, !away.shown && away.pane === '' && away.at === 'hud-desk' && !away.menu, JSON.stringify(away));
+  await p.click('#hud-desk'); await p.waitForTimeout(250);
+}
+check('opened again it is on the page it was left on', await p.evaluate(`document.documentElement.dataset.deskPane === 'planet'`));
 await p.mouse.move(W / 2, 40);
 // The Planet in the window drifts not, and at rest asks for no frame (the settled Planet rule,
 // docs/PERFORMANCE-RELIABILITY-2026-11.md): requestAnimationFrame is counted for 3 s at rest.
@@ -477,6 +492,7 @@ await p.screenshot({ path: `${SHOTS}/desk-window.png` });
   await q.goto(`${fixture.origin}/test/`);
   await q.waitForFunction('window.__severgrow?.ready?.()');
   await resumeSavedGame(q);
+  await q.locator('#hud-desk').click({ timeout: 20_000 });
   await q.waitForSelector('#desk-window .dw-key', { state: 'visible', timeout: 20_000 });
   await q.locator('#smart-bloom-button').click();
   await q.waitForSelector('#smart-bloom-selector:not([hidden])');

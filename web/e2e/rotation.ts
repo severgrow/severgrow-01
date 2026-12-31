@@ -273,6 +273,7 @@ const globeInTheWindow = async (size: Size) => {
   const name = `${size.width}x${size.height} the match window's globe`;
   try {
     const { context, p } = await open({ name: 'window', save: MATCH, go: match }, size);
+    await p.locator('#hud-desk').click();
     await p.waitForFunction(() => document.querySelector<HTMLElement>('#desk-window .planet-canvas')?.dataset.planetReady === 'true', undefined, { timeout: 20_000, polling: 30 });
     const box = () => p.evaluate(() => ['.planet-canvas', '.go-world-surface'].map((s) => Math.round(document.querySelector(`#desk-window ${s}`)!.getBoundingClientRect().height)));
     const before = await box();

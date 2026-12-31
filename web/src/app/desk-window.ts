@@ -18,11 +18,18 @@
 // and hides it, and lets it go when the match ends. A pane is built the first time it is shown, so a
 // match that never opens the Planet never loads it.
 //
+// SHUT UNTIL ASKED FOR (owner, 2026-12-31: "on desktop the window with planet and chat should be closable and closed
+// by default - its too distracting at the moment"). Every match starts with only a planet mark in the corner, beside
+// the full-screen one. It opens the window and shuts it; so do the window's own close key and Escape inside it. The
+// chat's key on the cockpit opens it on the chat. An unread message lights the mark. Shut, no pane is built: no globe,
+// no chat, nothing to load.
+//
 // Still at rest: nothing here runs on a timer or a frame. The window is placed by one read when the
 // screen, the cockpit or the match changes; a pane change is one short fade (enterSurface), and none
 // with reduced motion. A phone, the tutorial and a band too short for a pane never show it.
 import { CAMPAIGN, DESK, PAUSE } from '../../../src/strings.js';
 import { deskIcon } from '../ui/desk-icons.js';
+import { hudRail } from '../ui/hud-rail.js';
 import { enterSurface } from '../ui/interface-motion.js';
 import { browserStorage } from '../../../server/src/client.js';
 import {
@@ -86,10 +93,13 @@ export const mountDeskWindow = (hooks: DeskWindowHooks): DeskWindow => {
   win.id = 'desk-window';
   win.hidden = true;
   win.setAttribute('aria-label', DESK.window);
-  win.innerHTML = '<header class="dw-head"><div class="dw-keys" role="tablist"></div><p class="dw-kicker"></p></header><div class="dw-body"></div>';
+  win.innerHTML = '<header class="dw-head"><div class="dw-keys" role="tablist"></div><p class="dw-kicker"></p><button type="button" class="dw-key dw-close"><svg class="dw-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M7 7l10 10M17 7 7 17"/></svg></button></header><div class="dw-body"></div>';
   const keysEl = win.querySelector<HTMLElement>('.dw-keys')!;
   keysEl.setAttribute('aria-label', DESK.keys);
   const kicker = win.querySelector<HTMLElement>('.dw-kicker')!;
+  const close = win.querySelector<HTMLButtonElement>('.dw-close')!;
+  close.setAttribute('aria-label', DESK.close);
+  close.title = DESK.close;
   const body = win.querySelector<HTMLElement>('.dw-body')!;
   // Inside the play area, not beside it: that area is its own layer, so a window beside it can only be
   // over ALL of it, and it covered the Bloom combinations, which open upwards from the cockpit
@@ -110,7 +120,46 @@ export const mountDeskWindow = (hooks: DeskWindowHooks): DeskWindow => {
   let last: DeskPaint | null = null;
   /** Panes with something unread (their own feature says so): the key wears a lamp until it shows. */
   const news = new Set<DeskPaneId>();
-  const lamp = (s: { id: DeskPaneId; key: HTMLElement }) => s.key.toggleAttribute('data-news', news.has(s.id) && current?.id !== s.id);
+  const lamp = (s: { id: DeskPaneId; key: HTMLElement }) => s.key.toggleAttribute('data-news', news.has(s.id) && !(current?.id === s.id && live()));
+  /** On a computer: the player has opened it in this match. */
+  let open = false;
+  let mark: HTMLButtonElement | null = null;
+  /** The mark in the corner: there while the window could be. */
+  const paintMark = () => {
+    const on = onDesk() && !over && fits && slots.length > 0 && !landing();
+    if (!on && !mark) return;
+    if (!mark) {
+      mark = document.createElement('button');
+      mark.id = 'hud-desk';
+      mark.type = 'button';
+      mark.setAttribute('aria-controls', win.id);
+      mark.innerHTML = deskIcon('planet');
+      mark.addEventListener('click', () => setOpen(!open));
+      hudRail().prepend(mark);
+    }
+    if (mark.hidden === on) mark.hidden = !on;
+    const words = open ? DESK.close : DESK.open;
+    if (mark.title !== words) { mark.title = words; mark.setAttribute('aria-label', words); }
+    mark.setAttribute('aria-expanded', String(open));
+    mark.toggleAttribute('data-news', !open && slots.some((s) => news.has(s.id)));
+  };
+  const setOpen = (on: boolean) => {
+    if (on === open) return;
+    open = on;
+    // the player's hand was in the window: it goes back to the mark that opens it
+    if (!on && win.contains(document.activeElement)) mark?.focus({ preventScroll: true });
+    place();
+    if (on) current?.key.focus({ preventScroll: true });
+    for (const s of slots) lamp(s);
+  };
+  close.addEventListener('click', () => setOpen(false));
+  // (a pane that has its own use for Escape takes it first: the chat's message line lets go)
+  win.addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape' || e.defaultPrevented || !onDesk()) return;
+    e.preventDefault();
+    e.stopPropagation();
+    setOpen(false);
+  });
 
   const onDesk = (): boolean => !!game && !game.hidden && root.dataset.quad === '1' && root.dataset.layout === 'side'
     && root.classList.contains('slim-hud') && !root.classList.contains('futa04-tutorial');
@@ -121,7 +170,7 @@ export const mountDeskWindow = (hooks: DeskWindowHooks): DeskWindow => {
   const inHand = (): boolean => !!hand && !!hooks.hand?.() && !!game && !game.hidden && !!root.dataset.thumb
     && root.classList.contains('slim-hud') && !root.classList.contains('futa04-tutorial');
   const up = (): boolean => onDesk() || inHand();
-  const live = (): boolean => up() && !landing() && !over && fits && slots.length > 0 && (!hand || !inHand() || hand.isOpen);
+  const live = (): boolean => up() && !landing() && !over && fits && slots.length > 0 && (hand && inHand() ? hand.isOpen : open);
   /** Pressed while the Planet's flight is still coming down onto the board: it opens on landing. */
   let wanted = false;
   const openHand = (): boolean => {
@@ -256,6 +305,7 @@ export const mountDeskWindow = (hooks: DeskWindowHooks): DeskWindow => {
   const build = () => {
     teardown();
     chose = false;
+    open = false;
     offerPanes();
   };
 
@@ -276,7 +326,8 @@ export const mountDeskWindow = (hooks: DeskWindowHooks): DeskWindow => {
   let placing = 0;
   /** The menu's globe is still coming down onto the board (descent/): the window opens once it has landed. */
   const landing = (): boolean => !!game?.dataset.arrival && game.dataset.arrival !== 'landed';
-  const place = () => {
+  const place = () => { settle(); paintMark(); };
+  const settle = () => {
     placing = 0;
     hand?.ready(inHand());
     if (hand && inHand() && landing()) return;
@@ -329,8 +380,8 @@ export const mountDeskWindow = (hooks: DeskWindowHooks): DeskWindow => {
       win.style.setProperty('--dw-height', `${at.height}px`);
     }
     const was = win.hidden;
-    win.hidden = !at;
-    if (!at) { current?.life?.hide(); announce(); return; }
+    win.hidden = !at || !open;
+    if (win.hidden) { current?.life?.hide(); announce(); return; }
     if (was) enterSurface(win, { travel: 6 });
     // A pane that waited for the window (built on first show) starts now.
     select(current);
@@ -350,6 +401,7 @@ export const mountDeskWindow = (hooks: DeskWindowHooks): DeskWindow => {
     else news.delete(pane);
     const slot = slots.find((s) => s.id === pane);
     if (slot) lamp(slot);
+    paintMark();
   });
   // Leaving the match (the menu, the levels): every pane lets go at once.
   window.addEventListener('futasaku:screen', (e) => {
@@ -360,8 +412,10 @@ export const mountDeskWindow = (hooks: DeskWindowHooks): DeskWindow => {
     wanted = false;
     hand?.close(true);
     hand?.ready(false);
+    open = false;
     teardown();
     win.hidden = true;
+    paintMark();
   });
 
   const api: DeskWindow = {
@@ -384,8 +438,9 @@ export const mountDeskWindow = (hooks: DeskWindowHooks): DeskWindow => {
     },
     show(id) {
       const slot = slots.find((s) => s.id === id);
-      if (!slot || !live()) return false;
+      if (!slot || over || !fits || !(live() || onDesk())) return false;
       chose = true;
+      if (!live()) { select(slot); setOpen(true); return true; }
       select(slot, { fade: slot !== current });
       return true;
     },

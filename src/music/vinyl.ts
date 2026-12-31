@@ -114,7 +114,7 @@ export const colour = (channels: readonly Float32Array[], sampleRate: number): v
   }
 };
 
-export type CrackleOptions = { seed?: number; /** Wrap what runs past the end back onto the start (a looping clip). */ loop?: boolean; amount?: number };
+export type CrackleOptions = { seed?: number; /** Wrap what runs past the end back onto the start (a looping clip). */ loop?: boolean; amount?: number; /** Dust only: no pops, and no scratch that comes round again (with the band: nothing in the music keeps time but the players). */ dust?: boolean };
 
 /** THE CRACKLE: `n` samples of dust and hiss, left and right, to be added to the music. */
 export const crackle = (n: number, sampleRate: number, o: CrackleOptions = {}): [Float32Array, Float32Array] => {
@@ -147,8 +147,8 @@ export const crackle = (n: number, sampleRate: number, o: CrackleOptions = {}): 
     at += Math.round((-Math.log(1 - rand() * 0.999999) / VINYL.ticksPerSecond) * sampleRate);
     if (at >= n) break;
     count++;
-    const pop = Math.floor(rand() * VINYL.popEvery) === 0;
-    const scratch = !pop && Math.floor(rand() * VINYL.scratchEvery) === 0;
+    const pop = Math.floor(rand() * VINYL.popEvery) === 0 && !o.dust;
+    const scratch = !pop && !o.dust && Math.floor(rand() * VINYL.scratchEvery) === 0;
     // most ticks are barely there: the size falls off steeply
     const size = rand() ** 3;
     const amp = VINYL.tick * amount * (pop ? 2.6 + rand() * 1.6 : 0.25 + 2.2 * size);

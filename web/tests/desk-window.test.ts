@@ -113,6 +113,16 @@ describe('desk window: one glass', () => {
 });
 
 describe('desk window: how it behaves', () => {
+  it('is shut at the start of every match, with one mark to open it; an unread word lights the mark', () => {
+    // OWNER, 2026-12-31: "should be closable and closed by default - its too distracting at the moment".
+    expect(ts).toMatch(/let open = false;/);
+    expect(ts).toMatch(/chose = false;\s*open = false;\s*offerPanes\(\);/);
+    expect(ts).toContain('win.hidden = !at || !open;');
+    expect(ts).toMatch(/mark\.toggleAttribute\('data-news', !open && /);
+    // it is not kept from match to match: nothing about it is written to the device
+    expect(ts).not.toMatch(/storage\?\.set\((?!PANE_KEY)/);
+  });
+
   it('measures only on change (resize, the cockpit moving, the dock resizing), never on a timer', () => {
     expect(ts).not.toMatch(/setInterval|MutationObserver/);
     expect(ts).toContain("window.addEventListener('resize', schedule)");

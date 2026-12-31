@@ -89,7 +89,7 @@ describe('every retired option is a fixed default on the Futasaku channels', () 
     materialDetail: 'low', topGlow: 'off', eyeCandy: false, placementList: true, weakSpots: true, weakPulse: false,
     sfxVolume: 10, musicVolume: 0, bloomHints: false,
     // ...and the ones a player still sets:
-    sound: false, vibration: false, reduceMotion: true, largeText: true, handSort: 'number', level: 4,
+    sound: false, vibration: false, reduceMotion: true, largeText: true, handSort: 'suit', level: 4,
   });
 
   it('a value saved before the change falls back to the default', () => {
@@ -100,7 +100,8 @@ describe('every retired option is a fixed default on the Futasaku channels', () 
     }
   });
 
-  it('the essentials, the level and the hand order are kept', () => {
+  it('the essentials and the level are kept', () => {
+    // (the hand order is not one of them any more: owner, 2026-12-31, always by number)
     // OWNER (2026-12-02): "Sound on for players". The bare `sound: false` saved above is from before
     // the rework (the default of its day), so it is not kept; a choice made since is.
     // (the Sound fader's level is one of them since 2026-12-13: the saved 10 is kept)

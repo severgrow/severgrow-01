@@ -22,7 +22,7 @@ describe('settings (saved in the browser)', () => {
       topGlow: 'subtle', // polish pass 3: the slight top-rank glow
       confirmPolicy: 'smart', // UI overhaul item 8: "Confirm moves": Smart asks only for risky moves (replaces the old device-based draw confirm)
       placementList: false, // polish pass 3: opt-in list of placements while drawing
-      handSort: 'suit', // UI overhaul: the hand is sorted by suit (Sort switches to by number)
+      handSort: 'number', // OWNER, 2026-12-31: "by default ALWAYS sort the cards by numbers" (it was by suit)
       eyeCandy: true, // UI overhaul Part 3: the decorations, on by default (Settings can switch them off)
       autoSkip: true, // Fruit cards task, Step 2: "Auto-skip when nothing to play", on by default
       sfxVolume: 80, // v0.7 Step 7: effects volume slider
@@ -80,11 +80,11 @@ describe('settings (saved in the browser)', () => {
   });
 });
 
-describe('UI overhaul: the hand sort is remembered', () => {
-  it('defaults to by suit; keeps "number"; ignores anything else', () => {
-    expect(parseSettings(null).handSort).toBe('suit');
-    expect(parseSettings(JSON.stringify({ handSort: 'number' })).handSort).toBe('number');
-    expect(parseSettings(JSON.stringify({ handSort: 'colour' })).handSort).toBe('suit');
+describe('the hand is always sorted by number (owner, 2026-12-31; it was by suit, and remembered)', () => {
+  it('whatever was saved, a player of the game starts by number; the Sort key is for one game', () => {
+    expect(parseSettings(null).handSort).toBe('number');
+    expect(parseSettings(JSON.stringify({ handSort: 'suit' }), false, true).handSort).toBe('number');
+    expect(parseSettings(JSON.stringify({ handSort: 'colour' })).handSort).toBe('number');
   });
 });
 

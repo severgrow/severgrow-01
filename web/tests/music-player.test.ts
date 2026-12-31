@@ -58,7 +58,7 @@ class Ctx {
 }
 
 const SECONDS = 32;
-const setup = (o: { noWorker?: boolean } = {}) => {
+const setup = (o: { noWorker?: boolean; band?: boolean } = {}) => {
   const ctx = new Ctx();
   const out = new Node_();
   const asked: SectionRequest[] = [];
@@ -73,11 +73,12 @@ const setup = (o: { noWorker?: boolean } = {}) => {
       return { ask: (r) => asked.push(r), close: () => { closed++; } };
     },
     seed: () => 4242,
+    ...(o.band ? { band: true } : {}),
   });
   /** The worker answers a request: 41 seconds of sound for a 32-second section. */
   const arrive = (req: SectionRequest): void => {
     const n = (SECONDS + 9) * req.sampleRate;
-    reply!({ run: req.run, index: req.index, seconds: SECONDS, channels: [new Float32Array(n), new Float32Array(n)] });
+    reply!({ run: req.run, index: req.index, seconds: SECONDS, channels: [new Float32Array(n), new Float32Array(n)], ...(req.line ? { beat: 0.5, answers: new Float32Array(9 * req.sampleRate) } : {}) });
   };
   return { ctx, out, asked, arrive, player, ports: () => ports, closed: () => closed };
 };
@@ -357,6 +358,102 @@ describe('the music listens to the match', () => {
     // placed tile's -19; the owner asked for quieter
     expect(MUSIC.trim).toBeLessThanOrEqual(0.9);
     expect(MUSIC.trim).toBeGreaterThanOrEqual(0.5);
+  });
+});
+
+// WITH THE BAND it plays with the game (owner, 2026-12-31: "more alligned with the game and games fx sounds").
+describe('with the band, the music knows where the player is', () => {
+  const on = () => {
+    const x = setup({ band: true });
+    x.player.attach(x.ctx as unknown as AudioContext, x.out as unknown as AudioNode);
+    x.player.set(true);
+    x.arrive(x.asked[0]!);
+    x.arrive(x.asked[1]!);
+    return x;
+  };
+  it('tells the worker how every section so far was cued, this one last', () => {
+    const { asked } = on();
+    expect(asked.map((r) => r.line!.length)).toEqual([1, 2]);
+    expect(asked[1]!.line![0]).toEqual({ mood: 'drift', cast: 0 });
+  });
+  it('a match begins: the section written for the menu is let go, a new one begins on a beat, the old one leaves under it', () => {
+    const { ctx, player, asked, arrive } = on();
+    ctx.currentTime = 40.3;
+    player.to('match');
+    const [first, second] = ctx.sources;
+    expect(second!.stoppedAt).toBe(40.3); expect(second!.to).toEqual([]);
+    expect(asked).toHaveLength(3);
+    expect(asked[2]!.index).toBe(1); expect(asked[2]!.run).not.toBe(asked[1]!.run);
+    expect(asked[2]!.line![1]!.mood).not.toBe('drift');
+    ctx.currentTime = 41.9;
+    arrive(asked[2]!);
+    const at = ctx.sources[2]!.startedAt!, beats = (at - first!.startedAt!) / 0.5;
+    expect(beats).toBeCloseTo(Math.round(beats), 6); expect(at).toBeGreaterThan(41.9); expect(at).toBeLessThan(42.6);
+    expect(first!.stoppedAt).toBeCloseTo(at + MUSIC.turnFade, 6);
+    // and the piece goes on from there, still never more than two in hand
+    first!.onended!();
+    expect(asked.at(-1)!.index).toBe(2);
+    arrive(asked.at(-1)!);
+    expect(ctx.sources[3]!.startedAt).toBeCloseTo(at + SECONDS, 6);
+    expect(player.stats().alive).toBe(2);
+  });
+  it('an answer still being written for the place that was left is dropped', () => {
+    const x = setup({ band: true });
+    x.player.attach(x.ctx as unknown as AudioContext, x.out as unknown as AudioNode);
+    x.player.set(true); x.arrive(x.asked[0]!);
+    x.ctx.currentTime = 34; x.player.to('planet');
+    x.arrive(x.asked[1]!);
+    expect(x.ctx.sources).toHaveLength(1);
+    x.arrive(x.asked[2]!);
+    expect(x.ctx.sources).toHaveLength(2);
+  });
+  it('in and out again quickly does not make it jump about: the next section it writes hears of the place', () => {
+    const { ctx, player, asked, arrive } = on();
+    ctx.currentTime = 40; player.to('match'); arrive(asked[2]!);
+    ctx.currentTime = 45; player.to('menu');
+    expect(asked).toHaveLength(3);
+    ctx.sources[0]!.onended!();
+    expect(asked).toHaveLength(4);
+    expect(asked[3]!.line!.at(-1)).not.toEqual(asked[2]!.line!.at(-1));
+  });
+  it('on a very slow phone the old section may end before the new one is written: it starts then, and the piece goes on', () => {
+    const { ctx, player, asked, arrive } = on();
+    ctx.currentTime = 40; player.to('match');
+    ctx.currentTime = 52; ctx.sources[0]!.onended!();
+    expect(asked).toHaveLength(3);
+    arrive(asked[2]!);
+    expect(ctx.sources.at(-1)!.startedAt).toBeCloseTo(52 + MUSIC.lead, 6);
+    expect(asked.map((r) => r.index)).toEqual([0, 1, 1, 2]);
+  });
+  it('answers a good moment on the half beat, then keeps quiet for a while; off, or without the band, never', () => {
+    const { ctx, player } = on();
+    const before = ctx.sources.length, start = ctx.sources[0]!.startedAt!;
+    ctx.currentTime = 20.1;
+    player.answer('lift', 0.7);
+    const said = ctx.sources[before]!, halves = (said.startedAt! - start) / 0.25;
+    expect(said.startedAt!).toBeGreaterThanOrEqual(20.1 + 0.7 + MUSIC.answerAfter); expect(said.startedAt!).toBeLessThan(21.3); expect(halves).toBeCloseTo(Math.round(halves), 6);
+    player.answer('fall');
+    ctx.currentTime = 30; player.answer('fall');
+    expect(ctx.sources).toHaveLength(before + 1);
+    ctx.currentTime = 36; player.answer('fall');
+    expect(ctx.sources).toHaveLength(before + 2);
+    player.set(false); ctx.currentTime = 90; player.answer('lift');
+    expect(ctx.sources).toHaveLength(before + 2);
+    const plain = setup(); plain.player.attach(plain.ctx as unknown as AudioContext, plain.out as unknown as AudioNode); plain.player.set(true); plain.arrive(plain.asked[0]!);
+    plain.player.answer('lift'); plain.player.to('match'); plain.player.swallow();
+    expect(plain.ctx.sources).toHaveLength(1); expect(plain.asked).toHaveLength(2); expect(plain.ctx.filters[0]!.frequency.calls).toEqual([]);
+  });
+  it('a bang closes the music and it opens again, to where the final turns had it', () => {
+    const { ctx, player } = on();
+    player.setCalm(true); ctx.currentTime = 50;
+    player.swallow();
+    expect(ctx.filters[0]!.frequency.calls.slice(-2)).toEqual([['target', MUSIC.swallowHz, 50, MUSIC.swallowIn], ['target', MUSIC.calmHz, 50.35, MUSIC.swallowOut]]);
+  });
+  it('says which key area rings, and home when nothing plays', () => {
+    const { player } = on();
+    expect(player.area()).toBe(0);
+    player.set(false);
+    expect(player.area()).toBe(0);
   });
 });
 

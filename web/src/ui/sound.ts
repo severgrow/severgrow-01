@@ -101,6 +101,10 @@ export const soundRemoved = (): boolean => SOUND_REMOVED && soundTestMode() === 
  * THE BIG MOMENTS: the music steps back under them for about as long as they sound (ms), the way
  * it does under a cut. Every other sound gets a small dip (music/player.ts `nudge`).
  */
+/** The music's few notes back (music/player.ts `answer`): to these moments; to the opponent's, the falling ones. */
+const ANSWERS: Partial<Record<PaletteName, 'lift' | 'fall'>> = { bloom: 'lift', bloomGrand: 'lift', blast: 'lift', bomb: 'lift', cutHuge: 'lift', lead: 'lift', cutMe: 'fall' };
+/** Under these the music closes for a moment, as a room does after a bang. */
+const SWALLOWS: ReadonlySet<PaletteName> = new Set(['bomb', 'blast', 'cutHuge']);
 const STEP_BACK: Partial<Record<PaletteName, number>> = { win: 1300, winGrand: 1500, lose: 1200, drawGame: 1000, bloomGrand: 1200, blast: 1200 };
 
 /**
@@ -114,6 +118,12 @@ export type MusicLayer = {
   duck: (ms: number) => void;
   /** A game sound begins `delay` seconds from now: the music makes a little room for it. */
   nudge?: (delay: number) => void;
+  /** A few notes back to a good or a bad moment, `after` seconds from now. */
+  answer?: (which: 'lift' | 'fall', after?: number) => void;
+  /** A bang: the music closes and opens again. */
+  swallow?: () => void;
+  /** The key area ringing `delay` seconds from now, in fifths from home: the taps play in it. */
+  area?: (delay?: number) => number;
   /** Read-only, for the browser suites. */
   stats?: () => unknown;
 };
@@ -638,11 +648,15 @@ export class Sound {
     const rec = this.rec;
     if (!rec || !this.allowed(cue)) return;
     const ctx = this.ctx;
-    if (!ctx || !rec.play(name, this.spot && opts.pan === undefined ? { ...opts, pan: this.spot } : opts)) return;
+    const area = this.musicPlaying ? this.music?.area?.(opts.delay ?? 0) ?? 0 : 0, spot = this.spot && opts.pan === undefined;
+    if (!ctx || !rec.play(name, spot || area ? { ...opts, ...(spot ? { pan: this.spot } : {}), ...(area ? { area } : {}) } : opts)) return;
     // the music makes room: a small dip for a sound, a step back for the length of a big moment
     const back = STEP_BACK[name];
     if (back) this.music?.duck(back);
     else this.music?.nudge?.(opts.delay ?? 0);
+    const says = ANSWERS[name];
+    if (says) this.music?.answer?.(opts.theirs ? 'fall' : says, (opts.delay ?? 0) + (back ?? 700) / 1000);
+    if (SWALLOWS.has(name)) this.music?.swallow?.();
     const entry = { cue, layer: 'recorded', variant: 0, rate: 1, gain: opts.gain ?? 1, voices: 1, at: ctx.currentTime };
     this.cueLog.push(entry);
     if (this.cueLog.length > 200) this.cueLog.splice(0, this.cueLog.length - 200);

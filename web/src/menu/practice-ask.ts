@@ -60,7 +60,8 @@ export const mountPracticeAsk = (hooks: PracticeAskHooks): void => {
   }, true);
   $('psa-resume').addEventListener('click', () => { hooks.sheet(null); hooks.resume(); });
   $('psa-start').addEventListener('click', (e) => {
-    if (e.timeStamp - askedAt < SECOND_TAP_MS) return;
+    // (`detail`: the browser itself says this is the second half of a double click, however late a slow machine brings it)
+    if (e.detail > 1 || e.timeStamp - askedAt < SECOND_TAP_MS) return;
     hooks.sheet(null);
     sure = true;
     try { tapped?.click(); } finally { sure = false; }

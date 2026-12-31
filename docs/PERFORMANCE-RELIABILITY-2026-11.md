@@ -4268,3 +4268,25 @@ before and after. A face is at most eight pictures, played once; the sprite cach
   first trip, and was used up with it, so the player came back from Google to "This sign-in started in another browser or expired". On demand (first
   trip lost, its note lost): the old code fails with those words, the new one signs in, on both engines (section 5d of the suite). Each trip writes
   its own note now (`accounts/mount.ts`). Who used the first note up inside the engine is not known.
+
+### Two more on GitHub (7d49c704, 2026-12-31) and one fault of the game
+
+- `face-down-ios` and `back-gesture-ios`: Linux's build of the iPhone engine died again. face-down's own system log names it (`trap invalid opcode` at
+  56c79c9 of libWPEWebKit 1.7.0, a few hundred bytes from the address above) and says "the engine's page process died"; back-gesture was told "WebKit
+  encountered an internal error" while it reloads pages on purpose. `helpers/iphone-engine.ts` knows both sentences now, and only those: a page that is
+  merely "closed", or silent, still fails at once. `first-games-ios` was silent for 5 s at its win: `lastWord` now reads the system's own word on the
+  engine's page process (being written to a crash file, or not) and waits up to 45 s for the crash to be reported.
+- `practice-streaks-ios`, "a double click still leaves the question open": **the game was wrong.** The second half of a double click on a Practice key
+  could answer "New Hard game" and end an unfinished one, when a slow machine brought it later than 0.45 s. The browser says itself which click is a
+  second half (`detail`); the question asks it now. The old code fails the new step on both engines, the new one passes.
+
+### The band without percussion (2026-12-31, /test only)
+
+| | Before | After |
+| --- | --- | --- |
+| Writing one section (in its own worker) | 0.73 to 1.44 s | 0.7 to 1.2 s, plus 0.05 to 0.1 s for the answers |
+| Audio parts held (`audio-resource-soak` at /test/, 0 / 40 to 200 / 240 cues) | 11 / 21 / 20 | 13 / 23 / 21, flat |
+| Timers, frames | none | none |
+
+The two more are one volume for each section held, so that a section can leave early. Arriving in a match or on the Planet writes one more section, at
+most once in 20 s, never on the page's own thread.
