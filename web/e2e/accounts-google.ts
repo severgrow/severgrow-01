@@ -545,6 +545,27 @@ try {
     }
   }
 
+  // ---- 5d. A FIRST TRIP THAT IS LOST, AND ITS NOTE WITH IT (GitHub's iPhone engine, 31 Dec, twice in one day): Google was
+  // opened again after 5 s, as it should be, but the note "a sign-in is under way" had been used up, so the player came
+  // back from Google to "expired". The second trip carries its own note now (accounts/mount.ts).
+  {
+    const d = await device(browser);
+    fake.nextUser = 'lost-trip';
+    let trips = 0, lost = false;
+    d.page.on('console', (m) => { if (m.text() === 'the first note is lost') lost = true; });
+    await d.page.route('**/auth/v1/authorize**', (route) => (++trips === 1 ? route.fulfill({ status: 204 }) : route.continue())); // the first: the page stays where it was
+    await openMenuEntry(d.page, 'menu-online');
+    // a second after the first note is written, it is gone
+    await d.page.evaluate(`(() => { const KEY = 'futasaku.auth.pending.v1', set = Storage.prototype.setItem; let armed = true;
+      Storage.prototype.setItem = function (k, v) { set.call(this, k, v); if (!armed || !String(k).includes(KEY)) return; armed = false;
+        setTimeout(() => { localStorage.removeItem(KEY); if (localStorage.getItem(KEY) === null) console.log('the first note is lost'); }, 1000); }; })()`);
+    await d.page.locator('[data-acct="welcome-google"]').click();
+    const signed = await waitFor(async () => (await identity(d.page))?.kind === 'account', 30_000);
+    const sheet = d.page.locator('#acct-google-return');
+    check('a lost first trip: the second one signs in', signed && trips === 2 && lost, `${trips} trips, note ${lost ? 'lost' : 'not lost'}${await sheet.isVisible().catch(() => false) ? `, sheet: ${(await sheet.innerText()).replace(/\s+/g, ' ')}` : ''}`);
+    await d.context.close();
+  }
+
   if (!CALLBACK_ONLY) {
 
   // ---- 1. a new player: the welcome, then guest play ----

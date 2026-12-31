@@ -4255,3 +4255,16 @@ before and after. A face is at most eight pictures, played once; the sprite cach
   right on the same starved core. `web/tests/pile-aim.test.ts` plays both orders.
 - `desktop-input-ios`, "no page error": the menu's read of its own `index.html`, cut off as the suite leaves the page (the cause recorded for
   `back-gesture-ios` on 20 Dec). The suite names that one line too, on the iPhone engine and only while it leaves on purpose.
+
+### Three more on GitHub (170a7397, 2026-12-31), none of them the page
+
+- `first-games-ios` and `short-course-ios`, each red in one of the version's two runs and green in the other: a match had just been won and its card never
+  came. short-course says "Target crashed"; first-games only timed out. Here, the same build, two lanes side by side: three deaths over four runs, all
+  `trap invalid opcode` at 56c8169 of libWPEWebKit 1.7.0, the address recorded above for Linux's drawing library, which an iPhone does not have. first-games
+  asks the page before it gives up now, so a page that froze and then died is named, and played again once like the others. Apple's own engine stays the
+  judge and runs before any release.
+- `accounts-google` on the iPhone engine, two of the version's three runs: **a fault of the game, and the lead of 24 Dec proven**. The engine loses
+  the first trip to Google; the game opens Google again after 5 s, as built; but the one-time note "a sign-in is under way" was written once, before the
+  first trip, and was used up with it, so the player came back from Google to "This sign-in started in another browser or expired". On demand (first
+  trip lost, its note lost): the old code fails with those words, the new one signs in, on both engines (section 5d of the suite). Each trip writes
+  its own note now (`accounts/mount.ts`). Who used the first note up inside the engine is not known.

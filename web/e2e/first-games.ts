@@ -141,7 +141,12 @@ const play = async (level: number, surprises: string[], size = { width: 390, hei
   assert.deepEqual(await page.evaluate(() => (window as any).__over), [], `${name}: words touch something`);
   assert.ok(wrong >= 5, `${name}: only ${wrong} wrong taps were tried`);
   assert.deepEqual(await page.evaluate(() => (window as any).__seen), surprises, `${name}: the small surprises`);
-  await page.waitForSelector('#gameover:not([hidden])', { timeout: 30_000 });
+  await page.waitForSelector('#gameover:not([hidden])', { timeout: 30_000 }).catch(async (cause) => {
+    // say whether the page died (helpers/iphone-engine.ts), went silent, or runs on without its card
+    const answer = await Promise.race([page.evaluate(() => ({ busy: (window as any).__severgrow.busy(), classes: document.documentElement.className })),
+      new Promise<string>((said) => setTimeout(() => said('the page no longer answers'), 5000))]).catch((e) => String(e));
+    throw new Error(`${name}: the result card did not come: ${JSON.stringify(answer)}`, { cause });
+  });
   await page.waitForFunction(() => !document.querySelector('.surprise'), undefined, { timeout: 15_000 });
   assert.deepEqual(errors, []);
   ok(`${name}: won by touching where the hand points; ${wrong} wrong taps played nothing; ${WORDS[level]!.length} lines; ${surprises.join(' and ')} came and went`);

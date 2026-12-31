@@ -166,7 +166,11 @@ export const mountAccounts = async (): Promise<void> => {
     };
     try {
       const google = authorizeUrl(supa.url, redirectTarget(location), await challengeFor(verifier));
-      leaveFor(() => location.assign(google), (why) => {
+      leaveFor(() => {
+        // Each trip carries its own note: a first trip the browser lost can have used it up already (2026-12-31).
+        savePending(kv, { verifier, returnTo, at: Date.now() });
+        location.assign(google);
+      }, (why) => {
         stayed();
         if (why === 'failed') showRecovery(ACCOUNT.unavailable, returnTo);
       });
