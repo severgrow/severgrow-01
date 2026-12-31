@@ -150,9 +150,9 @@ export const ONLINE = Object.freeze({
   worldSellKeyArmed: 'TAP TO SELL',
   /** A tile nobody holds (owner, 2026-11-04: "'Free tile' sounds like you can take it for free"). */
   /** `currency` is the economy's own word (web/src/online/seed-icon.ts SEEDS_WORD): this file stays free of it. */
-  worldUnclaimed: (cost: number, currency: string) => `UNCLAIMED · ${cost} ${currency.toUpperCase()} TO GROW`,
-  worldUnclaimedShort: (cost: number, currency: string) => `UNCLAIMED · NEEDS ${cost} ${currency.toUpperCase()}`,
-  worldUnclaimedFar: 'UNCLAIMED · OUT OF REACH FOR NOW',
+  worldUnclaimed: (cost: number, currency: string) => `EMPTY · ${cost} ${currency.toUpperCase()} TO GROW`,
+  worldUnclaimedShort: (cost: number, currency: string) => `EMPTY · NEEDS ${cost} ${currency.toUpperCase()}`,
+  worldUnclaimedFar: 'EMPTY · TOO FAR FOR NOW',
   /** The tile bar's icon keys (owner, 2026-11-01: actions are icons, not text). The visible text is
    *  gone, so these words are the keys' SPOKEN labels and titles — the label is not extra, it is
    *  the replacement. */
@@ -178,7 +178,7 @@ export const ONLINE = Object.freeze({
   worldSellFailed: 'That tile was not sold. Nothing was taken.',
   worldSellNoAnswer: 'No answer. The map shows whether it was sold.',
   worldGrowNoAnswer: 'No answer. Try again: you only pay once.',
-  worldConnectedTiles: (n: number) => `${n} CONNECTED TILES`,
+  worldConnectedTiles: (n: number) => `${n} CONNECTED ${n === 1 ? 'TILE' : 'TILES'}`,
   worldMe: 'YOU',
   /** the Seeds invitation card's button that opens the Territory (uppercase, like its LATER sibling) */
   worldInviteOpen: 'OPEN THE PLANET',
@@ -189,7 +189,7 @@ export const ONLINE = Object.freeze({
   findOpponent: 'Find opponent',
   // No baked-in dots: the UI appends the SHARED animated ellipsis (web/src/online/live/wait-dots.ts).
   findOpponentLooking: 'Searching',
-  findOpponentHint: 'Matched with the next player who taps Find opponent.',
+  findOpponentHint: 'You play the next person who taps this too.',
   /** Find-opponent states (punchy copy standard). */
   searchTitle: 'Finding an opponent',
   searchBody: "Play while we search. We'll let you know when someone joins.",
@@ -218,20 +218,21 @@ export const ONLINE = Object.freeze({
   matchedNotice: 'Opponent found.',
   /** Timeout grace (owner rule: one grace per player per match). */
   graceYourWarning: 'Time ran out - one more chance',
-  graceYouUsed: 'Grace used',
-  graceOpponentUsed: 'Opponent used their grace',
+  graceYouUsed: 'Your extra chance is used',
+  graceOpponentUsed: 'Opponent used their extra chance',
   /** The disclosure label carries the count: "Your matches (3)". */
   yourMatchesCount: (count: number) => `Your matches (${count})`,
   /** The red badge's spoken name. Never a bare "!" — screen readers hear the sentence. */
   matchesWaitingOne: '1 match waiting for your move',
   matchesWaitingMany: (count: number) => `${count} matches waiting for your move`,
-  create: 'Create a duel',
+  /** What it does, in a ten-year-old's words (owner, 2026-12-31): it was "Create a duel". */
+  create: 'Play a friend',
   join: 'Join with a code',
-  joinTitle: 'Join a duel',
+  joinTitle: 'Join a friend',
   joinPrompt: 'Enter the invite code',
   /** a greyed example in the empty code box, as long as a real code (polish, 2026-12-15) */
   joinPlaceholder: `e.g. ${'K7Q2MX8R'.slice(0, INVITE_CODE_LENGTH)}`,
-  joinConfirmUnknown: 'Join this duel?',
+  joinConfirmUnknown: 'Join this game?',
   joinSubmit: 'Join',
   cancel: 'Cancel',
   share: 'Share invite',
@@ -257,7 +258,7 @@ export const ONLINE = Object.freeze({
   rowLost: 'Lost',
   rowDraw: 'Draw',
   rematchWaitingBody: 'The new game starts the moment they press Rematch too.',
-  waitingBody: 'Send the link. The duel opens when they join.',
+  waitingBody: 'Send the link. The game opens when they join.',
   waitingExpiry: 'Invite expires in 48 hours.',
   waitingInviteHint: 'Waiting for a friend to join',
   cancelMatch: 'Cancel match',
@@ -2142,7 +2143,7 @@ export const DESK = Object.freeze({
   planet: 'The Planet',
   world: 'Global chat',
   /** A free tile on the window's Planet: growing waits for the finish card. */
-  freeTile: 'UNCLAIMED · GROW IT AFTER THE MATCH',
+  freeTile: 'EMPTY · GROW IT AFTER THE MATCH',
   /** Nothing chosen yet on the window's Planet. */
   planetHint: 'PICK A TILE TO SEE WHOSE IT IS',
 });
