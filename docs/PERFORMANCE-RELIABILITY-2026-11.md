@@ -4185,3 +4185,20 @@ database: 25 matches at once with p95 of 97 to 122 ms and no error, and a soak o
 with a `DATABASE_URL` on this machine). A sale racing an edit or a deletion could be undone by the database as a deadlock; it is
 tried again now (`server/src/storage/deadlock.ts`).
 
+## The new start, small surprises and the planet after a win (2026-12-31, /test only)
+
+390 x 844, processor slowed twice, two runs each, one build after the other on a quiet machine. "Before" is the live build at `/test/`.
+
+| | before | this work |
+| --- | --- | --- |
+| board at rest, ms of work a second | 46.7, 44.9 | 45.0, 45.4 |
+| a won match to 1.3 s after the card, ms of work | 1,662, 1,694 | 2,412, 2,554 |
+| its longest frames, ms | 83/83/67, 83/83/50 | 100/100/83, 117/83/83 |
+| frames drawn in that time | 351, 373 | 344, 369 |
+| under the card, at rest, ms a second | 0.3, 0.2 | 0.3, 0.2 |
+
+The extra work is the planet being painted for about 1.3 s; the card comes at the same moment (1.76 s), and then nothing draws.
+The live address (`/`) paints no planet: 1,723 and 1,808 ms against 1,627 and 1,632, longest frames alike.
+Tap budget passes unchanged. Lifecycle passes: no frame on an idle board, a sleeping menu or a hidden page.
+Six finished games kept 15.1, 16.1, 16.2, 16.4, 16.8, 17.0 MB, the slope recorded before (under 0.2 MB a game). The surprises load after a match has begun, the first time one is due: 0.35 kB of styles and
+about 1.4 kB of script, zipped; each is a few of the browser's own animations of opacity and place and removes itself.
