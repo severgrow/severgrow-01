@@ -56,10 +56,11 @@
      use the same on draw pile during draw and on discard pile during throw"). ONE colour for every
      "this is what you can act on" light — the tappable hand, the pile you draw from, the pile you
      throw to — instead of an amber for cards, a cream for the deck and a red ember for the discard.
-     It is the project's existing off-white (`logic/off-white.ts`), not a new near-white: no pure
-     white is allowed anywhere in the game, so "closer to off-white" means this cream.
+     Since 2026-12-31 it is the room's one lamp, an off-white a shade warmer than the page's own
+     (owner: "double check if lighting makes sense physically across board/cokcpit/hand"): beside the
+     board's warm edge the hand was lit by a second, colder light.
      Each place decides its own alpha, which is how the tap/throw difference stays. */
-  --fa-light: #f2ede4;
+  --fa-light: #fae7c8; /* the lamp: logic/room.ts LAMP_HEX */
   --c-you: #7fcf8d;
   --c-bot: #ff6b4a;
   --c-youInk: #18191a;

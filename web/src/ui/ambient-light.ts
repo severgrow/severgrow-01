@@ -22,6 +22,7 @@
 // amber. Nothing here publishes a tone: the board's own effects keep the room they had.
 import { LIGHT_TONES } from '../player/light.js';
 import type { LightTone } from '../player/light.js';
+import { stirDust } from '../player/room-dust.js';
 
 export const AMBIENT_LIGHT_ID = 'futa04-ambient-light';
 
@@ -167,6 +168,7 @@ export function pulseAmbientLight(action: AmbientAction, o: AmbientPulseOptions 
   // The tint is one paint, before the animation starts: the gradient is re-rasterised once, then
   // only its opacity moves on the compositor.
   el.style.setProperty('--ambient-tint', plan.tint);
+  stirDust(unit(o.strength ?? 1));
   running?.cancel();
   const beat = el.animate([
     { opacity: 0 },

@@ -78,7 +78,7 @@ check('menu: an ordinary key is lit on top, shaded below and casts downwards', r
 check('menu: the light on its top edge is slight (at most 12%)', !!world && world.box[0]!.alpha > 0.05 && world.box[0]!.alpha <= 0.12, String(world?.box[0]?.alpha));
 const body = await page.evaluate(() => getComputedStyle(document.getElementById('menu-world')!).backgroundImage);
 check('menu: a key has a body, painted as a gradient (lit at the top, shaded at the bottom) and never as a blurred inner shadow',
-  /^linear-gradient\(rgba\(242, 237, 228, 0\.0\d+\)/.test(body) && /rgba\(0, 0, 0, 0\.\d+\)\)$/.test(body) && !!world && world.box.every((l) => !l.inset || l.blur === 0), body.slice(0, 140));
+  /^linear-gradient\(rgba\(250, 231, 200, 0\.0\d+\)/.test(body) && /rgba\(0, 0, 0, 0\.\d+\)\)$/.test(body) && !!world && world.box.every((l) => !l.inset || l.blur === 0), body.slice(0, 140));
 check('menu: every ordinary key wears the same seat', world?.raw === settings?.raw);
 check('menu: the suggested key is the same seat plus its halo', raised(play) && (play?.box.length ?? 0) === (world?.box.length ?? 0) + 1 && play!.raw.startsWith(world!.raw.slice(0, 60)), `${play?.box.length} layers`);
 check('menu: no key is a filter or an animation, and the light is slight', cheap(world) && cheap(settings) && !!play && play.filter === 'none' && play.running === 0);

@@ -4,6 +4,7 @@ import { cornerPts, S } from '../ui/geom.js';
 import { mountAmbientLight } from '../ui/ambient-light.js';
 import { publishLight, restoreDisplayLight } from './light.js';
 import { onSurfaceEnter } from '../ui/interface-motion.js';
+import { mountRoomDust } from './room-dust.js';
 import { letGoWhenDone } from '../ui/loop-handback.js';
 
 export const ATMOSPHERE_CSS = `
@@ -123,6 +124,7 @@ export function mountAtmosphere(): OutcomeLight {
   // The noise is a CSS background-image in ATMOSPHERE_CSS rather than a canvas painted here: it is
   // the same SVG the background grain used, so the film and the old background texture are visibly
   // identical, and there is nothing to build on mount.
+  mountRoomDust(); // under the film, over everything else
   document.body.append(grain);
   // Keep the grain as the last body child so it stays above later fixed UI layers.
   // Debounce: body childList fires often during board/hand rebuilds.

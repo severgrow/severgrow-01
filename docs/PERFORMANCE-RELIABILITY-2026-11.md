@@ -4304,3 +4304,22 @@ most once in 20 s, never on the page's own thread.
 
 The board's picture is 31 to 65 kB (250 to 445 before), 49 to 96 kB on a dense computer screen. One is fetched for the menu and one for the match, decoded
 before the deal. Drawing is unchanged: one baked picture, no filter.
+
+### The room: one lamp and dust (2026-12-31, /test only)
+
+One more still full-screen layer (`#futasaku-dust`), one 1.9 s movement of it when something heavy lands, warmer frames (+1.8 kB in all).
+Two builds turn about, 390x844@3, processor slowed four times, main thread in ms per second:
+
+| `performance-lifecycle` | Before | After |
+| --- | --- | --- |
+| Menu, globe turning (4 windows) | 923 to 935 | 925 to 975 |
+| Planet at rest | 3.5 to 8.2 | 3.3 to 9.5 |
+| Menu asleep | 3.0 | 2.9 |
+| Board at rest, four windows in a row | 43.6 / 8.6 / 3.0 / 21.8 | 38.3 / 6.0 / 2.5 / 18.4 |
+
+A single window on the resting board read 9 before and 35 after, twice each. Followed for 65 s it is the known bump of about 30 ms/s, 20 to 30 s
+after the last touch, when the board's animations hand over to sleep: it is there in both builds, and with the dust switched off. It falls inside or outside
+one 4 s window by chance of timing, so **read four windows, never one**. After it both rest at 0.1 to 0.5.
+
+`motion-cost`, two runs each, main thread in ms for the whole moment: Blast 1124 to 1180 before, 1200 to 1253 after; Bomb 1205 to 1235, 1171 to 1547; Huge Cut
+1476 to 1501, 1368 to 1532; Bloom 621 to 631, 625 to 698; finish 3811 to 3836, 3681 to 3950. Blast reads about 6% higher in both runs; the other ranges overlap.

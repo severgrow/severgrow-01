@@ -25,7 +25,7 @@
    Loaded by polish-075.css, so it is the live game's only (html.v075) and the 0.4 line never sees it.
    ================================================================================================ */
 html.v075 {
-  --lk-light: 242, 237, 228;
+  --lk-light: 250, 231, 200; /* the lamp: logic/room.ts LAMP_RGB */
   --lk-raise-1: inset 0 1px 0 rgba(var(--lk-light), .1), inset 0 -1px 0 rgba(0, 0, 0, .45), 0 1px 2px rgba(0, 0, 0, .4);
   /* A full key stands further off the surface, so it casts a second, longer shadow. Its BODY (the
      light spilling a little way down from the top edge, the shade gathering above the bottom edge) is

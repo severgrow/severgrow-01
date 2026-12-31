@@ -37,8 +37,8 @@ html.futa04-information #smart-led-window.scrolling #smart-led-hot {
    gradient spill: light now arrives as the display's own baked bloom, which starts at the
    lit dots and fades in every direction with no edge to read. */
 @keyframes idle-urgency-draw {
-  0%,100% { box-shadow:0 0 4px rgba(239,234,220,.44),0 1px 3px rgba(242,237,224,.10); }
-  50% { box-shadow:0 0 7px 1px rgba(239,234,220,.60),0 1px 4px rgba(242,237,224,.20); }
+  0%,100% { box-shadow:0 0 4px rgba(239,234,220,.44),0 1px 3px rgba(250,231,200,.10); }
+  50% { box-shadow:0 0 7px 1px rgba(239,234,220,.60),0 1px 4px rgba(250,231,200,.20); }
 }
 @keyframes idle-urgency-grow {
   0%,100% { opacity:1; }

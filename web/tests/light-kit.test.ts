@@ -4,14 +4,14 @@
 // One small kit (web/src/ui/light-kit.css) says how a part sits on the game's dark hardware:
 // raised, pressed in, recessed, printed, or lit. This test keeps the kit honest:
 //   - ONE lamp: the light always comes from above (light on a top edge, shade on a bottom edge);
-//   - only the game's off-white and plain shade, never a new colour;
+//   - only the lamp's warm off-white (logic/room.ts) and plain shade, never a new colour;
 //   - cheap: still pictures only. No filter, no blur layer, no animation or transition, no `:has()`,
 //     and no wide soft shadows;
 //   - a window never gets an edge from it (docs/VISUAL-CONVENTIONS.md, "No frame contour").
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { OFF_WHITE_RGB } from '../src/logic/off-white.js';
+import { LAMP_RGB } from '../src/logic/room.js';
 
 const read = (rel: string) => readFileSync(fileURLToPath(new URL(rel, import.meta.url)), 'utf8');
 const kit = read('../src/ui/light-kit.css');
@@ -38,8 +38,8 @@ const BOX = [...RAISED, '--lk-pressed', '--lk-well'];
 const TEXT = ['--lk-ink', '--lk-ink-title'];
 
 describe('the light kit: one lamp, above', () => {
-  it('its light is the game\'s off-white and its shade is plain black', () => {
-    expect(token('--lk-light')).toBe(OFF_WHITE_RGB);
+  it('its light is the room\'s one warm lamp (owner, 2026-12-31; it was the plain off-white) and its shade is plain black', () => {
+    expect(token('--lk-light')).toBe(LAMP_RGB);
     for (const name of [...BOX, ...TEXT]) {
       for (const layer of layers(token(name))) {
         expect(layer, `${name}: ${layer}`).toMatch(/rgba\((var\(--lk-light\)|0, 0, 0), [\d.]+\)/);

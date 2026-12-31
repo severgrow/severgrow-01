@@ -266,7 +266,7 @@ part sits in that light, and a part is one of five things:
 
 - **A window gets nothing.** The glass keeps its one soft shadow and no edge ("No frame contour",
   above). The kit never names a window; the test checks that.
-- **Only the off-white, and only slightly.** An edge catches at most 12% of `242, 237, 228`; the
+- **Only the off-white, and only slightly.** An edge catches at most 12% of the lamp's `250, 231, 200`; the
   sheen starts at no more than 9%.
 - **Still pictures only.** No filter, no blur layer, no animation or transition, no `:has()`, no new
   element, picture or pseudo-element, nothing softer than 12px, no blurred inner shadow on a raised
@@ -623,7 +623,8 @@ Player-facing punctuation: use a plain hyphen, never an em dash. Preserve text s
   online, waiting, join, pause, the Your matches bar and its row keys) keeps the matte key material
   but no line. The ONE suggested key keeps its line and its quiet glow, so the eye lands on it.
   The 1px border stays as `transparent` so no key moves. Rule: `polish-075.css`, "Menu keys wear
-  no frame". Focus rings are untouched.
+  no frame". Focus rings are untouched. (31 December 2026: a ring shows only while somebody walks the keys
+  with Tab or the arrows, `web/src/app/key-mark.ts`; a window opened with Esc, a click or a tap draws none.)
 - **One highlight look.** The turn guide ("?") and levels 1–9 use the same exact-shape glow from
   behind (`glass-surface.ts` `tutorial()`, `tier:'guide'`): no stroke, no gap, never reshaping the
   tile, card, pile or key it lights.
@@ -655,6 +656,19 @@ Player-facing punctuation: use a plain hyphen, never an em dash. Preserve text s
   along the foot, where the next tile lies over it, and a breath of the lamp along the top. No drawn
   line, no gap, no blur, no outline round a territory. **A new set needs nothing made for its joins.**
   Two neighbours never show the same picture. The same on the board, in replays, clips and the win scene.
+
+## One dark room, one lamp, seen from above (owner, 2026-12-31)
+
+"Cockpit, cards and board set in a very dark room and you see it from above ... a physical mini world."
+
+- **One lamp:** above, up on the left, warm off-white `#fae7c8` (`LAMP_HEX` in `web/src/logic/room.ts`; `--fa-light` and
+  `--lk-light` are the same colour, `web/tests/light-kit.test.ts` keeps them so). It lights the board, the hand, the keys and the
+  cockpit's metal alike. It stays near white: the owner's word on the hand's glow (2026-11-15) stands. The Planet has its own sun.
+- **The cockpit's metal is a picture.** The supplied frames live in `art/hardware/`; `scripts/build-room.py` warms them and lights them
+  from the lamp's side. Change the original and run it again; never tint with a filter.
+- **Dust** (`web/src/player/room-dust.ts`): one still layer over every screen, under the film grain, brightest near the lamp. It takes no
+  taps and never moves by itself. When something heavy lands it stirs once and is still again. Off for more contrast and in the ink
+  theme; Reduce motion keeps it still.
 
 ## Cards are objects (owner, 2026-12-22)
 
