@@ -12,6 +12,8 @@ describe('the suit ink answers the step', () => {
     for (const i of [0, 1, 2, 3]) {
       expect(CARDS_CSS).toContain(`[data-step='throw'] #hand:not(.waiting) .card.s${i}:not(.futa04-throw-picked) > .futa04-card-art::after { background-image:url(`);
     }
-    expect(INFORMATION_CSS).toMatch(/\.card\.futa04-throw-picked[^}]*filter:\s*grayscale\(1\)/);
+    // out of the lamp's light, never black and white (owner, 2026-12-31: "Black and white looks weird")
+    expect(INFORMATION_CSS).toMatch(/\.card\.futa04-throw-picked[^}]*filter:\s*saturate\(\.72\) brightness\(\.84\)/);
+    expect(INFORMATION_CSS.match(/\.card\.futa04-throw-picked[^}]*\}/g)!.join('')).not.toContain('grayscale');
   });
 });

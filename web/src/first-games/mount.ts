@@ -61,10 +61,12 @@ export function mountFirstGames(h: FirstGamesHooks) {
     lights.setAttribute('aria-hidden', 'true');
     // the lesson light's own outlines (one shape, one edge), handed over as they move; around them the half light
     lights.innerHTML = '<defs><radialGradient id="first-pool"><stop offset=".35" stop-color="#000" stop-opacity=".62"/><stop offset="1" stop-color="#000" stop-opacity="0"/></radialGradient>'
+      // the room's one lamp, from above
+      + '<linearGradient id="first-lamp" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#fae7c8" stop-opacity=".2"/><stop offset="1" stop-color="#fae7c8" stop-opacity=".07"/></linearGradient>'
       + '<mask id="first-half" maskUnits="userSpaceOnUse" maskContentUnits="userSpaceOnUse"><rect width="100%" height="100%" fill="#fff"/><g/></mask>'
       + '<filter id="first-black" color-interpolation-filters="sRGB"><feColorMatrix values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1 0"/></filter>'
       + '<mask id="first-cut" maskUnits="userSpaceOnUse" maskContentUnits="userSpaceOnUse"><rect width="100%" height="100%" fill="#fff"/><g/></mask></defs>'
-      + '<g mask="url(#first-cut)"><rect class="first-dark" width="100%" height="100%" mask="url(#first-half)"/></g>';
+      + '<g mask="url(#first-cut)"><rect class="first-dark" width="100%" height="100%" mask="url(#first-half)"/></g><g class="first-lit"/>';
     h.follow(cutOut);
     layer = document.createElement('div');
     layer.id = 'first-show';
@@ -90,6 +92,9 @@ export function mountFirstGames(h: FirstGamesHooks) {
   const cutOut = (cuts: readonly Cut[]): void => {
     lights!.querySelector('#first-cut > g')!.innerHTML = cuts.map((c) => `<path d="${c.d}" fill="${c.cover ? '#fff' : '#000'}"/>`).join('')
       + cuts.map(({ art }) => (art ? `<image href="${art.href}" x="${art.box.x.toFixed(1)}" y="${art.box.y.toFixed(1)}" width="${art.box.width.toFixed(1)}" height="${art.box.height.toFixed(1)}" preserveAspectRatio="none" filter="url(#first-black)"/>` : '')).join('');
+    // An opening is not a light: burnt ground left at its own dark hardly stood out of the dimmed ground round it. The lamp
+    // falls on the tile that is meant. (A home stands up out of its tile, lit by itself.)
+    lights!.querySelector('.first-lit')!.innerHTML = cuts.map((c) => (c.tile && !c.art ? `<path d="${c.d}"/>` : '')).join('');
   };
 
   const stop = (): void => {

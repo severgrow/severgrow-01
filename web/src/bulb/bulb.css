@@ -9,6 +9,8 @@ html.two-keys.futa04-information:not([data-cockpit='left']) #futa04-box #futa04-
 html.two-keys.futa04-information:not([data-cockpit='left']) #futa04-box #futa04-actions > #tool-undo { grid-column:2; }
 html.two-keys.futa04-information:not([data-cockpit='left']) #futa04-box #smart-led { grid-column:2 / 4; }
 html.two-keys.futa04-information:not([data-cockpit='left']) #futa04-box #smart-context { grid-column:1; }
+/* (the Blitz clock is the display's own second line: it keeps to the display's side) */
+html.two-keys.futa04-information:not([data-cockpit='left']) #futa04-box #blitz-clock { grid-column:2 / 4; }
 /* nothing to do: no key. It comes and goes by light alone, and its place is kept, so nothing moves. */
 html.two-keys.futa04-information .dock #futa04-box > #smart-panel > #smart-context { transition:opacity 160ms ease-out, visibility 0s; }
 html.two-keys.futa04-information .dock #futa04-box > #smart-panel > #smart-context:disabled { opacity:0; visibility:hidden; transition:opacity 160ms ease-out, visibility 0s 160ms; }

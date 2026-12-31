@@ -7,6 +7,7 @@
 #first-lights { position:fixed; inset:0; z-index:33; width:100vw; height:100dvh; pointer-events:none;
   opacity:0; transition:opacity 420ms cubic-bezier(.22,1,.36,1); }
 #first-lights .first-dark { fill:#000; fill-opacity:.7; }
+#first-lights .first-lit { fill:url(#first-lamp); }
 html[data-first='mine'] #first-lights { opacity:1; transition-duration:300ms; }
 /* my own move being carried out: half way up, so the room does not blink three times a turn */
 html[data-first='settle'] #first-lights { opacity:.42; }

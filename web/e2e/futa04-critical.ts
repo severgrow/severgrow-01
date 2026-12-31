@@ -136,7 +136,7 @@ for (const [w, h] of [[360,640],[390,664],[390,844],[430,932],[768,1024],[1280,8
   check(throwCards.every(r => r.left >= -0.5 && r.right <= w! + 0.5 && r.top >= -0.5 && r.bottom <= h! + 0.5),
     `${w}: every hand card and the enlarged Throw card remains fully on screen (${JSON.stringify(throwCards)})`);
   check(JSON.stringify(await state(page)) === JSON.stringify(before), `${w}: selecting Throw leaves engine state unchanged`);
-  check(await throwCard.evaluate(el => el.classList.contains('futa04-throw-picked') && getComputedStyle(el).filter === 'grayscale(1)'), `${w}: Throw selection is enlarged and colorless`);
+  check(await throwCard.evaluate(el => el.classList.contains('futa04-throw-picked') && getComputedStyle(el).filter === 'saturate(0.72) brightness(0.84)'), `${w}: Throw selection is enlarged and out of the light, in its own colour`);
   check(await throwCard.evaluate(el => {
     const s = getComputedStyle(el); return s.borderTopColor === 'rgba(0, 0, 0, 0)' && s.outlineStyle === 'none' && !s.boxShadow.includes('0px 0px 0px 1px');
   }), `${w}: selected Throw card has red edge light without an added contour`);

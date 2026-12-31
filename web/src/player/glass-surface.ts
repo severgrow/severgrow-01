@@ -434,7 +434,7 @@ const POINTER_ARROW = `<g class="focus-pointer">`
   + `</g>`;
 
 /** One lit thing's outline; `cover`: an unlit card lying over it; `art`: a home standing out of its tile. */
-export type Cut = { d: string; cover: boolean; art: { href: string; box: DOMRect } | null };
+export type Cut = { d: string; cover: boolean; /** A lit tile of the board (not a card, a pile or a key). */ tile: boolean; art: { href: string; box: DOMRect } | null };
 
 export type GlassSurface = ReturnType<typeof mountGlassSurface>;
 export const mountGlassSurface = (onClose: () => void) => {
@@ -863,7 +863,7 @@ export const mountGlassSurface = (onClose: () => void) => {
   let handed = '';
   const handOver = (tracked: Tracked | null) => {
     if (!follower) return;
-    const cuts: Cut[] = (tracked?.polys ?? []).map((poly, i) => ({ d: roundedPath(poly, tracked!.radii?.[i] ?? LESSON_CORNER), cover: !!tracked!.covers?.[i], art: standingOn(poly) }));
+    const cuts: Cut[] = (tracked?.polys ?? []).map((poly, i) => ({ d: roundedPath(poly, tracked!.radii?.[i] ?? LESSON_CORNER), cover: !!tracked!.covers?.[i], tile: poly.length === 6 && !tracked!.covers?.[i], art: standingOn(poly) }));
     const key = cuts.map((c) => `${c.d}${c.cover}${c.art ? `${c.art.href}${c.art.box.x},${c.art.box.y}` : ''}`).join('|');
     if (key === handed) return;
     handed = key;

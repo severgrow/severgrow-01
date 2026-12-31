@@ -109,7 +109,8 @@ html.futa04-information #hand .card.futa04-bloom-pick {
    hand card's box inside the viewport). 1.2x still lifts the picked card well above the 62pt card
    it used to be (86 vs 81 px) and keeps the complete silhouette on screen. */
 .futa04-information #hand .card.futa04-throw-picked {
-  filter: grayscale(1) !important; border-color: transparent; box-shadow: none !important;
+  /* It leaves the lamp's light and keeps its colour (owner, 2026-12-31: "Black and white looks weird"). */
+  filter: saturate(.72) brightness(.84) !important; border-color: transparent; box-shadow: none !important;
   transform: perspective(500px) rotate(var(--rot, 0deg)) translateY(calc(var(--dy, 0px) - 18px)) scale(1.2);
 }
 .futa04-information[data-thumb] #hand .card.futa04-throw-picked {

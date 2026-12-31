@@ -329,23 +329,25 @@ try {
           return { x: b.x, y: b.y, w: b.width, h: b.height, right: b.right, bottom: b.bottom };
         };
         return {
-          sort: box('hand-sort'), timer: box('blitz-clock'), context: box('smart-context'),
+          sort: box('hand-sort'), led: box('smart-led'), timer: box('blitz-clock'), context: box('smart-context'),
           deck: box('deck'), discard: box('discard'),
           cockpit: document.documentElement.dataset.cockpit,
           shown: getComputedStyle(document.getElementById('blitz-clock')!).display !== 'none',
         };
       });
       check(g.shown, `${name}: the Blitz timer is on screen`);
-      check(!intersects(g.sort, g.timer),
-        `${name}: the sorting key does not cover the timer (sort ${JSON.stringify(g.sort)} vs timer ${JSON.stringify(g.timer)})`);
-      check(!intersects(g.sort, g.deck) && !intersects(g.sort, g.discard),
-        `${name}: the sorting key does not cover either pile (sort x${Math.round(g.sort.x)}-${Math.round(g.sort.right)})`);
+      // THE TWO KEYS (owner, 2026-12-31): the hand is always sorted, so there is no sorting key to cover anything; the
+      // clock is the display's own second line, on the display's side.
+      check(g.sort.w === 0, `${name}: there is no sorting key`);
+      check(Math.abs(g.timer.x - g.led.x) <= 1 && Math.abs(g.timer.right - g.led.right) <= 1 && g.timer.y >= g.led.bottom - 0.5 && g.timer.y - g.led.bottom < 16,
+        `${name}: the clock stands exactly under the display (${JSON.stringify(g.led)} over ${JSON.stringify(g.timer)})`);
+      check(!intersects(g.timer, g.context), `${name}: the clock does not cover the round key`);
+      // (once the deal has landed)
+      await p.waitForFunction(() => [...document.querySelectorAll('#hand .card')].every((c) => c.getAnimations().every((m) => 'animationName' in m)), undefined, { timeout: 5000 });
+      const left = await p.evaluate(() => [...document.querySelectorAll<HTMLElement>('#hand .card')].map((c) => ({ x: c.getBoundingClientRect().x, n: Number(c.querySelector('.c-num')?.textContent || 99) })).sort((a, b) => a.x - b.x).map((c) => c.n));
+      check(left.every((n, i) => i === 0 || n >= left[i - 1]!), `${name}: the hand reads in number order, left to right (${left.join(' ')})`);
       check(!intersects(g.timer, g.deck) && !intersects(g.timer, g.discard),
         `${name}: the timer does not cover either pile`);
-      const gap = g.sort.y - g.context.bottom;
-      check(Math.abs(g.sort.x - g.context.x) <= 0.5 && gap >= -0.5 && gap < 8,
-        `${name}: the sorting key sits directly under the context (skip/cancel) key (dx ${(g.sort.x - g.context.x).toFixed(1)}, gap ${gap.toFixed(1)})`);
-      // Still a real key: a tap must reorder the hand (an invisible layer over it would eat the tap).
       if (w === 390 && side === 'right') {
         // OWNER DIRECTION (2026-11-12): "i dont know why its showing ? guide icon since guide should
         // not be available in blitz". The turn guide lives in the context key (owner, 2026-11-11) and
@@ -356,11 +358,6 @@ try {
         check(await p.locator('#smart-context').isDisabled()
           && (await p.locator('#smart-context').getAttribute('data-action')) === '',
           `${name}: with no move to offer the key is the neutral, unavailable face (not a "?")`);
-        const order = () => p.evaluate(() => [...document.querySelectorAll('#hand .card')].map((c) => (c as HTMLElement).dataset.card).join(','));
-        const before = await order();
-        await p.locator('#hand-sort').click();
-        await p.waitForTimeout(320);
-        check((await order()) !== before, `${name}: the sorting key is still tappable under the context key`);
         // The same rule where the key DOES have a move: Skip owns it, and no "?" waits beside it.
         await p.locator('#deck').evaluate((el) => (el as HTMLElement).click());
         await p.waitForFunction(() => {

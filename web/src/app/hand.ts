@@ -198,15 +198,17 @@ export function mountHand(app: HandHooks) {
       if (app.thumbLayout) {
         // the test copy's thumb layout: each card on the arc, turned with it; picked: lifted outward.
         // A heavier card comes out a little less (the 22 px sheet lift scaled to the fan's 10 px).
-        const p = fanSlots(app.thumbLayout, n)[i]!;
+        // The hand reads left to right in both layouts (owner, 2026-12-31: always sorted by number): the mirrored fan is
+        // counted from its right-hand end, so the first card takes its last place.
+        const p = fanSlots(app.thumbLayout, n)[app.thumbLayout.side === 'left' ? n - 1 - i : i]!;
         const lift = THUMB.lift * (liftOf(liftWeight) / 22);
         b.style.setProperty('--fx', `${p.x.toFixed(1)}px`);
         b.style.setProperty('--fy', `${p.y.toFixed(1)}px`);
         b.style.setProperty('--rot', `${p.rot.toFixed(2)}deg`);
         b.style.setProperty('--lx', `${(p.nx * lift).toFixed(1)}px`);
         b.style.setProperty('--ly', `${(p.ny * lift).toFixed(1)}px`);
-        // each card's number corner stays visible: right hand, later cards on top; left, earlier
-        b.style.zIndex = raised ? '100' : String(app.thumbLayout.side === 'left' ? n - i : i + 1);
+        // each card's number corner stays visible: later cards on top
+        b.style.zIndex = raised ? '100' : String(i + 1);
       } else {
         b.style.zIndex = raised ? '100' : '';
         b.style.setProperty('--rot', `${(off * spread).toFixed(2)}deg`);
