@@ -4170,6 +4170,11 @@ only, by design, after 3 s); `living-territory` showed the menu again while the 
 runs at a time.
 `online-find-opponent-states` (2ec1b5b7) looked at the server in the instant Back was pressed; Back cancels behind the hub, so it waits now.
 
+**The lost page once more (806edd83, 163636518840).** `short-course-ios` lost the page at the end of game 2, and again on its one repeat. The same commit
+passed on the release branch, and the same page code twice before that. Not the processor: here it passes with the drawing library held to AVX, to AVX2, and
+free. **Apple's own engine on this commit (52862653066): no page lost** in 10 games of a new player, the three lesson games by taps, and 9 games from level 11
+(13 wins in all). Nine equal games held 765 MB, the live build 856 in the same run. So it stays Linux's drawing library, as above.
+
 **Is the referee itself awake?** Eight faults were planted in the rules. Six were caught at once. The seventh cannot happen (no move ever costs its own
 player a tile: 290,604 moves). The eighth, rock beside a home in a Surround, exists on one board only, level 89; the engine's own tests catch it (5 of them)
 and the referee now plays that level too.
