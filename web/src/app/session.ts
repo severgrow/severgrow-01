@@ -10,7 +10,7 @@ import type { Action, Card, Player, State, Tile } from '../../../src/engine/inde
 import { HELP, OPP, PAUSE } from '../../../src/strings.js';
 import type { BlitzPractice } from '../blitz/practice.js';
 import { FEATURES } from '../channel.js';
-import { lessonAllows } from '../lessons/lessons.js';
+import { lessonTakes } from '../lessons/lessons.js';
 import type { Lesson } from '../lessons/lessons.js';
 import { AnimQueue } from '../logic/anim.js';
 import { setSlimHud } from '../logic/layout.js';
@@ -143,7 +143,7 @@ export function mountSession(app: SessionHooks) {
     app.undoNudgeShown = null;
     app.nudgesThisMatch = 0;
     // A lesson never offers a power before the level that teaches it (Bloom from level 5).
-    { const l = app.lessonNow && app.campaignLevel?.number === app.lessonNow.level ? app.lessonNow : null; app.session.allow = l ? (a) => lessonAllows(l, a) : null; }
+    { const l = app.lessonNow && app.campaignLevel?.number === app.lessonNow.level ? app.lessonNow : null; const match = app.session; app.session.allow = l ? (a) => lessonTakes(l, match.state, a) : null; }
     app.finalShown = false;
     app.lastDeckSeen = -1;
     app.goCounted = false;

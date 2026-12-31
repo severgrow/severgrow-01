@@ -1,0 +1,278 @@
+// THE FIRST THREE GAMES ON SCREEN, WITHOUT WORDS (owner, 2026-12-31; docs/game/FIRST-GAMES.md).
+//
+// Five signs and nothing else: colour means "touch me", a hand of dots shows the move, the display does sums
+// (app/lessons.ts writes them), a wrong tap shakes its head, and in game 3 a road of lights draws the plan.
+//
+// COST. Two still layers and one small moving group. The hand is a Web Animation with an end: it shows a step a
+// few times and rests, and a quiet spell asks for it again (lessons/idle.ts). No frame loop, no timer at rest,
+// nothing at all outside a staged game.
+import './first-games.css';
+import type { Action, State } from '../../../src/engine/index.js';
+import type { Beat } from '../lessons/lessons.js';
+import { DOT, TIP, cardPicture, handPicture } from './dots.js';
+import { gestureFor, handWait } from './plan.js';
+import type { Gesture } from './plan.js';
+
+export type FirstGamesHooks = {
+  game: HTMLElement;
+  svg: () => SVGSVGElement;
+  /** Motion is on: not Reduce motion, not Speed Off. */
+  lively: () => boolean;
+  /** The knock of a tap that is not the one. */
+  knock: () => void;
+};
+export type FirstGames = ReturnType<typeof mountFirstGames>;
+
+const SVG = 'http://www.w3.org/2000/svg';
+type P = { x: number; y: number };
+
+/** The numbers to turn. */
+export const SHOW = Object.freeze({
+  /** One press, and how many times a step is shown before the hand rests. */
+  pressMs: 1500, carryMs: 2100, stepMs: 620, times: 3,
+  /** From where the hand comes in, px from its target. */
+  from: { x: 30, y: 46 },
+});
+
+export function mountFirstGames(h: FirstGamesHooks) {
+  let grey: SVGSVGElement | null = null;
+  let layer: HTMLElement | null = null;
+  let said: HTMLElement | null = null;
+  let hand: HTMLElement | null = null;
+  let ring: HTMLElement | null = null;
+  let ghost: HTMLElement | null = null;
+  let running: Animation[] = [];
+  let key = '';
+  /** How long it has been quiet, as the idle watch counts it (lessons/idle.ts). */
+  let wake = 0;
+  let frame = 0;
+  let again: (() => void) | null = null;
+
+  const build = (): void => {
+    if (layer) return;
+    grey = document.createElementNS(SVG, 'svg');
+    grey.id = 'first-grey';
+    grey.setAttribute('aria-hidden', 'true');
+    // the same cut-outs the lesson's light uses: one shape, one edge
+    grey.innerHTML = '<g mask="url(#tutorial-cutouts)"><path fill-rule="evenodd"/></g>';
+    layer = document.createElement('div');
+    layer.id = 'first-show';
+    layer.setAttribute('aria-hidden', 'true');
+    ring = Object.assign(document.createElement('div'), { className: 'first-ring' });
+    ghost = Object.assign(document.createElement('div'), { className: 'first-ghost' });
+    hand = Object.assign(document.createElement('div'), { className: 'first-hand' });
+    hand.append(handPicture());
+    layer.append(ring, ghost, hand);
+    said = Object.assign(document.createElement('p'), { className: 'first-said' });
+    said.setAttribute('role', 'status');
+    grey.setAttribute('hidden', '');
+    h.game.append(grey, layer, said);
+    // The screen changed shape: once it is still, point at where things are now.
+    let settle = 0;
+    window.addEventListener('resize', () => {
+      clearTimeout(settle);
+      settle = window.setTimeout(() => { if (!layer!.hidden) { cutDisplay(); again?.(); } }, 350);
+    }, { passive: true });
+  };
+
+  const stop = (): void => {
+    cancelAnimationFrame(frame);
+    for (const a of running) a.cancel();
+    running = [];
+    layer?.classList.remove('is-still');
+  };
+
+  /** Where to touch a thing: the middle of a tile or a pile, the open corner of a card under its neighbours. */
+  const touch = (selector: string): P | null => {
+    const el = document.querySelector(selector);
+    const box = (el?.matches('.hex-cell') ? el.querySelector(':scope > path.hex') ?? el : el)?.getBoundingClientRect();
+    if (!box || !box.width) return null;
+    const card = selector.includes('.card');
+    return { x: box.left + (card ? Math.min(20, box.width * 0.36) : box.width / 2), y: box.top + (card ? Math.min(40, box.height * 0.42) : box.height / 2) };
+  };
+  /** The hand with its fingertip on a point. */
+  const tipAt = (p: P, scale = 1): string => `translate(${(p.x - (TIP.x + 0.5) * DOT).toFixed(1)}px, ${p.y.toFixed(1)}px) scale(${scale})`;
+  const at = (p: P, scale: number): string => `translate(${p.x.toFixed(1)}px, ${p.y.toFixed(1)}px) scale(${scale})`;
+
+  const run = (el: HTMLElement, frames: Keyframe[], duration: number, delay: number): void => {
+    running.push(el.animate(frames, { duration, delay, iterations: SHOW.times, easing: 'linear', fill: 'none' }));
+  };
+
+  const press = (points: readonly P[], delay: number): void => {
+    const total = SHOW.pressMs + (points.length - 1) * SHOW.stepMs;
+    const k = (ms: number): number => Math.min(1, ms / total);
+    const first = points[0]!, last = points.at(-1)!;
+    const frames: Keyframe[] = [{ transform: tipAt({ x: first.x + SHOW.from.x, y: first.y + SHOW.from.y }), opacity: 0, offset: 0, easing: 'cubic-bezier(.22,1,.36,1)' }];
+    const rings: Keyframe[] = [{ transform: at(first, 0.4), opacity: 0, offset: 0 }];
+    points.forEach((p, i) => {
+      const t = 460 + i * SHOW.stepMs;
+      frames.push(
+        { transform: tipAt(p), opacity: 1, offset: k(t), easing: 'ease-in' },
+        { transform: tipAt(p, 0.86), opacity: 1, offset: k(t + 110), easing: 'ease-out' },
+        { transform: tipAt(p), opacity: 1, offset: k(t + 250), easing: 'cubic-bezier(.45,0,.2,1)' },
+      );
+      rings.push(
+        { transform: at(p, 0.4), opacity: 0, offset: k(t + 100) },
+        { transform: at(p, 0.5), opacity: 0.9, offset: k(t + 112), easing: 'ease-out' },
+        { transform: at(p, 1.5), opacity: 0, offset: k(t + 480) },
+      );
+    });
+    frames.push({ transform: tipAt({ x: last.x + 10, y: last.y + 18 }), opacity: 0, offset: k(total - 320) }, { transform: tipAt({ x: last.x + 10, y: last.y + 18 }), opacity: 0, offset: 1 });
+    rings.push({ transform: at(last, 1.5), opacity: 0, offset: 1 });
+    run(hand!, frames, total, delay);
+    run(ring!, rings, total, delay);
+  };
+
+  const carry = (from: P, to: P, delay: number): void => {
+    const box = ghost!.firstElementChild as HTMLElement;
+    const w = parseFloat(box.style.width), ht = parseFloat(box.style.height);
+    // the card hangs a little above the fingertip, so its number is never under the hand
+    const held = (p: P, scale: number, rot = 0): string => `translate(${(p.x - w / 2).toFixed(1)}px, ${(p.y - ht * 0.92).toFixed(1)}px) rotate(${rot}deg) scale(${scale})`;
+    const lean = Math.max(-9, Math.min(9, (to.x - from.x) / 26));
+    const mid = { x: (from.x + to.x) / 2, y: (from.y + to.y) / 2 - 14 };
+    const path = 'cubic-bezier(.5,0,.24,1)';
+    run(hand!, [
+      { transform: tipAt({ x: from.x + SHOW.from.x, y: from.y + SHOW.from.y }), opacity: 0, offset: 0, easing: 'cubic-bezier(.22,1,.36,1)' },
+      { transform: tipAt(from), opacity: 1, offset: 0.2, easing: 'ease-in' },
+      { transform: tipAt(from, 0.86), opacity: 1, offset: 0.27, easing: path },
+      { transform: tipAt(to, 0.86), opacity: 1, offset: 0.64, easing: 'ease-out' },
+      { transform: tipAt(to), opacity: 1, offset: 0.72 },
+      { transform: tipAt({ x: to.x + 12, y: to.y + 20 }), opacity: 0, offset: 0.86 },
+      { transform: tipAt({ x: to.x + 12, y: to.y + 20 }), opacity: 0, offset: 1 },
+    ], SHOW.carryMs, delay);
+    run(ghost!, [
+      { transform: held(from, 0.8), opacity: 0, offset: 0 },
+      { transform: held(from, 0.8), opacity: 0, offset: 0.24 },
+      { transform: held(from, 1), opacity: 1, offset: 0.3, easing: path },
+      { transform: held(mid, 1.06, lean), opacity: 1, offset: 0.46, easing: path },
+      { transform: held(to, 1), opacity: 1, offset: 0.64, easing: 'ease-in' },
+      { transform: held({ x: to.x, y: to.y + ht * 0.4 }, 0.72), opacity: 0.9, offset: 0.72 },
+      { transform: held({ x: to.x, y: to.y + ht * 0.4 }, 0.72), opacity: 0, offset: 0.88 },
+      { transform: held(to, 0.72), opacity: 0, offset: 1 },
+    ], SHOW.carryMs, delay);
+    run(ring!, [
+      { transform: at(to, 0.4), opacity: 0, offset: 0 },
+      { transform: at(to, 0.5), opacity: 0, offset: 0.645 },
+      { transform: at(to, 0.6), opacity: 0.9, offset: 0.66, easing: 'ease-out' },
+      { transform: at(to, 1.7), opacity: 0, offset: 0.86 },
+      { transform: at(to, 1.7), opacity: 0, offset: 1 },
+    ], SHOW.carryMs, delay);
+  };
+
+  const perform = (g: Gesture, wait: number): void => {
+    stop();
+    // the light finds its target in this same frame; the hand reads where things are in the next one
+    frame = requestAnimationFrame(() => {
+      if (!layer || layer.hidden) return;
+      const points = (g.t === 'press' ? g.at : [g.from]).map(touch).filter((p): p is P => !!p);
+      if (!points.length) return;
+      if (!h.lively()) {
+        hand!.style.transform = tipAt(points[0]!);
+        layer.classList.add('is-still');
+        return;
+      }
+      const to = g.t === 'carry' ? touch(g.to) : null;
+      if (g.t === 'carry' && to) {
+        ghost!.replaceChildren(cardPicture(g.card.suit, g.card.rank));
+        carry(points[0]!, to, wait);
+      } else press(points, wait);
+    });
+  };
+
+  /** The sheet, with the display left out of it: the score keeps its colours, the player's green and their red. */
+  const cutDisplay = (): void => {
+    const r = document.getElementById('smart-led')?.getBoundingClientRect();
+    const d = `M0 0H${innerWidth}V${innerHeight}H0Z${r && r.width ? `M${r.left} ${r.top}h${r.width}v${r.height}h${-r.width}Z` : ''}`;
+    const sheet = grey!.querySelector('path')!;
+    if (sheet.getAttribute('d') !== d) sheet.setAttribute('d', d);
+  };
+
+  /** The road's lights, on the board's own ground, so the camera carries them. */
+  let road: SVGGElement | null = null;
+  let roadKey = '';
+  const lay = (keys: readonly string[], mine: ReadonlySet<string>): void => {
+    const svg = h.svg();
+    if (roadKey !== keys.join('|') || road?.ownerSVGElement !== svg) {
+      road?.remove();
+      roadKey = keys.join('|');
+      const mids = keys.map((k) => {
+        const b = svg.querySelector<SVGGraphicsElement>(`.hex-cell[data-key="${k}"] > path.hex`)?.getBBox();
+        return b ? { x: b.x + b.width / 2, y: b.y + b.height / 2, r: b.width } : null;
+      });
+      if (mids.some((m) => !m)) { roadKey = ''; return; }
+      road = document.createElementNS(SVG, 'g');
+      road.setAttribute('class', 'first-road');
+      road.setAttribute('pointer-events', 'none');
+      // (between the middles, never on one: a tile's number stays readable)
+      const DOTS = 3;
+      for (let i = 0; i + 1 < mids.length; i++) for (let d = 1; d <= DOTS; d++) {
+        const c = document.createElementNS(SVG, 'circle'), a = mids[i]!, b = mids[i + 1]!, t = 0.2 + d * 0.15;
+        c.setAttribute('cx', (a.x + (b.x - a.x) * t).toFixed(2));
+        c.setAttribute('cy', (a.y + (b.y - a.y) * t).toFixed(2));
+        c.setAttribute('r', (a.r * 0.045).toFixed(2));
+        c.dataset.to = keys[i + 1]!;
+        c.style.transitionDelay = `${(i * DOTS + d) * 70}ms`;
+        road.append(c);
+      }
+      svg.append(road);
+      void road.getBoundingClientRect();
+    }
+    for (const c of road!.children) {
+      c.classList.add('is-on');
+      c.classList.toggle('is-done', mine.has((c as SVGElement).dataset.to!));
+    }
+  };
+
+  return {
+    /**
+     * One step, shown. `mine`: it is the player's to make (the table is black and white but for it); otherwise the
+     * table is in colour. `staged`: false in levels 4-10, where only the hand comes out, after a quiet spell. `wake`: a quiet spell has passed, show it again now.
+     */
+    show(o: { beat: Beat | null; move: Action | null; state: State; level: number; mine: boolean; staged: boolean; wake: number; road?: readonly string[] | undefined }): void {
+      build();
+      layer!.hidden = false;
+      if (o.staged) {
+        grey!.removeAttribute('hidden');
+        document.documentElement.dataset.first = o.mine && o.beat ? 'mine' : 'theirs';
+        cutDisplay();
+      }
+      if (o.road) lay(o.road, new Set(Object.keys(o.state.board).filter((k) => o.state.board[k]?.owner === 0)));
+      const text = o.beat?.say ?? '';
+      if (said!.textContent !== text) said!.textContent = text;
+      const next = o.mine && o.beat ? `${o.beat.id}|${JSON.stringify(o.beat.lit)}` : '';
+      const woken = o.wake > wake;
+      wake = o.wake;
+      if (next === key && !woken) return;
+      key = next;
+      const g = next ? gestureFor(o.beat!.lit, o.move, o.state) : null;
+      if (!g) { again = null; stop(); return; }
+      const wait = o.wake > 0 ? 0 : handWait(o.level, o.beat!);
+      again = () => perform(g, 0);
+      perform(g, wait);
+    },
+    /** Not that one: the thing that was touched shakes its head, and the hand shows the right one again. */
+    no(target: Element | null): void {
+      h.knock();
+      const el = target?.closest<HTMLElement>('#hand .card, #deck, #discard, #board .hex-cell, button') ?? null;
+      if (el && h.lively() && typeof el.animate === 'function') {
+        const d = el.matches('.hex-cell') ? 2.2 : 5;
+        el.animate([0, -d, d, -d * 0.6, d * 0.3, 0].map((x) => ({ translate: `${x}px 0` })), { duration: 300, easing: 'ease-out', composite: 'add' });
+      }
+      again?.();
+    },
+    clear(): void {
+      if (!layer || layer.hidden) return;
+      key = '';
+      wake = 0;
+      again = null;
+      stop();
+      road?.remove();
+      road = null;
+      roadKey = '';
+      delete document.documentElement.dataset.first;
+      layer.hidden = true;
+      grey!.setAttribute('hidden', '');
+      said!.textContent = '';
+    },
+  };
+}

@@ -2034,6 +2034,8 @@ type ModeName = keyof typeof MODE_NAMES;
 export const UNLOCKS = Object.freeze({
   opened: (modes: readonly ModeName[]): string =>
     modes.length ? `${modes.map((m) => MODE_NAMES[m]).join(' and ')} ${modes.length > 1 ? 'are' : 'is'} open.` : '',
+  /** What a shut key says when it is tapped (web/src/menu/shut-door.ts). */
+  finishLevel: (level: number): string => `Finish level ${level}`,
 });
 
 /** RANKED (docs/game/RANKED.md): your rank is a number, 1 to 9, like the tiles. */

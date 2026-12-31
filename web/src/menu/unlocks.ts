@@ -6,11 +6,11 @@ import { CAMPAIGN_LEVELS } from '../../../src/campaign/index.js';
 import { UNLOCKS } from '../../../src/strings.js';
 import { FACE_DOWN_READ_KEY } from '../face-down/index.js';
 import { readAccountIdentity } from '../logic/account-progress.js';
-import { modeOpen, openedBy, playGoesStraightIn } from '../logic/unlocks.js';
+import { NEW_START_DOORS, OPENS_AT_LEVEL, modeOpen, openedBy, playGoesStraightIn, shutUntil } from '../logic/unlocks.js';
 import type { Mode, UnlockFacts } from '../logic/unlocks.js';
 import { IDENTITY_STORAGE_KEY } from '../online/identity.js';
 import { DUEL_MET_KEY } from '../online/lobby/first-duel.js';
-import { gradualModesOnRoute } from '../switches.js';
+import { gradualModesOnRoute, newStartOnRoute } from '../switches.js';
 
 export const UNLOCK_KEY = 'severgrow.unlocks.v1';
 /** Set by every game ever started on this device (app/start-game.ts). */
@@ -61,6 +61,8 @@ export const unlockFacts = ({ storage, completed, account, signedIn, duels }: Un
 export type Unlocks = {
   /** Is this mode on the menu? */
   open: (mode: Mode) => boolean;
+  /** On the menu but shut: the level that opens it (the new start only); null otherwise. */
+  shut: (mode: 'practice' | 'online') => number | null;
   /** PLAY starts the level itself. */
   straightIn: () => boolean;
   /** What winning this level has just opened, in one line. */
@@ -78,24 +80,28 @@ export type UnlockHooks = {
   offers: (mode: Mode) => boolean;
   search?: string;
   on?: boolean;
+  newStart?: boolean;
 };
 
 export const mountUnlocks = (h: UnlockHooks): Unlocks => {
   const on = h.on ?? gradualModesOnRoute();
+  const newStart = h.newStart ?? newStartOnRoute();
+  const doors = newStart ? NEW_START_DOORS : OPENS_AT_LEVEL;
   // An app shortcut (`?open=online`) has already chosen: nothing stands in its way on this visit.
   const chosen = new URLSearchParams(h.search ?? '').has('open');
   const facts = (): UnlockFacts => unlockFacts({
     storage: h.storage, completed: h.completed(), account: h.account(), duels: h.duels?.() ?? 0,
     signedIn: readAccountIdentity(h.storage as KeyValue | null)?.kind === 'account',
   });
-  if (!on) return { open: (m) => m !== 'ranked', straightIn: () => false, opened: () => '', freshFaceDown: () => false };
+  if (!on) return { open: (m) => m !== 'ranked', shut: () => null, straightIn: () => false, opened: () => '', freshFaceDown: () => false };
   return {
-    open: (mode) => (chosen && mode !== 'ranked') || modeOpen(mode, facts()),
-    straightIn: () => !chosen && playGoesStraightIn(facts()),
-    opened: (level) => UNLOCKS.opened(openedBy(level, facts()).filter((m) => m !== 'planet' && h.offers(m)) as ('practice' | 'online' | 'face-down')[]),
+    open: (mode) => (chosen && mode !== 'ranked') || modeOpen(mode, facts(), doors),
+    shut: (mode) => (newStart && !chosen ? shutUntil(mode, facts()) : null),
+    straightIn: () => !chosen && playGoesStraightIn(facts()) && !(newStart && facts().level > 0),
+    opened: (level) => UNLOCKS.opened(openedBy(level, facts(), doors).filter((m) => m !== 'planet' && h.offers(m)) as ('practice' | 'online' | 'face-down')[]),
     freshFaceDown: () => {
       const f = facts();
-      return !f.veteran && modeOpen('face-down', f) && !h.storage?.get(FACE_DOWN_READ_KEY);
+      return !f.veteran && modeOpen('face-down', f, doors) && !h.storage?.get(FACE_DOWN_READ_KEY);
     },
   };
 };

@@ -13,7 +13,7 @@ import { bloomNoRoom } from '../logic/bloom-room.js';
 import { hapticFor, undoPitches } from '../logic/feedback.js';
 import { forecastMove, needsConfirm } from '../logic/forecast.js';
 import { fruitCardState } from '../logic/fruitcard.js';
-import { futa04OneTap, kindCards, onlyChoice, playNow, playNowBlast, targetHexes } from '../logic/interaction.js';
+import { futa04OneTap, kindCards, kindOf, onlyChoice, playNow, playNowBlast, targetHexes } from '../logic/interaction.js';
 import type { NoteEvent } from '../logic/playnotes.js';
 import type { Session } from '../logic/session.js';
 import type { Settings } from '../logic/settings.js';
@@ -243,6 +243,16 @@ export function mountInput(app: InputHooks) {
       if (r) sayWhyAtPoint(r.left + r.width / 2, r.top + r.height / 2, TAP_WHY.draw, document.body);
       return;
     }
+    // A staged first game (first-games/): the lit cards ARE the move, so one touch on any of them lifts them all.
+    const only = app.session.legal[0];
+    const kind = lessonActive()?.script && only && 'cards' in only && only.cards.includes(id) && app.session.sel.kind === null ? kindOf(only) : null;
+    if (kind) {
+      sound.cardSelect();
+      app.session.cancel();
+      if (kind.startsWith('bloom-mega-')) app.session.tapKind(kind); else beginBloomKind(kind, id);
+      render();
+      return;
+    }
     if (IS_FUTA04 && app.session.view.phase === 'ACT') {
       const bomb = app.session.view.hand.find(c => c.id === id)?.suit === null;
       if (bomb && app.session.sel.kind?.startsWith('bloom-mega-') && kindCards(app.session.sel.kind).includes(id)) {
@@ -364,8 +374,9 @@ export function mountInput(app: InputHooks) {
     // Classic only: tapping a card throws it directly (only the last card asks first, per "Confirm
     // moves"). The product always selects first and throws by gesture, never by card tap.
     if (!IS_FUTA04 && app.session.view.phase === 'DISCARD' && app.session.pending?.t === 'Discard' && !asksConfirm(app.session.pending)) return humanPlay(app.session.pending);
-    // A card with just one place to grow picks it at once: one tap plays it (Undo takes it back).
-    if (app.session.sel.card !== null && app.session.sel.hex === null && (!IS_FUTA04 || app.session.view.hand.find(c => c.id === app.session!.sel.card)?.suit !== null)) {
+    // A card with just one place to grow picks it at once: one tap plays it (Undo takes it back). Not in a staged
+    // first game: every card has one place there, and putting it down is the thing being learned.
+    if (!lessonActive()?.script && app.session.sel.card !== null && app.session.sel.hex === null && (!IS_FUTA04 || app.session.view.hand.find(c => c.id === app.session!.sel.card)?.suit !== null)) {
       const only = [...targetHexes(app.session.view, app.session.legal, app.session.sel)];
       if (only.length === 1) app.session.tapHex(only[0]!);
     }

@@ -5,6 +5,17 @@
 // for that moment. A new touch resets it to zero.
 export const IDLE_STEPS_MS = Object.freeze([6_000, 12_000, 20_000] as const);
 
+/**
+ * THE NEW START'S PACE, levels 4-10 (owner, 2026-12-31: "have quick idle calls to action so it's ultra obvious what
+ * to do unless someone is quick with it already"): the light at 2 s, the hand that shows the move at 4.5 s, the
+ * hand again at 9 s. Three quick moves in a row say this player knows, and the help steps back until they slow down.
+ */
+export const QUICK_STEPS_MS = Object.freeze([2_000, 4_500, 9_000] as const);
+export const FLUENT_MS = 2_600;
+/** `last`: how long the player's latest steps took, newest last. */
+export const paceSteps = (last: readonly number[]): readonly number[] =>
+  last.length >= 3 && last.slice(-3).every((ms) => ms < FLUENT_MS) ? IDLE_STEPS_MS : QUICK_STEPS_MS;
+
 export type IdleStage = 0 | 1 | 2 | 3;
 
 export type IdleWatch = {
@@ -22,6 +33,7 @@ export type IdleWatch = {
 export const createIdleWatch = (
   onStage: (stage: IdleStage) => void,
   timers: Pick<typeof globalThis, 'setTimeout' | 'clearTimeout'> = globalThis,
+  steps: () => readonly number[] = () => IDLE_STEPS_MS,
 ): IdleWatch => {
   let handles: ReturnType<typeof setTimeout>[] = [];
   let stage: IdleStage = 0;
@@ -32,7 +44,7 @@ export const createIdleWatch = (
   const reset = () => {
     stop();
     stage = 0;
-    IDLE_STEPS_MS.forEach((ms, i) => {
+    steps().forEach((ms, i) => {
       handles.push(timers.setTimeout(() => {
         stage = (i + 1) as IdleStage;
         onStage(stage);

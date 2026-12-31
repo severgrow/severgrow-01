@@ -1,0 +1,33 @@
+/* The first three games, without words (first-games/mount.ts, docs/game/FIRST-GAMES.md). Everything here hangs on
+   html[data-first], which only a staged game sets. */
+
+/* COLOUR MEANS "TOUCH ME". A sheet that takes the colour out of the table and leaves its light alone, with the lit
+   thing cut out of it (the lesson light's own cut-outs, player/glass-surface.ts). It only fades; at rest it is a
+   still picture. */
+#first-grey { position:fixed; inset:0; z-index:33; width:100vw; height:100dvh; pointer-events:none;
+  mix-blend-mode:saturation; opacity:0; transition:opacity 460ms cubic-bezier(.22,1,.36,1); }
+#first-grey path { fill:#000; }
+html[data-first='mine'] #first-grey { opacity:.88; transition-duration:260ms; }
+#first-grey[hidden] { display:none; }
+/* with the colour gone the rest needs far less shade: the whole table stays readable */
+html[data-first] #tutorial-focus[data-lesson='1'][data-tier] .focus-dim { fill:rgba(0,0,0,.12); }
+/* the hand points, so the arrow does not */
+html[data-first] #tutorial-focus .focus-pointer-root { display:none; }
+
+#first-show { position:fixed; inset:0; z-index:36; pointer-events:none; overflow:hidden; contain:strict; }
+#first-show[hidden] { display:none; }
+#first-show > * { position:absolute; left:0; top:0; opacity:0; will-change:transform, opacity; }
+#first-show canvas { display:block; }
+#first-show .first-ring { width:56px; height:56px; margin:-28px 0 0 -28px; border-radius:50%;
+  background:radial-gradient(circle, rgba(247,240,226,0) 42%, rgba(247,240,226,.55) 60%, rgba(247,240,226,0) 72%); }
+/* Reduce motion: the hand stands still on the thing to touch. */
+#first-show.is-still .first-hand { opacity:1; }
+
+/* THE ROAD: the plan of game 3, drawn on the ground as a line of lights. */
+#board .first-road circle { fill:#fff3d4; opacity:0; }
+#board .first-road circle.is-on { opacity:.85; transition:opacity 220ms ease-out; }
+#board .first-road circle.is-done { opacity:0; transition:opacity 500ms ease-out; }
+
+.first-said { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap; }
+/* No words: the card's name in its own bubble neither. */
+html[data-first] #card-tip { display:none; }

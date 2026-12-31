@@ -12,12 +12,12 @@ import { CAMPAIGN, HELP, LESSON, OPP } from '../../../src/strings.js';
 import { FEATURES, IS_FUTA04 } from '../channel.js';
 import { tapAnswer } from '../lessons/answer.js';
 import { SMALL_HOMES } from '../lessons/authored.js';
-import { createIdleWatch } from '../lessons/idle.js';
+import { IDLE_STEPS_MS, createIdleWatch, paceSteps } from '../lessons/idle.js';
 import { skipPlan } from '../logic/emptyturn.js';
 import { LESSON_META_KEY, encodeLessonMeta } from '../lessons/lesson-save.js';
 import { litTarget, litTargetAndQuiet, tapOf } from '../lessons/lesson-view.js';
 import { lessonVoiceFor } from '../lessons/lesson-voice.js';
-import { goalReachable, lessonBeat, lessonIsFree, lessonLocked, isTeaching, lessonOffersBloom, openingDisplay, presentedLessonBeat, revealFor, showsBloomExample } from '../lessons/lessons.js';
+import { goalReachable, lessonBeat, lessonIsFree, lessonLocked, isTeaching, lessonOffersBloom, openingDisplay, presentedLessonBeat, revealFor, showsBloomExample, suggestMove } from '../lessons/lessons.js';
 import type { Beat, Lesson } from '../lessons/lessons.js';
 import { LESSON_MASTERY_KEY, displayTier, encodeMastery, firstOf, firstsKnown, helloSeen, recordFirst, recordHello } from '../lessons/mastery.js';
 import type { ActionKind, LessonTier, Mastery, PowerKind } from '../lessons/mastery.js';
@@ -46,6 +46,8 @@ import { matchModeWord } from './desk-window.js';
 import type { DeskWindow } from './desk-window.js';
 import type { GlassSurface, IntelGuide, IntelTabId } from '../player/glass-surface.js';
 import { lightLessonRanks } from '../player/lesson-rank-light.js';
+import { stagedTakes, sumFor, sum } from '../first-games/plan.js';
+import type { FirstGames } from '../first-games/mount.js';
 import type { BoardView } from '../ui/board.js';
 import { setData } from '../ui/dom-update.js';
 import { anim, cardFace, suitClass } from '../ui/effects.js';
@@ -148,6 +150,15 @@ export function mountLessons(app: LessonsHooks) {
   /** Which side the header capsule last showed (for its cross-fade). */
   let lastTurnKey = '';
   let lessonAnswerTimer = 0;
+  /** The staged games' own screen part (first-games/): fetched when the first of them starts. */
+  let firstGames: FirstGames | null = null;
+  let firstGamesAsked = false;
+  /** A sum the display holds after a tap on a tile the card cannot take. */
+  let wrongSum: string | null = null;
+  let wrongSumTimer = 0;
+  /** How long the player's last steps took, ms, and when the one now waiting began (levels 4-10 of the new start). */
+  let pace: number[] = [];
+  let stepAt = 0;
   /** The step the idle count was last started for (history length and phase of my turn). */
   let lessonIdleStep = '';
   let lessonShownBeatId = '';
@@ -178,7 +189,7 @@ export function mountLessons(app: LessonsHooks) {
     app.lessonIdleStage = stage;
     app.lessonIdle = stage > 0;
     // Idle can reveal a lesson hint. It never redraws the match behind that hint.
-    if (!app.session || document.hidden || $('game').hidden || !lessonActive() || guidanceOff() ||
+    if (!app.session || document.hidden || $('game').hidden || !lessonActive() || guidanceOff() && !lessonActive()?.script ||
       !myTurn() || busy() || lessonStageActive() || app.lessonBeatNow?.explain || app.lessonRepeatOpen || app.openSheet) return;
     const before = app.lessonBeatNow?.lit;
     renderLessonGuide();
@@ -186,7 +197,7 @@ export function mountLessons(app: LessonsHooks) {
     const oldCard = before?.t === 'card' ? before.id : null;
     const newCard = after?.t === 'card' ? after.id : null;
     if (oldCard !== newCard) renderHand(app.session.view, currentAdvice());
-  });
+  }, globalThis, () => (lessonActive()?.quick ? paceSteps(pace) : IDLE_STEPS_MS));
 
   // ---------- levels 1-10: the lessons ----------
   // Levels 1-10 ARE the tutorial (owner, FUTASAKU /3). Each opens from an authored position
@@ -507,6 +518,7 @@ export function mountLessons(app: LessonsHooks) {
       toggleLessonRepeat();
       return true;
     }
+    if (lesson.script) return stagedDecide(e, target);
     const guided = !guidanceOff();
     const beat = app.lessonBeatNow;
     const free = lessonIsFree(lesson) || !isTeaching(lesson);
@@ -999,6 +1011,86 @@ export function mountLessons(app: LessonsHooks) {
       locked && app.session?.state.phase === 'DRAW' && (target === 'deck' || target === 'discard') ? target : '');
   }
 
+  function fetchFirstGames(): void {
+    if (firstGamesAsked) return;
+    firstGamesAsked = true;
+    void import('../first-games/mount.js').then((m) => {
+      firstGames = m.mountFirstGames({ game: $('game'), svg: () => board.svg, lively: () => motionOn() && !app.settings.reduceMotion, knock: () => sound.illegal() });
+      app.lessonShownKey = '';
+      render();
+    }, () => { firstGamesAsked = false; });
+  }
+
+  /**
+   * A STAGED GAME (levels 1-3 of the new start): no words, no box. The light says where, the hand of dots shows
+   * how, the display does the sum or holds the score (docs/game/FIRST-GAMES.md).
+   */
+  function renderStagedGame(lesson: Lesson, st: State): void {
+    const glass = app.glassSurface!;
+    hideLessonPlate();
+    if (!firstGames) return fetchFirstGames();
+    const waiting = !app.handSettled || lessonStageActive();
+    if (app.pregameHold || app.openSheet || st.phase === 'GAME_OVER' || waiting) {
+      publishLessonBeat(null);
+      app.lessonBreath?.clear();
+      glass.hide();
+      firstGames.clear();
+      app.lessonShownKey = '';
+      if (app.lessonHoldingScore) { app.lessonHoldingScore = false; app.smartCockpit?.holdScore?.(false); }
+      app.smartCockpit?.quiet?.(waiting);
+      app.smartCockpit?.led?.(waiting ? openingDisplay(lesson, st, app.lessonSeen) : null);
+      return;
+    }
+    const mine = st.actor === HUMAN && !busy();
+    let beat = lessonBeat(lesson, st, lessonCtx());
+    if (beat?.id === 'end' && lessonEndsByItself()) beat = null;
+    const stepKey = mine ? `${st.history?.length ?? 0}|${st.phase}|${beat?.id ?? ''}` : '';
+    if (stepKey && stepKey !== lessonIdleStep) { lessonIdleStep = stepKey; lessonArmIdle(); }
+    if (!mine) lessonIdleStep = '';
+    publishLessonBeat(beat, true);
+    const move = mine ? suggestMove(lesson, st) : null;
+    const lit = beat && mine ? litTarget(beat.lit, SMALL_HOMES) : { selectors: [] as string[], shape: 'none' as const };
+    app.lessonBreath?.sync(lit.selectors, lit.shape, lit.selectors.length > 0 && motionOn() && !app.settings.reduceMotion);
+    firstGames.show({ beat: mine ? beat : null, move, state: st, level: lesson.level, mine, staged: true, wake: app.lessonIdleStage, road: lesson.script!.road });
+    // The display: hello until the first card, then a sum while there is one to do, then the score.
+    const word = openingDisplay(lesson, st, app.lessonSeen) ?? (mine ? wrongSum ?? sumFor(move, st) : null);
+    const key = JSON.stringify(['staged', lesson.level, mine, beat?.id, lit.selectors, word, app.settings.reduceMotion]);
+    if (key === app.lessonShownKey) return;
+    app.lessonShownKey = key;
+    app.smartCockpit?.quiet?.(true);
+    if (!word !== app.lessonHoldingScore) { app.lessonHoldingScore = !word; app.smartCockpit?.holdScore?.(!word); }
+    if (word) app.smartCockpit?.led?.(word);
+    if (!lit.selectors.length) { glass.hide(); return; }
+    glass.tutorial('', 0, lit.selectors, {
+      shape: lit.shape, lesson: true, inCockpit: true, tier: 'guide', stepKey: `staged:${lesson.level}:${beat!.id}`,
+      reduceMotion: app.settings.reduceMotion, arrow: false,
+    });
+  }
+
+  /** A tap in a staged game: only the lit thing answers. Any other touch shakes its head and is shown the way. */
+  function stagedDecide(e: Event, target: Element): boolean {
+    // my own move still settling: the game hurries it on, as everywhere
+    if (busy() && app.session!.state.actor === HUMAN) return false;
+    if (!myTurn() || !firstGames) return true;
+    const pe = e as PointerEvent;
+    const tap = tapOf(target as never, () => (Number.isFinite(pe.clientX) ? board.keyAtClient(pe.clientX, pe.clientY) : null));
+    const beat = app.lessonBeatNow;
+    if (beat && stagedTakes(beat.lit, tap, app.session!.sel.card)) return false;
+    // (the Bloom's own key is on the table too, and it does the same as its cards)
+    if (beat?.id === 'bloom' && target.closest('#smart-bloom-button')) return false;
+    if (tap.t === 'other' && !target.closest('button')) return false;
+    // a card held over a tile it cannot take: the display does the sum
+    const st = app.session!.state;
+    const held = st.hands[0].find((c) => c.id === app.session!.sel.card);
+    const tile = tap.t === 'hex' ? st.board[tap.key] : null;
+    clearTimeout(wrongSumTimer);
+    wrongSum = held && held.suit !== null && tile && !tile.root && held.rank <= tile.strength ? sum(held.rank, tile.strength) : null;
+    if (wrongSum) wrongSumTimer = window.setTimeout(() => { wrongSum = null; render(); }, 1800);
+    firstGames.no(tap.t === 'hex' ? document.querySelector(`#board .hex-cell[data-key="${tap.key}"]`) : target);
+    if (wrongSum) render();
+    return true;
+  }
+
   function renderLessonGuide(): void {
     const lesson = lessonActive()!;
     const st = app.session!.state;
@@ -1013,6 +1105,8 @@ export function mountLessons(app: LessonsHooks) {
     }
     syncLessonPile(st);
     if (!app.glassSurface) return;
+    if (lesson.script) return renderStagedGame(lesson, st);
+    if (lesson.quick) fetchFirstGames(); else firstGames?.clear();
     // The header stays the menu and the logo; the words are chosen below.
     // `pregameHold`: the Who-starts ceremony owns the screen. A lesson (level 10 onwards, the only
     // levels that have both) must not paint its window or its light over the cards — the send-off
@@ -1023,6 +1117,7 @@ export function mountLessons(app: LessonsHooks) {
       hideLessonPlate();
       app.smartCockpit?.quiet?.(false);
       if (!app.lessonHoldingScore) app.smartCockpit?.led?.(null);
+      firstGames?.clear();
       if (app.lessonShownKey) {
         app.lessonShownKey = '';
         app.glassSurface.hide();
@@ -1072,6 +1167,10 @@ export function mountLessons(app: LessonsHooks) {
     // Every new step of mine starts its own quiet count: idle time spent watching their turn (or
     // reading the last step) never makes a waiting hint appear at once (owner, 2026-10-24).
     const stepKey = mine ? `${st.history?.length ?? 0}|${st.phase}` : '';
+    if (stepKey !== lessonIdleStep && lesson.quick) {
+      if (lessonIdleStep) pace = [...pace.slice(-4), performance.now() - stepAt];
+      if (stepKey) stepAt = performance.now();
+    }
     if (stepKey && stepKey !== lessonIdleStep) { lessonIdleStep = stepKey; lessonArmIdle(); }
     if (!mine) lessonIdleStep = '';
     // A hint that is not the lesson's own step (and every hint on level 10) waits for a quiet moment.
@@ -1130,6 +1229,11 @@ export function mountLessons(app: LessonsHooks) {
     const holdScore = shown?.lit.t === 'score' && !voice.display;
     if (holdScore !== app.lessonHoldingScore) { app.lessonHoldingScore = holdScore; app.smartCockpit?.holdScore?.(holdScore); }
     const lit = shown && mine ? litTarget(shown.lit, SMALL_HOMES) : { selectors: [] as string[], shape: 'none' as const };
+    // A real game of the new start: still quiet after the light, and the hand of dots shows the move.
+    if (lesson.quick && firstGames) {
+      if (shown && mine && app.lessonIdleStage >= 2) firstGames.show({ beat: shown, move: suggestMove(lesson, st), state: st, level: lesson.level, mine, staged: false, wake: app.lessonIdleStage });
+      else firstGames.clear();
+    }
     // The lit thing keeps breathing for as long as the beat is live: a card, a pile, a key. A hex
     // already breathes on the board and the display is its own light, so neither is doubled.
     app.lessonBreath?.sync(lit.selectors, lit.shape, !!shown && mine && motionOn() && !app.settings.reduceMotion);
@@ -1178,6 +1282,7 @@ export function mountLessons(app: LessonsHooks) {
   let onboardKey = '';
   function renderOnboardingGuide(v: View) {
     if (lessonActive()) return renderLessonGuide();
+    firstGames?.clear();
     // Every other screen keeps its own chrome: the plate never shows outside a lesson.
     hideLessonPlate();
     app.lessonBreath?.clear();

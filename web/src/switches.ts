@@ -64,6 +64,13 @@ export const gradualModesOnRoute = gate(GRADUAL_MODES_LIVE);
 
 // ---- hidden: in the build, on /test only ----
 
+/**
+ * The new start (owner, 2026-12-31; docs/game/FIRST-GAMES.md): levels 1-3 staged and without words, hints that
+ * keep the player's pace in levels 4-10, and Practice / Play online shown but shut until levels 3 and 10.
+ */
+export const NEW_START_LIVE = false;
+export const newStartOnRoute = gate(NEW_START_LIVE);
+
 /** Face Down, against the computer (face-down/, docs/game/FACE-DOWN.md). */
 export const FACE_DOWN_LIVE = false;
 export const faceDownOnRoute = gate(FACE_DOWN_LIVE);

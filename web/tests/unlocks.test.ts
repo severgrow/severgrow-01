@@ -1,9 +1,9 @@
 // Modes open as you play (owner, 2026-12-27); web/src/logic/unlocks.ts and web/src/menu/unlocks.ts.
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { modeOpen, openedBy, playGoesStraightIn } from '../src/logic/unlocks.js';
+import { NEW_START_DOORS, modeOpen, openedBy, playGoesStraightIn, shutUntil } from '../src/logic/unlocks.js';
 import type { Mode, UnlockFacts } from '../src/logic/unlocks.js';
-import { UNLOCK_KEY, readVeteran, unlockFacts } from '../src/menu/unlocks.js';
+import { UNLOCK_KEY, mountUnlocks, readVeteran, unlockFacts } from '../src/menu/unlocks.js';
 import { markDuelMet } from '../src/online/lobby/first-duel.js';
 import { UNLOCKS } from '../../src/strings.js';
 
@@ -57,7 +57,7 @@ describe('what just opened', () => {
   // Owner, 2026-12-27: "We don't need to say the planet and face down open after x level - player shouldn't
   // see it until reaching that level".
   it('and nothing ever says what will open later', () => {
-    expect(Object.keys(UNLOCKS)).toEqual(['opened']);
+    expect(Object.keys(UNLOCKS)).toEqual(['opened', 'finishLevel']);
   });
 });
 
@@ -100,5 +100,44 @@ describe('on the device', () => {
   it('counts the account and this device alike', () => {
     const f = unlockFacts({ storage: kv({ [UNLOCK_KEY]: 'new' }), completed: ['c1-01', 'c1-02'], account: [1, 2, 3], signedIn: false, duels: 0 });
     expect(f.level).toBe(3);
+  });
+});
+
+// OWNER CHANGED THE RULE for the new start (2026-12-31: "Practice match unlocks only after 3 level is finished,
+// online only when 10 levels are finished ... buttons are like unavailable rather than explaining. After tapping it
+// says that you need to finish x level"). On /test until the owner says so (NEW_START_LIVE).
+describe('the new start: doors you can see', () => {
+  const at = (f: Partial<UnlockFacts>) => ({ ...NEW, ...f });
+  it('practice after level 3, online after level 10', () => {
+    for (const [level, practice, online] of [[0, false, false], [2, false, false], [3, true, false], [9, true, false], [10, true, true]] as const) {
+      expect(modeOpen('practice', at({ level }), NEW_START_DOORS), `practice at ${level}`).toBe(practice);
+      expect(modeOpen('online', at({ level }), NEW_START_DOORS), `online at ${level}`).toBe(online);
+    }
+  });
+  it('a shut key shows from the first win on, and names the level that opens it', () => {
+    expect(shutUntil('practice', at({ level: 0 }))).toBeNull();
+    expect(shutUntil('practice', at({ level: 1 }))).toBe(3);
+    expect(shutUntil('online', at({ level: 1 }))).toBe(10);
+    expect(shutUntil('practice', at({ level: 3 }))).toBeNull();
+    expect(shutUntil('online', at({ level: 9 }))).toBe(10);
+    expect(shutUntil('online', at({ level: 10 }))).toBeNull();
+    expect(UNLOCKS.finishLevel(10)).toBe('Finish level 10');
+  });
+  it('nobody who had them loses them: a player from before, an account, a friend\'s link', () => {
+    for (const f of [{ veteran: true }, { account: true }, { metOnline: true }]) {
+      expect(shutUntil('practice', at({ level: 1, ...f }))).toBeNull();
+      expect(shutUntil('online', at({ level: 1, ...f }))).toBeNull();
+    }
+  });
+  it('the menu: straight in until level 1 is won, then the keys; the live game as before', () => {
+    const menu = (completed: string[], newStart: boolean) => mountUnlocks({
+      storage: kv({ [UNLOCK_KEY]: 'new' }), completed: () => completed, account: () => null, offers: () => true, on: true, newStart });
+    expect(menu([], true).straightIn()).toBe(true);
+    expect(menu(['c1-01'], true).straightIn()).toBe(false);
+    expect(menu(['c1-01'], true).shut('online')).toBe(10);
+    expect(menu(['c1-01'], false).straightIn()).toBe(true);
+    expect(menu(['c1-01'], false).shut('online')).toBeNull();
+    expect(menu(['c1-01', 'c1-02', 'c1-03'], true).opened(3)).toBe('Practice is open.');
+    expect(menu(['c1-01', 'c1-02', 'c1-03'], false).opened(3)).toBe('Practice and Play online are open.');
   });
 });

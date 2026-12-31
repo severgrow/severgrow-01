@@ -21,6 +21,8 @@
 //     moves, the grow AND a Bloom, on open ground only (never your tiles, never a key hex).
 // Level 9's real bot did nothing on 39% of its turns: that is fixed for every level in the bots
 // themselves (src/bots/keeps-growing.ts, bots-v0.11).
+import { stagedMove } from './staged.js';
+import type { StagedScript } from './staged.js';
 import { apply, coordKey, hexDistance, homeCoord, isStrangled, legalActions, neighbors, scores, viewFor } from '../../../src/engine/index.js';
 import type { Action, Card, Event, State } from '../../../src/engine/index.js';
 import { botSeed } from '../../../src/bots/levels.js';
@@ -170,7 +172,9 @@ const gentleBloom = (s: State, legal: readonly Action[], script: OpponentScript)
  * game's current version (bots-v0.11: a turn never ends without its grow), the very one a level 10
  * Seeds proof is replayed against.
  */
-export const lessonOpponentAction = (lesson: { opponent: LessonOpponent }, s: State): Action => {
+export const lessonOpponentAction = (lesson: { opponent: LessonOpponent; script?: StagedScript }, s: State): Action => {
+  const written = lesson.script ? stagedMove(lesson.script, s) : null;
+  if (written) return written;
   const o = lesson.opponent;
   if ('script' in o) return scriptedOpponentAction(s, o.script) ?? legalActions(viewFor(s, OPP))[0]!;
   const seed = botSeed(s.seed, o.bot, s.turnNumber, s.history?.length ?? 0);

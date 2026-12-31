@@ -25,6 +25,7 @@ import type { TipId as FirstTip } from '../logic/tips.js';
 import { sayHtml } from '../logic/mouse-words.js';
 import { paintPracticeStreakKeys } from '../menu/practice-streak-keys.js';
 import { installMenuSuggestion } from '../menu/suggestion.js';
+import { mountShutDoors, paintDoor } from '../menu/shut-door.js';
 import type { Unlocks } from '../menu/unlocks.js';
 import { onlineBuildEnabled } from '../online/config.js';
 import { isOnlineDuel } from '../online/duel-runtime.js';
@@ -109,6 +110,8 @@ export function mountScreens(app: ScreensHooks) {
     saveSettings, setPaused, sheetReturns, showTip, sound, startGame, syncSettingsForm, syncTurnRim,
     syncTutorialGate, updateFuta04Help,
   } = app;
+
+  mountShutDoors(document, () => { sound.unlock(); sound.illegal(); }, () => !app.settings.reduceMotion);
 
   const TRAINING_REWARD_TICKET_KEY = 'severgrow.seeds.training-ticket.v1';
   /** The head of each full screen: the row that lands one short beat after the screen's body. */
@@ -323,8 +326,8 @@ export function mountScreens(app: ScreensHooks) {
         cmp.textContent = MENU.level(current);
         cmp.setAttribute('aria-label', MENU.levelAria(current));
       }
-      $('menu-online').hidden = !online || !app.unlocks.open('online');
-      $('menu-new').hidden = !app.unlocks.open('practice');
+      paintDoor($('menu-online'), online && app.unlocks.open('online'), online ? app.unlocks.shut('online') : null);
+      paintDoor($('menu-new'), app.unlocks.open('practice'), app.unlocks.shut('practice'));
       // Modes open as you play (menu/unlocks.ts): a mode that is not open yet is not there at all.
       const faceDown = document.getElementById('menu-face-down');
       if (faceDown) {

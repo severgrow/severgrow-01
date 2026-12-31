@@ -55,6 +55,8 @@ const GLYPHS: Record<string, string> = {
   '✦':'00100/00100/11111/01110/11111/00100/00100',
   '点':'00100/00100/01110/01010/01110/10101/01010',
 };
+/** One character's rows, `1` a lit dot (first-games/ draws a card of the same dots). */
+export const ledGlyph = (char: string): readonly string[] => (GLYPHS[char] ?? GLYPHS['?']!).split('/');
 /** Every character the sign can draw (a space is a gap). */
 export const GLYPH_CHARS: ReadonlySet<string> = new Set(Object.keys(GLYPHS));
 

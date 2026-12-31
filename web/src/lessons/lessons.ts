@@ -17,6 +17,10 @@ import { FINAL_LESSON, finalLessonOpening } from './final.js';
 import { campaignLevelByNumber } from '../../../src/campaign/levels.js';
 import { campaignDeal, campaignOpening } from '../../../src/campaign/play.js';
 import { COURSE, COURSE_GAMES, courseOn } from './course.js';
+import { FIRST_COURSE } from './first-games.js';
+import { stagedMove } from './staged.js';
+import type { StagedScript } from './staged.js';
+import { newStartOnRoute } from '../switches.js';
 import type { PositionSpec } from './authored.js';
 import type { LessonOpponent } from './opponent.js';
 import { revealTierFor } from '../logic/onboarding.js';
@@ -102,6 +106,13 @@ export type Lesson = {
   ko?: boolean;
   /** Cards of this number are being saved for the Bloom: the light never says to throw one. */
   keepRank?: number;
+  /**
+   * STAGED (lessons/staged.ts, docs/game/FIRST-GAMES.md): every move of both sides is written, only the
+   * written one can be played, and nothing is ever said: the screen shows it (first-games/).
+   */
+  script?: StagedScript;
+  /** The new start's real games (4-10): quick hints that keep the player's pace (lessons/idle.ts), and no sentence windows. */
+  quick?: true;
 };
 
 /** The sentences that belong to a moment or to a move, by name. */
@@ -335,12 +346,12 @@ export const LESSONS: readonly Lesson[] = Object.freeze([
 export const tutorialLessonFor = (level: number): Lesson | null => LESSONS.find((l) => l.level === level) ?? null;
 
 /** What a campaign level teaches here: the short course's game, or one of the ten lessons. */
-export const lessonFor = (level: number, course: boolean = courseOn()): Lesson | null =>
-  course ? COURSE.find((l) => l.level === level) ?? null : tutorialLessonFor(level);
+export const lessonFor = (level: number, course: boolean = courseOn(), fresh: boolean = newStartOnRoute()): Lesson | null =>
+  course ? (fresh ? FIRST_COURSE : COURSE).find((l) => l.level === level) ?? null : tutorialLessonFor(level);
 
 /** The levels that teach, in order: three games, or ten lessons. */
-export const teachingLessons = (course: boolean = courseOn()): readonly Lesson[] =>
-  course ? COURSE.filter((l) => l.level <= COURSE_GAMES) : LESSONS;
+export const teachingLessons = (course: boolean = courseOn(), fresh: boolean = newStartOnRoute()): readonly Lesson[] =>
+  course ? (fresh ? FIRST_COURSE : COURSE).filter((l) => l.level <= COURSE_GAMES) : LESSONS;
 
 /**
  * Does this lesson speak instead of the game? The ten lessons and the first two course games do. From the
@@ -402,7 +413,7 @@ const myTurns = (s: State): Event[][] => {
  * free to choose; the light still guides by its mastery tier. A completed turn is a Discard.
  */
 export const lessonLocked = (lesson: Lesson, s: State): boolean =>
-  lesson.locked && myTurns(s).filter((t) => t.some((e) => e.t === 'Discard')).length === 0;
+  !!lesson.script || lesson.locked && myTurns(s).filter((t) => t.some((e) => e.t === 'Discard')).length === 0;
 
 const GROWTH = new Set<Event['t']>(['Sprout', 'Strengthen', 'Overgrow', 'FruitCard']);
 
@@ -667,9 +678,23 @@ const offersPower = (lesson: Pick<Lesson, 'level' | 'course' | 'offers'>, power:
 /** Is a Bloom part of this lesson's game yet? (The UI asks before it shows any Bloom hint.) */
 export const lessonOffersBloom = (lesson: Pick<Lesson, 'level' | 'course' | 'offers'>): boolean => offersPower(lesson, 'bloom');
 
+/** A staged game offers exactly one move: the written one. */
+const staged = (script: StagedScript, s: State): readonly Action[] => {
+  const a = s.actor === YOU ? stagedMove(script, s) : null;
+  return a ? [a] : [];
+};
+/** May the player make this move here? The page asks before it offers anything (app/session.ts). */
+export const lessonTakes = (lesson: Lesson, s: State, a: Action): boolean =>
+  lesson.script ? staged(lesson.script, s).some((one) => sameStagedMove(one, a)) : lessonAllows(lesson, a);
+/** A Bloom painted in another order, or with its cards the other way round, is still the written Bloom. */
+const sameStagedMove = (a: Action, b: Action): boolean => a.t === 'Bloom' && b.t === 'Bloom'
+  ? [...a.cards].sort().join() === [...b.cards].sort().join() && a.hexes.map(keyOf).sort().join() === b.hexes.map(keyOf).sort().join()
+  : JSON.stringify(a) === JSON.stringify(b);
+
 const allowedCache = new WeakMap<State, Map<string, readonly Action[]>>();
 /** Your legal moves in this lesson: the engine's, less any power the lesson has not taught yet. */
-export const lessonLegal = (lesson: Pick<Lesson, 'level' | 'course' | 'offers'>, s: State): readonly Action[] => {
+export const lessonLegal = (lesson: Pick<Lesson, 'level' | 'course' | 'offers' | 'script'>, s: State): readonly Action[] => {
+  if (lesson.script) return staged(lesson.script, s);
   let byLevel = allowedCache.get(s);
   if (!byLevel) allowedCache.set(s, byLevel = new Map());
   const which = `${lesson.level}${lesson.course ? 'c' : ''}`;
@@ -692,6 +717,7 @@ export const suggestMove = (lesson: Lesson, s: State): Action | null => {
 };
 
 const suggestFresh = (lesson: Lesson, s: State): Action | null => {
+  if (lesson.script) return staged(lesson.script, s)[0] ?? null;
   const legal = s.phase === 'ACT' && s.actor === YOU ? lessonLegal(lesson, s) : [];
   const a = suggestRaw(lesson, s);
   if (!a || a.t !== 'Sprout') return a;
@@ -888,7 +914,7 @@ const helloBeat = (lesson: Lesson, s: State, ctx: BeatCtx, goal: Goal | null, le
  * Something you have already done by yourself is never explained.
  */
 const firstsBeat = (lesson: Lesson, s: State, ctx: BeatCtx, legal: readonly Action[]): Beat | null => {
-  if (!lesson.course || !lesson.real || !ctx.firsts) return null;
+  if (!lesson.course || !lesson.real || !ctx.firsts || lesson.quick) return null;
   if (ctx.card !== null || ctx.placing !== null || ctx.throwPending !== null) return null;
   const turn = myTurns(s).filter((t) => t.some((e) => e.t === 'Discard')).length + 1;
   if ([...ctx.seen].some((id) => id.startsWith('first:') && id.endsWith(`@${turn}`))) return null;
@@ -1156,11 +1182,26 @@ const lightFor = (lesson: Lesson, s: State, ctx: BeatCtx, move: Action, legal: r
 };
 
 /**
+ * A staged game's beat: what is lit, and nothing else. `say` is for a screen reader only (first-games/):
+ * it is never painted. A Bloom or a Blast is lit as its own cards, never as a key: the cards jump.
+ */
+const stagedBeat = (lesson: Lesson, s: State, ctx: BeatCtx): Beat | null => {
+  if (s.actor !== YOU) return { id: 'their-turn', say: W.theirTurn, status: true, lit: { t: 'none' } };
+  const move = suggestMove(lesson, s);
+  if (!move) return null;
+  if ((move.t === 'Bloom' || move.t === 'MegaBomb') && ctx.placing === null)
+    return { id: move.t === 'Bloom' ? 'bloom' : 'blast', say: move.t === 'Bloom' ? W.tapBloom : W.tapBlast, lit: { t: 'cards', ids: move.cards } };
+  const { id, say, lit } = lightFor(lesson, s, ctx, move, [move]);
+  return { id, lit, ...(say ? { say } : {}) };
+};
+
+/**
  * What the display says, what the box explains, and what is lit — read from the live game.
  * Null when there is nothing to show (the game is over).
  */
 export const lessonBeat = (lesson: Lesson, s: State, ctx: BeatCtx): Beat | null => {
   if (s.phase === 'GAME_OVER') return null;
+  if (lesson.script) return stagedBeat(lesson, s, ctx);
   if (s.actor !== YOU) {
     const first = myTurns(s).length <= 1 && lesson.guide === 'always';
     return {

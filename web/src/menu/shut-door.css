@@ -1,0 +1,3 @@
+/* A mode that is not open yet (menu/shut-door.ts): the same key, with its light out. */
+#play-actions .btn[data-opens] { opacity:.4; cursor:default; transition:opacity 220ms ease; }
+#play-actions .btn[data-opens].is-saying { opacity:.95; }

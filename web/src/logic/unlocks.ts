@@ -13,6 +13,10 @@
 // and nothing that says it will come (owner, 2026-12-27: "player shouldn't see it until reaching that
 // level"). The win that opens one says so.
 //
+// THE NEW START (owner, 2026-12-31, NEW_START_LIVE; docs/game/FIRST-GAMES.md) changes two things: Play online
+// opens after level 10, and once level 1 is won Practice and Play online are on the menu SHUT: dark keys that say
+// "Finish level 3" / "Finish level 10" when tapped (menu/shut-door.ts). Everything later still simply appears.
+//
 // Pure: facts in, answers out. web/src/menu/unlocks.ts reads the device and paints the menu.
 
 export type Mode = 'practice' | 'online' | 'planet' | 'face-down' | 'ranked';
@@ -31,19 +35,26 @@ export type UnlockFacts = {
 };
 
 export const OPENS_AT_LEVEL = Object.freeze({ practice: 3, online: 3, planet: 10, 'face-down': 20 } as const);
+/** The new start's doors. */
+export const NEW_START_DOORS = Object.freeze({ practice: 3, online: 10, planet: 10, 'face-down': 20 } as const);
+type Doors = Readonly<Record<keyof typeof OPENS_AT_LEVEL, number>>;
 export const RANKED_AFTER_DUELS = 5;
 
-export const modeOpen = (mode: Mode, f: UnlockFacts): boolean => {
+export const modeOpen = (mode: Mode, f: UnlockFacts, doors: Doors = OPENS_AT_LEVEL): boolean => {
   if (mode === 'ranked') return f.duels >= RANKED_AFTER_DUELS;
   if (f.veteran) return true;
-  if (mode === 'face-down') return f.level >= OPENS_AT_LEVEL['face-down'];
+  if (mode === 'face-down') return f.level >= doors['face-down'];
   if (f.account || (f.metOnline && mode !== 'planet')) return true;
-  return f.level >= OPENS_AT_LEVEL[mode];
+  return f.level >= doors[mode];
 };
 
 /** PLAY has only one thing behind it: it starts the level itself, with no menu in between. */
 export const playGoesStraightIn = (f: UnlockFacts): boolean => !modeOpen('practice', f) && !modeOpen('online', f);
 
+/** The new start: the level whose win opens this key, while it is on the menu shut; null when it is open, or not there yet. */
+export const shutUntil = (mode: 'practice' | 'online', f: UnlockFacts): number | null =>
+  f.level < 1 || modeOpen(mode, f, NEW_START_DOORS) ? null : NEW_START_DOORS[mode];
+
 /** What winning this level has just opened: never a mode this player already had (a veteran, an account, a friend's link). */
-export const openedBy = (level: number, f: UnlockFacts): Mode[] =>
-  (Object.keys(OPENS_AT_LEVEL) as (keyof typeof OPENS_AT_LEVEL)[]).filter((m) => OPENS_AT_LEVEL[m] === level && !modeOpen(m, { ...f, level: level - 1 }));
+export const openedBy = (level: number, f: UnlockFacts, doors: Doors = OPENS_AT_LEVEL): Mode[] =>
+  (Object.keys(doors) as (keyof Doors)[]).filter((m) => doors[m] === level && !modeOpen(m, { ...f, level: level - 1 }, doors));
