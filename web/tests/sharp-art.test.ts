@@ -5,7 +5,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { FOREST_ASH_GEOMETRY, BACKGROUND_NAMES } from '../src/ui/forestAshData.js';
 import { SHARP_ART, SHARP_SHORT_SIDE, SHARP_URLS, sharpOr, wantsSharpArt } from '../src/ui/sharp-art.js';
-import { FA_ALL_URLS, TERRITORIES, TERRITORY_IDS, BACKGROUNDS } from '../src/ui/forestAsh.js';
+import { FA_ALL_URLS, TERRITORIES, TERRITORY_IDS, faGroundUrlOf } from '../src/ui/forestAsh.js';
 
 const dir = new URL('../src/assets/forest-ash/', import.meta.url);
 const sharpDir = new URL('sharp/', dir);
@@ -52,7 +52,7 @@ describe('which screens draw the sharp set', () => {
     expect(SHARP_ART).toBe(false);
     for (const url of FA_ALL_URLS) expect(url).not.toContain('/sharp/');
     for (const id of TERRITORY_IDS) for (const s of [...TERRITORIES[id].tiles, TERRITORIES[id].home]) expect(s.url).not.toContain('/sharp/');
-    for (const bg of BACKGROUNDS) if (bg.groundUrl) expect(bg.groundUrl).not.toContain('/sharp/');
+    for (const id of BACKGROUND_NAMES) expect(faGroundUrlOf(id)).not.toContain('/sharp/');
   });
 });
 
@@ -116,6 +116,6 @@ describe('the board draws a twin exactly where its shipped picture lies', () => 
     const fa = readFileSync(new URL('../src/ui/forestAsh.ts', import.meta.url), 'utf8');
     expect(fa).toMatch(/import \{ sharpOr \} from '\.\/sharp-art\.js'/);
     expect(fa).toMatch(/url: sharpOr\(name, url\)/);
-    expect(fa).toMatch(/sharpOr\(`bg-\$\{id\}-ground`, BG_GROUND_URLS\[id\]\)/);
+    expect(fa).toMatch(/sharpOr\(`bg-\$\{id\}-ground`, GROUND_URLS\[id\]\)/);
   });
 });

@@ -13,6 +13,8 @@ import { DUEL_MET_KEY } from '../online/lobby/first-duel.js';
 import { gradualModesOnRoute, newStartOnRoute } from '../switches.js';
 
 export const UNLOCK_KEY = 'severgrow.unlocks.v1';
+/** Set the first time the Planet is opened from the menu. */
+const PLANET_SEEN_KEY = 'severgrow.planet.seen.v1';
 /** Set by every game ever started on this device (app/start-game.ts). */
 const SEEN_KEY = 'severgrow.seen';
 
@@ -69,6 +71,9 @@ export type Unlocks = {
   opened: (level: number) => string;
   /** Face Down's key keeps the suggested light until its rules have been read once. */
   freshFaceDown: () => boolean;
+  /** The new start: the Planet has just appeared and was never opened, so the menu's one light rests on its key. */
+  freshPlanet: () => boolean;
+  planetOpened: () => void;
 };
 
 export type UnlockHooks = {
@@ -93,15 +98,21 @@ export const mountUnlocks = (h: UnlockHooks): Unlocks => {
     storage: h.storage, completed: h.completed(), account: h.account(), duels: h.duels?.() ?? 0,
     signedIn: readAccountIdentity(h.storage as KeyValue | null)?.kind === 'account',
   });
-  if (!on) return { open: (m) => m !== 'ranked', shut: () => null, straightIn: () => false, opened: () => '', freshFaceDown: () => false };
+  if (!on) return { open: (m) => m !== 'ranked', shut: () => null, straightIn: () => false, opened: () => '', freshFaceDown: () => false, freshPlanet: () => false, planetOpened: () => undefined };
   return {
     open: (mode) => (chosen && mode !== 'ranked') || modeOpen(mode, facts(), doors),
     shut: (mode) => (newStart && !chosen ? shutUntil(mode, facts()) : null),
     straightIn: () => !chosen && playGoesStraightIn(facts()) && !(newStart && facts().level > 0),
-    opened: (level) => UNLOCKS.opened(openedBy(level, facts(), doors).filter((m) => m !== 'planet' && h.offers(m)) as ('practice' | 'online' | 'face-down')[]),
+    opened: (level) => UNLOCKS.opened(openedBy(level, facts(), doors).filter((m) => (newStart || m !== 'planet') && h.offers(m))),
     freshFaceDown: () => {
       const f = facts();
       return !f.veteran && modeOpen('face-down', f, doors) && !h.storage?.get(FACE_DOWN_READ_KEY);
     },
+    freshPlanet: () => {
+      const f = facts();
+      // (the menu's light is for the first ten levels only)
+      return newStart && !f.veteran && f.level >= doors.planet && f.level < 10 && !h.storage?.get(PLANET_SEEN_KEY);
+    },
+    planetOpened: () => { h.storage?.set(PLANET_SEEN_KEY, '1'); },
   };
 };

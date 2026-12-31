@@ -41,7 +41,7 @@ import type { Settings } from '../logic/settings.js';
 import { throwPileAction } from '../logic/throw-pile.js';
 import { say, sayHtml } from '../logic/mouse-words.js';
 import { moveCards } from '../names.js';
-import { isOnlineDuel } from '../online/duel-runtime.js';
+import { getOnlineSession, isOnlineDuel } from '../online/duel-runtime.js';
 import { matchModeWord } from './desk-window.js';
 import type { DeskWindow } from './desk-window.js';
 import type { GlassSurface, IntelGuide, IntelTabId } from '../player/glass-surface.js';
@@ -1631,7 +1631,8 @@ export function mountLessons(app: LessonsHooks) {
     // turn are the cockpit LED's (its resting face and GROW! / DRAW! / WAIT), not the window's.
     const online = isOnlineDuel();
     app.deskWindow?.paint({
-      match: app.session, over,
+      // (online the board's session is replaced whenever the server's answer is ahead: the same match, so the same window)
+      match: getOnlineSession() ?? app.session, over,
       mode: matchModeWord(app.campaignLevel?.number ?? null, online), matchWord: online ? '' : currentMatchLabel(),
       turn: st.turnPlayer === HUMAN ? 'mine' : 'theirs', score: [app.shownScores[0], app.shownScores[1]],
     });

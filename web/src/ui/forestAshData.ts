@@ -192,8 +192,8 @@ export type ForestAshName = keyof typeof FOREST_ASH_GEOMETRY;
 
 /** gold-frames.webp: its size and, per frame, the hex's exact bounding box in atlas pixels. */
 export const GOLD_ATLAS_SIZE = { w: 1240, h: 541 } as const;
-/** Board backgrounds (bg-<name>.webp): a painted radius-3 board, cut to its outline box. */
-export const BACKGROUND_NAMES = ['cocoa', 'lichen', 'cinder', 'clay', 'slate'] as const;
+/** The ten boards (bg-<name>-ground.webp), in the campaign's order: a painted radius-3 board, cut to its outline box. */
+export const BACKGROUND_NAMES = ['slate', 'cocoa', 'dusk', 'tide', 'cinder', 'clay', 'sand', 'lichen', 'wine', 'night'] as const;
 export const GOLD_FRAME_HEX_BOXES: readonly (readonly [number, number, number, number])[] = [[10.21, 10.28, 600, 519.62], [630.16, 10.1, 600, 519.62]];
 
 /**

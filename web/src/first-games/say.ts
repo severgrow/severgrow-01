@@ -29,7 +29,7 @@ export const sayPlace = (o: { screen: { w: number; h: number }; wrap: Box; /** T
     : { x: (wrap.left + wrap.right) / 2, top: menu?.top ?? 0, board: Math.min(o.top, under + 6), width: Math.min(Math.max(320, wrap.right - wrap.left - 32), 560), small: false };
 };
 
-const LOOKS = [420, 900, 1_500, 2_400];
+const LOOKS = [420, 800, 1_200, 1_700, 2_400];
 
 export function mountSay(h: { game: HTMLElement; lively: () => boolean; /** null while there is no board on the screen to stand over (a menu is up). */ place: () => SayPlace | null }) {
   let el: HTMLElement | null = null, now: Words | null = null, next: Words | null | undefined, since = 0, freeAt = 0, timer = 0, looks = 0;
@@ -46,10 +46,16 @@ export function mountSay(h: { game: HTMLElement; lively: () => boolean; /** null
     el!.style.top = `${top}px`;
     if (was && h.lively()) el!.animate({ translate: [`0 ${was - top}px`, '0 0'] }, { duration: 320, easing: 'cubic-bezier(.22,1,.36,1)' });
   };
-  /** The board may still be flying into its place when a line comes: a few looks, then it rests. */
+  /** The board may still be flying into its place when a line comes (longer on a slow phone): a few looks, and more
+   *  for as long as the last one still moved the line. Then it rests. */
   const settle = (i = 0): void => {
     clearTimeout(looks);
-    if (i < LOOKS.length) looks = window.setTimeout(() => { if (el) { paint(); settle(i + 1); } }, LOOKS[i]! - (LOOKS[i - 1] ?? 0));
+    looks = window.setTimeout(() => {
+      if (!el) return;
+      const was = el.style.top;
+      paint();
+      if (i + 1 < LOOKS.length || el.style.top !== was) settle(i + 1);
+    }, i < LOOKS.length ? LOOKS[i]! - (LOOKS[i - 1] ?? 0) : 500);
   };
   /** Word after word: opacity and place only, each once. With Reduce motion the whole line fades. */
   const breathe = (line: HTMLElement, coming: boolean): Promise<unknown> => {

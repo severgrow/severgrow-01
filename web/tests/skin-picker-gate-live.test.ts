@@ -35,8 +35,7 @@ describe('the skins picker on the live root', () => {
     const section = box.querySelector('#world-skin-switch');
     expect(section!.querySelector('.world-skin-locked')!.textContent).toBe('Sign in to choose a skin.');
     expect(section!.querySelector<HTMLElement>('.world-skin-locked')!.hidden).toBe(false);
-    expect(section!.querySelector<HTMLElement>('[data-group="planet"]')!.hidden, 'no choices for a guest').toBe(true);
-    expect(section!.querySelector<HTMLElement>('[data-group="game"]')!.hidden).toBe(true);
+    expect(section!.querySelector<HTMLElement>('.world-skins')!.hidden, 'no choices for a guest').toBe(true);
     expect(skinChoice()).toMatchObject({ mine: DEFAULT_SKIN.mine, theirs: DEFAULT_SKIN.theirs, mineGame: 'forest', theirsGame: 'ash' });
   });
 
@@ -55,8 +54,7 @@ describe('the skins picker on the live root', () => {
     expect(skinPickerVisible(), 'skins are live').toBe(true);
     const section = box.querySelector('#world-skin-switch');
     expect(section!.querySelector<HTMLElement>('.world-skin-locked')!.hidden, 'no prompt for an account').toBe(true);
-    expect(section!.querySelector('[data-group="planet"]')!.querySelectorAll('.world-skin-tile'), 'the full catalogue').toHaveLength(SKIN_IDS.length);
-    expect(section!.querySelector('[data-group="game"]')!.querySelectorAll('.world-skin-tile')).toHaveLength(SKIN_IDS.length);
+    expect(section!.querySelectorAll('.world-skin-tile'), 'the full catalogue').toHaveLength(SKIN_IDS.length);
     expect(skinChoice(), 'a set the account earned').toMatchObject({ mineGame: 'dune', theirsGame: 'ash' });
     expect(faSides()[0], 'the live board wears the choice').toBe('dune');
   });

@@ -46,7 +46,7 @@ const open = async (identity: 'account' | 'guest'): Promise<Page> => {
     (window as unknown as { __name: (f: unknown) => unknown }).__name = (f) => f;
     for (const prefix of ['futa05:', 'futa05-test:', '']) {
       localStorage.setItem(`${prefix}severgrow.settings.v1`, JSON.stringify({ soundOn: false, soundChosenAt: 4102444800000, music: false, reduceMotion: true, coach: false }));
-      localStorage.setItem(`${prefix}severgrow.board-skin.v1`, JSON.stringify({ mine: 'sakura', mineGame: 'sakura', theirs: 'ash', theirsGame: 'ash', background: 'slate' }));
+      localStorage.setItem(`${prefix}severgrow.board-skin.v1`, JSON.stringify({ mine: 'sakura', mineGame: 'sakura', theirs: 'ash', theirsGame: 'ash' }));
       localStorage.setItem(`${prefix}severgrow.duel.identity.v1`, JSON.stringify({ token: 'owned-set-proof', playerId: '11111111-1111-4111-8111-111111111111', displayName: 'Cedar', kind: identity }));
     }
   }, { identity });

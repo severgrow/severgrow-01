@@ -68,7 +68,7 @@ describe('the skins picker is built when its pane opens, not at start-up', () =>
     switchModule.refreshSkinPickerVisibility(); // what the panel's observer does when the pane changes
     const section = box.querySelector('#world-skin-switch');
     expect(section, 'built the first time SKINS opens').not.toBeNull();
-    expect(section!.querySelector('[data-group="planet"]')!.querySelectorAll('.world-skin-tile')).toHaveLength(SKIN_IDS.length);
+    expect(section!.querySelectorAll('.world-skin-tile')).toHaveLength(SKIN_IDS.length);
     panel.setAttribute('data-pane', 'ranking');
     switchModule.refreshSkinPickerVisibility();
     expect(box.querySelector('#world-skin-switch'), 'once built, it stays').not.toBeNull();
@@ -84,10 +84,7 @@ describe('the skins picker belongs to signed-in accounts', () => {
     expect(model.skinPickerVisible(), 'a guest may not use skins').toBe(false);
     const section = box.querySelector('#world-skin-switch');
     expect(section).not.toBeNull();
-    const planet = section!.querySelector('[data-group="planet"]')!;
-    expect(planet.hidden).toBe(true);
-    expect(section!.querySelector('[data-group="game"]')!.hidden, 'no match skins for a guest').toBe(true);
-    expect(section!.querySelector('[data-group="board"]')!.hidden).toBe(true);
+    expect(section!.querySelector('.world-skins')!.hidden, 'no skins for a guest').toBe(true);
     expect(section!.querySelector('.world-skin-locked')!.hidden).toBe(false);
     expect([...art.faSides()], 'a guest wears the product board').toEqual(['forest', 'ash']);
     expect(model.planetOwnSkin()).toBeUndefined();
@@ -105,29 +102,11 @@ describe('the skins picker belongs to signed-in accounts', () => {
     const section = box.querySelector('#world-skin-switch');
     expect(section, 'a signed-in account keeps the picker').not.toBeNull();
     expect(section!.getAttribute('aria-label')).toBe('Skins');
-    const planet = section!.querySelector('[data-group="planet"]')!;
-    const tiles = planet.querySelectorAll('.world-skin-tile');
-    expect(tiles, 'the full catalogue').toHaveLength(SKIN_IDS.length);
-    expect(tiles.some(tile => tile.dataset.value === 'colour')).toBe(false);
-    expect(tiles.map((t) => t.dataset.value)).toEqual(SKIN_IDS);
-    const game = section!.querySelector('[data-group="game"]')!;
-    expect(game.querySelectorAll('.world-skin-tile'), 'the full match catalogue').toHaveLength(SKIN_IDS.length);
-    expect(game.querySelectorAll('.world-skin-tile').some((t) => t.dataset.value === 'colour'), 'Colour is planet-only').toBe(false);
-    expect(section!.querySelector('[data-group="board"]')!.querySelectorAll('.world-skin-tile'), 'the backdrop keeps its own row').toHaveLength(6);
-  });
-
-  // OWNER CHANGED THE RULE (2026-12-03): Forest is called Garden and Water is called Ocean (ids unchanged).
-  it('shows the two appearances as distinct states with their own labels', async () => {
-    signInAs('Cedar');
-    const { switchModule, model } = await load();
-    const box = pane();
-    switchModule.mountSkinSwitch(box as unknown as HTMLElement);
-    const section = box.querySelector('#world-skin-switch')!;
-    expect(section!.querySelector('[data-group="planet"]')!.querySelector('.world-skin-value')!.textContent).toBe('Land: Garden');
-    expect(section!.querySelector('[data-group="game"]')!.querySelector('.world-skin-value')!.textContent).toBe('Tiles: Garden');
-    model.chooseSkin({ mine: 'water' });
-    expect(section!.querySelector('[data-group="planet"]')!.querySelector('.world-skin-value')!.textContent).toBe('Land: Ocean');
-    expect(section!.querySelector('[data-group="game"]')!.querySelector('.world-skin-value')!.textContent, 'one tap, both').toBe('Tiles: Ocean');
+    const tiles = section!.querySelectorAll('.world-skin-tile');
+    // OWNER CHANGED THE RULE (2026-12-31): one set of eight, for the Planet and the match; there was a row for each,
+    // and one for the board, which nobody picks any more (ui/board-ground.ts).
+    expect(tiles.map((t) => t.dataset.value), 'the full catalogue, once').toEqual(SKIN_IDS);
+    expect(tiles.filter((t) => t.getAttribute('aria-pressed') === 'true').map((t) => t.dataset.value)).toEqual(['forest']);
   });
 
   it('one skin can set the planet and the match', async () => {
@@ -138,8 +117,7 @@ describe('the skins picker belongs to signed-in accounts', () => {
     model.chooseSkin({ mine: 'sakura' });
     expect(model.skinChoice().mine).toBe('sakura');
     expect(model.skinChoice().mineGame, 'one tap, both appearances').toBe('sakura');
-    expect(sectionPlanetPressed(box, 'sakura')).toBe(true);
-    expect(sectionGamePressed(box, 'sakura'), 'the match row follows the same tap').toBe(true);
+    expect(pressed(box)).toEqual(['sakura']);
     // One painter (owner, 2026-12-03): the board wears the set and, opposite, its rival.
     expect([...art.faSides()]).toEqual(['sakura', 'cap']);
   });
@@ -169,7 +147,7 @@ describe('the skins picker belongs to signed-in accounts', () => {
   });
 
   it('a signed-in account keeps a stored six-id choice (the unlock must not pin it away)', async () => {
-    data.set(STORED, JSON.stringify({ mine: 'sakura', theirs: 'ash', mineGame: 'sakura', theirsGame: 'ash', background: 'slate' }));
+    data.set(STORED, JSON.stringify({ mine: 'sakura', theirs: 'ash', mineGame: 'sakura', theirsGame: 'ash' }));
     signInAs('Cedar');
     const { model } = await load();
     expect(model.skinChoice().mine).toBe('sakura');
@@ -181,7 +159,7 @@ describe('the skins picker belongs to signed-in accounts', () => {
     signInAs('Cedar');
     const { model, art } = await load();
     expect(model.skinChoice()).toEqual({
-      mine: 'water', theirs: 'toxic', mineGame: 'water', theirsGame: 'toxic', background: 'cocoa',
+      mine: 'water', theirs: 'toxic', mineGame: 'water', theirsGame: 'toxic',
     });
     expect([...art.faSides()]).toEqual(['water', 'toxic']);
   });
@@ -192,7 +170,6 @@ describe('the skins picker belongs to signed-in accounts', () => {
     const { model, art } = await load();
     expect(model.skinChoice().mine).toBe('toxic');
     expect([...art.faSides()]).toEqual(['toxic', 'water']);
-    expect(art.faBackground()).toBe('cocoa');
   });
 
   it('syncs the account\'s own four-id skin for any signed-in player', async () => {
@@ -243,20 +220,12 @@ describe('the skins picker belongs to signed-in accounts', () => {
     const { switchModule, model } = await load();
     const box = pane();
     switchModule.mountSkinSwitch(box as unknown as HTMLElement);
-    const section = box.querySelector('#world-skin-switch')!;
-    model.chooseSkin({ mineGame: 'toxicon' as never }); // unknown value is coerced, never crashes
-    expect(section!.querySelector('[data-group="game"]')!.querySelector('.world-skin-value')).not.toBeNull();
-    model.chooseSkin({ mineGame: 'dune' });
-    expect(sectionPlanetPressed(box, 'dune'), 'a match-only change does not pretend to change the planet').toBe(false);
-    expect(sectionGamePressed(box, 'dune')).toBe(true);
+    model.chooseSkin({ mine: 'toxicon' as never }); // unknown value is coerced, never crashes
+    expect(pressed(box)).toEqual(['forest']);
+    model.chooseSkin({ mine: 'dune' });
+    expect(pressed(box)).toEqual(['dune']);
   });
 });
 
-const sectionPlanetPressed = (box: ReturnType<typeof pane>, value: string): boolean => {
-  const group = box.querySelector('#world-skin-switch')?.querySelector('[data-group="planet"]');
-  return group?.querySelector(`.world-skin-tile[data-value="${value}"]`)?.getAttribute('aria-pressed') === 'true';
-};
-const sectionGamePressed = (box: ReturnType<typeof pane>, value: string): boolean => {
-  const group = box.querySelector('#world-skin-switch')?.querySelector('[data-group="game"]');
-  return group?.querySelector(`.world-skin-tile[data-value="${value}"]`)?.getAttribute('aria-pressed') === 'true';
-};
+const pressed = (box: ReturnType<typeof pane>): (string | undefined)[] =>
+  box.querySelector('#world-skin-switch')!.querySelectorAll('.world-skin-tile').filter((t) => t.getAttribute('aria-pressed') === 'true').map((t) => t.dataset.value);

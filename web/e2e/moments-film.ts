@@ -363,7 +363,7 @@ const film = async (browser: Browser, origin: string, moment: Moment, set: SetId
     [`${PREFIX}severgrow.settings.v1`]: JSON.stringify(QUIET),
     [`${PREFIX}severgrow.save.v7`]: positionSave({ state, coach: { step: 99, taught: [], known: [], choice: 0, summaryDone: true } }),
     // The stored choice, in the shape ui/skinChoice.ts writes: a real set is the planet's and the match's at once.
-    [`${PREFIX}severgrow.board-skin.v1`]: JSON.stringify({ mine: set, mineGame: set, theirs: set === 'ash' ? 'forest' : 'ash', theirsGame: set === 'ash' ? 'forest' : 'ash', background: 'slate' }),
+    [`${PREFIX}severgrow.board-skin.v1`]: JSON.stringify({ mine: set, mineGame: set, theirs: set === 'ash' ? 'forest' : 'ash', theirsGame: set === 'ash' ? 'forest' : 'ash' }),
     // Only a signed-in account is shown a chosen set (skinPickerVisible); a guest is pinned to Garden.
     [`${PREFIX}severgrow.duel.identity.v1`]: JSON.stringify({ token: 'moments-film', playerId: '11111111-1111-4111-8111-111111111111', displayName: 'Cedar', kind: 'account' }),
     [`${PREFIX}severgrow.install-prompt.v1`]: JSON.stringify({ games: 0, shown: true, never: true }),

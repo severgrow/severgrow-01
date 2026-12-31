@@ -1,26 +1,24 @@
-// The Planet's Skins pane. A skin can set both appearances in one tap, or the match
-// appearance can be chosen separately. Stored plain colours continue to render.
-// Every skin is a picture set (ui/forestAsh.ts TERRITORIES), so every chip is the set's own first
-// ground tile: the pane can never advertise a look the board does not draw. `skinPreviewCss`
-// remains only as the fallback for an id with no picture.
+// The Planet's Skins pane: ONE choice (owner, 2026-12-31: "lowkey messy --- maybe each skin should be for both planet
+// and and the game? board skins - remove selection"). Eight skins, one tap: your land on the Planet and your tiles in a
+// match. The board under them is not chosen by anyone (ui/board-ground.ts). Every chip is the skin's own home, the
+// piece you will see on the board, so the pane can never advertise a look the game does not draw.
 //
 // Static DOM, no timers; built once and re-marked by the ONE change notification in
 // ui/skinChoice.ts (a tap here, the account's own answer, or another tab), so a tile never marks a
 // skin the board is not wearing.
 import { isAppShell } from '../platform/platform.js';
-import { BACKGROUNDS, TERRITORIES, TERRITORY_IDS } from '../ui/forestAsh.js';
+import { TERRITORIES, TERRITORY_IDS } from '../ui/forestAsh.js';
 import type { TerritoryId } from '../ui/forestAsh.js';
-import { SKIN_IDS, SKIN_NAMES, isNewSkinId, skinPreviewCss } from '../ui/skin-catalogue.js';
-import type { PlanetSkin, SkinId } from '../ui/skin-catalogue.js';
+import { SKIN_IDS, SKIN_NAMES, isNewSkinId } from '../ui/skin-catalogue.js';
+import type { SkinId } from '../ui/skin-catalogue.js';
 import { EARNED_SKIN_LEVEL } from '../ui/skin-ids.js';
 import type { SkinLock } from '../ui/skin-ids.js';
 import {
   SKIN_SWITCH,
   adoptServerSkin,
   chooseSkin,
-  gameSkinOpen,
   onSkinChoice,
-  planetSkinOpen,
+  ownSkinId,
   setSkinOwnership,
   skinChoice,
   skinPickerVisible,
@@ -101,6 +99,7 @@ export function disconnectSkinSwitch(): void { releaseSkinSwitch(); ownedFor = n
 // ---- the pane ---------------------------------------------------------------------------------
 let paneEl: HTMLElement | null = null;
 let section: HTMLElement | null = null;
+let grid: HTMLElement | null = null;
 let note: HTMLElement | null = null;
 let lockNote: HTMLElement | null = null;
 
@@ -110,19 +109,17 @@ const element = <K extends keyof HTMLElementTagNameMap>(tag: K, className = ''):
   return node;
 };
 
-const tile = (value: string, name: string, tag: string, look: SkinLook): HTMLButtonElement => {
+const tile = (id: SkinId): HTMLButtonElement => {
   const button = element('button', 'world-skin-tile');
   button.type = 'button';
-  button.dataset.value = value;
-  button.setAttribute('aria-label', tag ? `${name}. ${tag}` : name);
+  button.dataset.value = id;
+  button.setAttribute('aria-label', SKIN_NAMES[id]);
   const thumb = element('span', 'world-skin-thumb');
   thumb.setAttribute('aria-hidden', 'true');
-  if (look.image) thumb.style.backgroundImage = `url("${look.image}")`;
-  else thumb.style.background = look.preview;
+  thumb.style.backgroundImage = `url("${TERRITORIES[id].home.url}")`;
   const label = element('span', 'world-skin-name');
-  label.textContent = name;
+  label.textContent = SKIN_NAMES[id];
   const hint = element('span', 'world-skin-tag');
-  hint.textContent = tag;
   const lock = element('span', 'world-skin-lock');
   lock.setAttribute('aria-hidden', 'true');
   lock.innerHTML = LOCK_SVG;
@@ -134,17 +131,16 @@ const tile = (value: string, name: string, tag: string, look: SkinLook): HTMLBut
 const LOCK_SVG = '<svg viewBox="0 0 18 18" fill="none"><path d="M5.5 8V5.8a3.5 3.5 0 0 1 7 0V8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><rect x="3.5" y="8" width="11" height="8" rx="2" fill="currentColor"/></svg>';
 
 /**
- * Mark a tile open or locked. A locked tile keeps its place and focus; a tap on it does nothing. Its
- * small second line says how to get it: the campaign level that gives it, or "Coming soon" for a set
- * the shop will sell (owner, 2026-12-03). An open tile gets its own line back.
+ * Mark a tile open or locked. A locked tile keeps its place and focus and shows a padlock, no more. Touched, it
+ * lights up a little and says how to get it on its own small line: the campaign level that gives it, or "Coming
+ * soon" for a set the shop will sell (owner, 2026-12-31: "make it visible after tapping at them", "all lowkey and
+ * clean"). One tile answers at a time, and the line's place is always kept, so nothing moves.
  */
 const markLock = (button: HTMLButtonElement, id: SkinId, lock: SkinLock | null): void => {
   const tag = button.querySelector<HTMLElement>('.world-skin-tag');
   const name = SKIN_NAMES[id];
-  if (button.dataset.tag === undefined) button.dataset.tag = tag?.textContent ?? '';
-  const own = button.dataset.tag;
   const why = lock === 'paid' ? ONLINE.worldSkinSoon
-    : lock === 'campaign' ? ONLINE.worldSkinAtLevel(EARNED_SKIN_LEVEL[id] ?? 100) : own;
+    : lock === 'campaign' ? ONLINE.worldSkinAtLevel(EARNED_SKIN_LEVEL[id] ?? 100) : '';
   if (tag) tag.textContent = why;
   button.setAttribute('aria-label', why ? `${name}. ${why}` : name);
   // In the iPhone and Android apps a set only the shop will sell is not shown at all: nothing can be
@@ -152,33 +148,6 @@ const markLock = (button: HTMLButtonElement, id: SkinId, lock: SkinLock | null):
   button.hidden = lock === 'paid' && isAppShell();
   if (lock) { button.dataset.lock = lock; button.setAttribute('aria-disabled', 'true'); }
   else { delete button.dataset.lock; button.removeAttribute('aria-disabled'); }
-};
-
-/** A chip's picture: a set's real tile image, or the CSS fallback ('colour'). */
-type SkinLook = { preview: string; image?: string | undefined };
-
-/** The preview a skin tile wears: the set's own first ground tile; CSS only for 'colour'. */
-const skinLook = (id: PlanetSkin): SkinLook => {
-  if ((TERRITORY_IDS as readonly string[]).includes(id)) {
-    return { preview: '', image: TERRITORIES[id as TerritoryId].tiles[0]!.url };
-  }
-  return { preview: skinPreviewCss(id) };
-};
-
-const group = (key: 'planet' | 'game' | 'board', labelText: string): { box: HTMLElement; grid: HTMLElement; value: HTMLElement } => {
-  const box = element('section', 'world-skin-group');
-  box.dataset.group = key;
-  const head = element('div', 'world-skin-head');
-  const label = element('p', 'world-pane-label');
-  label.textContent = labelText;
-  const value = element('p', 'world-skin-value');
-  value.setAttribute('role', 'status');
-  head.append(label, value);
-  const grid = element('div', 'world-skins');
-  grid.setAttribute('role', 'group');
-  grid.setAttribute('aria-label', labelText);
-  box.append(head, grid);
-  return { box, grid, value };
 };
 
 /**
@@ -206,38 +175,21 @@ const savePlanetSkin = (previous: SkinChoice, selected: SkinId): void => {
   });
 };
 
-/** Re-mark every tile from the ONE model notification. */
+/** The one locked tile that says how to get it (null: none). */
+const ask = (asked: HTMLElement | null): void => {
+  for (const button of grid?.querySelectorAll<HTMLElement>('.world-skin-tile') ?? []) button.classList.toggle('skin-asked', button === asked);
+};
+
+/** Re-mark every tile from the ONE model notification: the skin worn (never a locked one, ui/skinChoice.ts). */
 const paint = (): void => {
-  if (!section) return;
-  const choice = skinChoice();
-  const planet = section.querySelector<HTMLElement>('[data-group="planet"]');
-  const game = section.querySelector<HTMLElement>('[data-group="game"]');
-  const board = section.querySelector<HTMLElement>('[data-group="board"]');
-  for (const button of planet?.querySelectorAll<HTMLButtonElement>('.world-skin-tile') ?? []) {
-    const on = choice.mine === button.dataset.value;
-    const value = button.dataset.value as PlanetSkin;
-    markLock(button, value as SkinId, planetSkinOpen(value) ? null : skinLockFor(value as SkinId));
-    button.classList.toggle('skin-on', on);
-    button.setAttribute('aria-pressed', String(on));
+  if (!grid) return;
+  const worn = ownSkinId();
+  for (const button of grid.querySelectorAll<HTMLButtonElement>('.world-skin-tile')) {
+    const id = button.dataset.value as SkinId;
+    markLock(button, id, skinLockFor(id));
+    button.classList.toggle('skin-on', id === worn);
+    button.setAttribute('aria-pressed', String(id === worn));
   }
-  // The board wears Garden for a stored set the campaign has not given yet (ui/skinChoice.ts), so
-  // the row marks what the board wears, never a locked tile.
-  const wearing = choice.mineGame !== null && !gameSkinOpen(choice.mineGame) ? 'forest' : choice.mineGame;
-  for (const button of game?.querySelectorAll<HTMLButtonElement>('.world-skin-tile') ?? []) {
-    const on = wearing !== null && wearing === button.dataset.value;
-    markLock(button, button.dataset.value as SkinId, skinLockFor(button.dataset.value as SkinId));
-    button.classList.toggle('skin-on', on);
-    button.setAttribute('aria-pressed', String(on));
-  }
-  for (const button of board?.querySelectorAll<HTMLButtonElement>('.world-skin-tile') ?? []) {
-    const on = choice.background === button.dataset.value;
-    button.classList.toggle('skin-on', on);
-    button.setAttribute('aria-pressed', String(on));
-  }
-  const planetValue = planet?.querySelector<HTMLElement>('.world-skin-value');
-  if (planetValue) planetValue.textContent = ONLINE.worldSkinPlanetValue(SKIN_NAMES[choice.mine]);
-  const gameValue = game?.querySelector<HTMLElement>('.world-skin-value');
-  if (gameValue) gameValue.textContent = ONLINE.worldSkinGameValue(wearing ? SKIN_NAMES[wearing] : ONLINE.worldSkinGamePending);
 };
 
 const build = (): void => {
@@ -261,46 +213,20 @@ const build = (): void => {
     return;
   }
 
-  const planet = group('planet', ONLINE.worldSkinPlanet);
+  grid = element('div', 'world-skins');
+  grid.setAttribute('role', 'group');
+  grid.setAttribute('aria-label', ONLINE.worldSkins);
   for (const id of SKIN_IDS) {
-    const look = skinLook(id);
-    const button = tile(id, SKIN_NAMES[id], ONLINE.worldSkinBoth, look);
+    const button = tile(id);
     button.addEventListener('click', () => {
-      if (button.dataset.lock) return;
       if (note) note.hidden = true;
+      ask(button.dataset.lock ? button : null);
+      if (button.dataset.lock) return;
       const previous = skinChoice();
-      // One tap sets both, except a match set the campaign has not given yet: the match keeps its own.
-      chooseSkin(gameSkinOpen(id) ? { mine: id } : { mine: id, mineGame: previous.mineGame });
+      chooseSkin({ mine: id });
       savePlanetSkin(previous, id);
     });
-    planet.grid.appendChild(button);
-  }
-
-  // IN A MATCH: eight real skins, never Colour.
-  const game = group('game', ONLINE.worldSkinGame);
-  for (const id of SKIN_IDS) {
-    const look = skinLook(id);
-    const button = tile(id, SKIN_NAMES[id], ONLINE.worldSkinGameOnly, look);
-    button.addEventListener('click', () => {
-      if (button.dataset.lock) return;
-      if (note) note.hidden = true;
-      chooseSkin({ mineGame: id });
-    });
-    game.grid.appendChild(button);
-  }
-
-  // THE BOARD: the backdrop is independent of the skins and keeps its own small row.
-  const board = group('board', ONLINE.worldSkinBoard);
-  for (const b of BACKGROUNDS) {
-    const name = b.id[0]!.toUpperCase() + b.id.slice(1);
-    const button = b.url
-      ? tile(b.id, name, '', { preview: '', image: b.url })
-      : tile(b.id, name, '', { preview: '#2a2b2e' });
-    button.addEventListener('click', () => {
-      if (note) note.hidden = true;
-      chooseSkin({ background: b.id });
-    });
-    board.grid.appendChild(button);
+    grid.appendChild(button);
   }
 
   note = document.createElement('p');
@@ -308,7 +234,7 @@ const build = (): void => {
   note.setAttribute('role', 'status');
   note.hidden = true;
 
-  section.append(planet.box, lockNote, game.box, board.box, note);
+  section.append(grid, lockNote, note);
   paneEl.appendChild(section);
 
   onSkinChoice(paint);
@@ -330,8 +256,9 @@ export const refreshSkinPickerVisibility = (): void => {
   section.hidden = false;
   section.dataset.locked = String(!unlocked);
   if (lockNote) lockNote.hidden = unlocked;
-  for (const group of section.querySelectorAll<HTMLElement>('.world-skin-group')) group.hidden = !unlocked;
-  // A chapter won since the pane was built opens its set: re-mark on every open.
+  if (grid) grid.hidden = !unlocked;
+  // A chapter won since the pane was built opens its set: re-mark on every open, with nothing asked yet.
+  ask(null);
   paint();
 };
 

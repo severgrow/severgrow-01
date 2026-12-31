@@ -37,7 +37,8 @@ import { thudPile } from '../ui/feel.js';
 import { INTERFACE_MOTION } from '../ui/interface-motion.js';
 import { warmBot } from '../ui/botClient.js';
 import { preloadSets } from '../ui/skin-feel.js';
-import { boardSidesFor } from '../ui/skinChoice.js';
+import { faGroundUrlOf } from '../ui/forestAsh.js';
+import { boardGroundFor, boardSidesFor } from '../ui/skinChoice.js';
 import { vibrate } from '../ui/sound.js';
 import type { Sound } from '../ui/sound.js';
 import { $, BOT, HUMAN, store } from './shared.js';
@@ -323,9 +324,10 @@ export function mountStartGame(app: StartGameHooks) {
     // the next game takes a ticket as before.
     const deal = !ready && difficulty && onlineBuildEnabled() && !IS_TEST ? { seed, botLevel: level } : null;
     if (deal) refillTicketShelf();
-    // Both sides' set pictures decode beside the card faces (capped at 600 ms; skins on only), so the
+    const dealt = [!campaign && !tutorial && !watch ? seed : null, campaign && !watch ? campaign.number : null] as const;
+    // The board and both sides' set pictures decode beside the card faces (capped at 600 ms; the sets where skins are on), so the
     // opponent's tiles never pop in on the first landing (ui/skin-feel.ts).
-    const setsReady = preloadSets(boardSidesFor(!campaign && !tutorial && !watch ? seed : null, campaign && !watch ? campaign.number : null));
+    const setsReady = preloadSets(boardSidesFor(...dealt), { also: [faGroundUrlOf(boardGroundFor(...dealt))] });
     await firstBoard;
     if (generation !== app.startGameGeneration) return;
     await cardsReady;

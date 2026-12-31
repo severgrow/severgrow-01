@@ -1,6 +1,6 @@
-// THE TWO-AXIS SKIN CHOICE (owner, 2026-11-20). The model must express a PLANET appearance and a
-// GAME appearance: a real skin sets both in one tap, Slab ('colour') sets the planet only and needs
-// a match skin next. These tests pin:
+// ONE SKIN FOR THE PLANET AND THE GAME (OWNER CHANGED THE RULE, 2026-12-31: "maybe each skin should be for both planet
+// and and the game?"; from 2026-11-20 the match could wear another one). Only an old plain-colour land ('colour')
+// still keeps a match skin of its own. The board is nobody's choice any more (board-ground.test.ts). These tests pin:
 //   - the normaliser (the ONE place the invariant is enforced),
 //   - the old stored shape loading unchanged,
 //   - the default board being EXACTLY today's board,
@@ -49,7 +49,7 @@ describe('the default look is exactly today\'s board', () => {
   it('with nothing stored, a signed-in player wears Forest against Ash on slate', async () => {
     const { model, art } = await load();
     expect(model.skinChoice()).toEqual({
-      mine: 'forest', theirs: 'ash', mineGame: 'forest', theirsGame: 'ash', background: 'slate',
+      mine: 'forest', theirs: 'ash', mineGame: 'forest', theirsGame: 'ash',
     });
     expect(model.skinChoice(), 'the exported default is the same value').toEqual(model.DEFAULT_SKIN);
     expect([...art.faSides()], 'the board wears Forest against Ash').toEqual(['forest', 'ash']);
@@ -68,14 +68,14 @@ describe('back-compatibility with the stored four-id choice', () => {
   it('loads a pre-model choice as both the planet and the match appearance', async () => {
     const { model, art } = await load({ mine: 'water', theirs: 'toxic', background: 'cocoa' });
     expect(model.skinChoice()).toEqual({
-      mine: 'water', theirs: 'toxic', mineGame: 'water', theirsGame: 'toxic', background: 'cocoa',
+      mine: 'water', theirs: 'toxic', mineGame: 'water', theirsGame: 'toxic',
     });
     expect([...art.faSides()], 'the board keeps the skin it wore before this change').toEqual(['water', 'toxic']);
-    expect(art.faBackground()).toBe('cocoa');
+    expect(art.faBackground(), 'a board picked in an old version is not kept').toBe('slate');
   });
 
   it('falls back safely, never crashes, on corrupt or unknown values', async () => {
-    const { model, art } = await load({ mine: 'nope', theirs: 42, mineGame: 'colour', background: 'x' });
+    const { model, art } = await load({ mine: 'nope', theirs: 42, mineGame: 'colour', background: 'cocoa' });
     expect(model.skinChoice()).toEqual(model.DEFAULT_SKIN);
     expect([...art.faSides()]).toEqual(['forest', 'ash']);
   });
@@ -93,7 +93,7 @@ describe('back-compatibility with the stored four-id choice', () => {
 describe('the normaliser is the one place the invariant lives', () => {
   const base = {
     mine: 'forest' as const, theirs: 'ash' as const,
-    mineGame: 'forest' as const, theirsGame: 'ash' as const, background: 'slate' as const,
+    mineGame: 'forest' as const, theirsGame: 'ash' as const,
   };
 
   it('a real skin sets the planet AND the match', async () => {
@@ -113,11 +113,10 @@ describe('the normaliser is the one place the invariant lives', () => {
     expect(next.mineGame, 'the board still has a real skin').toBe('forest');
   });
 
-  it('colour with no match skin chosen leaves it null, so the UI must ask', async () => {
+  it('colour with no match skin chosen leaves it null, and the board still paints a real one', async () => {
     const { model } = await load();
     const next = model.normaliseSkinChoice({ mine: 'colour' }, { ...base, mineGame: null });
     expect(next.mineGame).toBeNull();
-    expect(model.awaitingGameSkin(next)).toBe(true);
     // Painting still gets a valid board skin.
     expect(model.gameSkinFor(next, 'mine')).toBe('forest');
     expect(model.gameSkinFor(next, 'theirs')).toBe('ash');
@@ -127,17 +126,15 @@ describe('the normaliser is the one place the invariant lives', () => {
     const { model } = await load();
     const next = model.normaliseSkinChoice({ mine: 'colour', mineGame: 'dune' }, base);
     expect(next.mineGame).toBe('dune');
-    expect(model.awaitingGameSkin(next)).toBe(false);
   });
 
-  it('an explicit null clears the match skin, so Colour must ask for a new one', async () => {
+  it('an explicit null clears the match skin of a colour planet', async () => {
     const { model } = await load();
     model.chooseSkin({ mine: 'forest' });
     expect(model.skinChoice().mineGame).toBe('forest');
     model.chooseSkin({ mine: 'colour', mineGame: null });
     expect(model.skinChoice().mine).toBe('colour');
     expect(model.skinChoice().mineGame).toBeNull();
-    expect(model.awaitingGameSkin(model.skinChoice())).toBe(true);
   });
 
   it('never produces a game appearance of "colour", and follows the planet when the stored game is missing', async () => {
@@ -152,24 +149,16 @@ describe('the normaliser is the one place the invariant lives', () => {
         expect([...real, 'colour']).toContain(planet);
         const game = side === 'mine' ? next.mineGame : next.theirsGame;
         if (game !== null) expect(game).not.toBe('colour');
-        // An old save (no game fields) must still paint: a real planet supplies its own match skin.
-        if (planet !== 'colour' && !real.has(g as string)) expect(game, `${side}: a real skin sets both`).toBe(planet);
+        if (planet !== 'colour') expect(game, `${side}: one skin for both, whatever an old save says`).toBe(planet);
       }
     }
   });
 
-  it('a full restore keeps a match skin that had diverged from the planet', async () => {
-    const { model } = await load();
-    model.chooseSkin({ mine: 'sakura' });
+  it('the match can no longer wear another skin than the land, not from an old save and not from a call', async () => {
+    const { model } = await load({ mine: 'sakura', theirs: 'ash', mineGame: 'dune', theirsGame: 'ash' });
+    expect(model.skinChoice()).toMatchObject({ mine: 'sakura', mineGame: 'sakura' });
     model.chooseSkin({ mineGame: 'dune' });
-    const before = model.skinChoice();
-    expect(before.mine).toBe('sakura');
-    expect(before.mineGame).toBe('dune');
-    // Opening the colour sheet then cancelling restores the whole choice, not just the planet.
-    model.chooseSkin({ mine: 'colour' });
-    model.chooseSkin(before);
-    expect(model.skinChoice().mine).toBe('sakura');
-    expect(model.skinChoice().mineGame).toBe('dune');
+    expect(model.skinChoice().mineGame).toBe('sakura');
   });
 
   it('choosing a real skin applies it to the board in one tap', async () => {
@@ -214,7 +203,7 @@ describe('the gate: signed-in accounts only', () => {
   });
 
   it('a signed-in account sees the picker and keeps its stored choice', async () => {
-    const { model } = await load({ mine: 'sakura', theirs: 'ash', mineGame: 'sakura', background: 'slate' });
+    const { model } = await load({ mine: 'sakura', theirs: 'ash', mineGame: 'sakura' });
     expect(model.skinPickerVisible()).toBe(true);
     expect(model.skinChoice().mine).toBe('sakura');
     // OWNER CHANGED THE RULE (2026-12-03): the new sets are on the /test planet too (was: kept off).
@@ -238,7 +227,7 @@ describe('the gate: signed-in accounts only', () => {
 
   it('a stored Kingdom, Dungeon or recipe choice falls back to the product look, never crashes', async () => {
     for (const gone of ['kingdom', 'dungeon', 'carrara', 'voxel']) {
-      const { model, art } = await load({ mine: gone, theirs: 'ash', mineGame: gone, theirsGame: 'ash', background: 'slate' });
+      const { model, art } = await load({ mine: gone, theirs: 'ash', mineGame: gone, theirsGame: 'ash' });
       expect(model.skinChoice().mine, gone).toBe('forest');
       expect(model.skinChoice().mineGame, gone).toBe('forest');
       expect([...art.faSides()], gone).toEqual(['forest', 'ash']);
@@ -257,7 +246,7 @@ describe('the gate: signed-in accounts only', () => {
 describe('contrast partners reach the board painter', () => {
   it('a same-skin collision paints the opponent with the fixed partner, without rewriting the choice', async () => {
     const { model, art } = await load({
-      mine: 'forest', theirs: 'forest', mineGame: 'forest', theirsGame: 'forest', background: 'slate',
+      mine: 'forest', theirs: 'forest', mineGame: 'forest', theirsGame: 'forest',
     });
     // Stored choice stays as chosen — collision is paint-only (skin-contrast.ts).
     expect(model.skinChoice().mineGame).toBe('forest');
@@ -267,7 +256,7 @@ describe('contrast partners reach the board painter', () => {
 
   it('a new-set collision paints the partner set', async () => {
     const { model, art } = await load({
-      mine: 'dune', theirs: 'dune', mineGame: 'dune', theirsGame: 'dune', background: 'slate',
+      mine: 'dune', theirs: 'dune', mineGame: 'dune', theirsGame: 'dune',
     });
     expect(model.skinChoice().theirsGame).toBe('dune');
     expect([...art.faSides()]).toEqual(['dune', 'void']);

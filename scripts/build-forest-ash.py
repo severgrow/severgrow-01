@@ -1040,6 +1040,39 @@ def clean_gold(c: np.ndarray) -> np.ndarray:
 
 BG_W = 1100  # exported background width (a board hex radius is then ~100 px, like the tiles)
 BACKGROUNDS = ("cocoa", "lichen", "cinder", "clay", "slate")
+BOARDS_OUT = ROOT / "art" / "forest-ash" / "boards"  # the cut paintings; the page ships only the ground copies
+
+# TEN BOARDS (owner, 2026-12-31: "tweak some of them to have 10 in total and assign them accordingly to
+# each 10 levels in campaign"), in the campaign's order. Five are the paintings; five are a painting
+# turned round (so no hex lies where it lay) and dyed: (name, painting, turn, dye or None).
+BOARDS = (
+    ("slate", "slate", None, None),
+    ("cocoa", "cocoa", None, None),
+    ("dusk", "cinder", "mirror", (150, 92, 190)),
+    ("tide", "slate", "half", (40, 165, 160)),
+    ("cinder", "cinder", None, None),
+    ("clay", "clay", None, None),
+    ("sand", "cocoa", "half", (214, 160, 62)),
+    ("lichen", "lichen", None, None),
+    ("wine", "clay", "mirror", (150, 62, 84)),
+    ("night", "lichen", "mirror", (62, 84, 205)),
+)
+DYE = 0.85  # how much of the painting's own hue the dye replaces; its light and shade stay
+
+
+def board_picture(rgb: np.ndarray, turn: str | None, dye: tuple[int, int, int] | None) -> np.ndarray:
+    """A painting as one of the ten boards wears it. The board's outline is the same mirrored or turned by
+    half, so every painted hex still lies on a cell."""
+    px = rgb.astype(np.float64)
+    if turn == "mirror":
+        px = px[:, ::-1]
+    elif turn == "half":
+        px = px[::-1, ::-1]
+    if dye is not None:
+        w = np.array([0.2126, 0.7152, 0.0722])
+        d = np.array(dye, dtype=np.float64)
+        px = px * (1 - DYE) + (px @ w)[..., None] * (d / (d @ w)) * DYE
+    return np.clip(px, 0, 255).round().astype(np.uint8)
 
 # THE BOARD'S GROUND IS THE PICTURE, NOT A FILTER (2026-11-15).
 #
@@ -1109,34 +1142,27 @@ def saturate_srgb(rgb: np.ndarray, s: float) -> np.ndarray:
 
 
 def build_grounds() -> list[str]:
-    """The board's ground copies, baked from the committed `bg-<name>.webp` so they are made from the
-    SAME pixels the board draws today (a re-cut from the original sheet would be a second generation
-    of lossy artefacts and could not match the filter result). Lossless, because a lossy pass would
-    put noise back into the pixels this exists to make exact."""
+    """The ten boards' ground copies, from the cut paintings in art/forest-ash/boards. Saved at a high
+    quality, not lossless (2026-12-31): a match may wear any of the ten, so each has to be a small
+    download (about 40 KiB, it was 250 to 445); the mean difference is under half a step of 255."""
     names = []
-    for name in BACKGROUNDS:
-        src = OUT / f"bg-{name}.webp"
-        if not src.exists():
-            continue
-        rgb = np.asarray(Image.open(src).convert("RGB"))
-        out, k = deepen(saturate_srgb(rgb, GROUND_SATURATION))
+    for name, painting, turn, dye in BOARDS:
+        rgb = np.asarray(Image.open(BOARDS_OUT / f"{painting}.webp").convert("RGB"))
+        out, k = deepen(saturate_srgb(board_picture(rgb, turn, dye), GROUND_SATURATION))
         path = OUT / f"bg-{name}-ground.webp"
-        Image.fromarray(out).save(path, "WEBP", lossless=True, method=6)
-        # Read the file back: the encoder round trip must be exact, or the ground is not the filter's
-        # result any more.
+        Image.fromarray(out).save(path, "WEBP", quality=94, method=6)
         back = np.asarray(Image.open(path).convert("RGB")).astype(np.int16)
-        drift = int(np.abs(back - out.astype(np.int16)).max())
-        print(f"  bg-{name}-ground: {out.shape[1]}x{out.shape[0]} {path.stat().st_size // 1024} KiB, depth x{k:.3f} -> L* {tone(out):.1f}, round-trip drift {drift}/255")
+        drift = float(np.abs(back - out.astype(np.int16)).mean())
+        print(f"  bg-{name}-ground: {out.shape[1]}x{out.shape[0]} {path.stat().st_size // 1024} KiB, depth x{k:.3f} -> L* {tone(out):.1f}, mean difference {drift:.2f}/255")
         names.append(name)
     return names
 
 
 def build_backgrounds() -> list[str]:
-    """The board backgrounds: each sheet is a painted radius-3 board (37 flat-top hexes, each with
+    """The paintings: each sheet is a painted radius-3 board (37 flat-top hexes, each with
     its own tone) on green. Cut to the board's exact outline box (11 radii wide, 7 sqrt(3) radii
     tall), the colour carried outward past the edge (so a bent rim never shows green or nothing),
     and saved opaque. The board lays it so every painted hex sits on its own cell."""
-    names = []
     for name in BACKGROUNDS:
         src = SRC / "backgrounds" / f"{name}.webp"
         if not src.exists():
@@ -1150,10 +1176,9 @@ def build_backgrounds() -> list[str]:
         small = np.dstack([np.asarray(Image.fromarray(c[..., i].astype(np.float32), mode="F").resize((BG_W, H), Image.LANCZOS)) for i in range(4)])
         known = small[..., 3] > 250
         rgb = np.dstack([spread(small[..., i], known, 60) for i in range(3)])
-        Image.fromarray(np.clip(rgb, 0, 255).round().astype(np.uint8), "RGB").save(OUT / f"bg-{name}.webp", "WEBP", quality=80, method=6)
-        print(f"  bg-{name}: {BG_W}x{H} from {x1 - x0}x{y1 - y0}")
-        names.append(name)
-    return names
+        Image.fromarray(np.clip(rgb, 0, 255).round().astype(np.uint8), "RGB").save(BOARDS_OUT / f"{name}.webp", "WEBP", quality=80, method=6)
+        print(f"  {name}: {BG_W}x{H} from {x1 - x0}x{y1 - y0}")
+    return [board[0] for board in BOARDS]
 
 
 def build_sharp_grounds() -> None:
@@ -1161,8 +1186,8 @@ def build_sharp_grounds() -> None:
     outline box, so the board lays them exactly where the shipped ground lies), resized to up to 1.5x
     BG_W but never past the painting's own width, then the board's colour strength baked in as in
     build_grounds. Lossy at a high quality: at this size a lossless ground would weigh over a MB."""
-    for name in BACKGROUNDS:
-        src = SRC / "backgrounds" / f"{name}.webp"
+    for name, painting, turn, dye in BOARDS:
+        src = SRC / "backgrounds" / f"{painting}.webp"
         if not src.exists():
             continue
         rgba = key_sheet(np.asarray(Image.open(src).convert("RGB")), 3, foliage=True)
@@ -1176,7 +1201,7 @@ def build_sharp_grounds() -> None:
         big = np.dstack([np.asarray(Image.fromarray(c[..., i].astype(np.float32), mode="F").resize((W, H), Image.LANCZOS)) for i in range(4)])
         known = big[..., 3] > 250
         rgb = np.dstack([spread(big[..., i], known, round(60 * f)) for i in range(3)])
-        out, k = deepen(saturate_srgb(np.clip(rgb, 0, 255).round().astype(np.uint8), GROUND_SATURATION))
+        out, k = deepen(saturate_srgb(board_picture(np.clip(rgb, 0, 255), turn, dye), GROUND_SATURATION))
         SHARP_OUT.mkdir(parents=True, exist_ok=True)
         path = SHARP_OUT / f"bg-{name}-ground.webp"
         Image.fromarray(out).save(path, "WEBP", quality=90, method=6)
@@ -1237,7 +1262,7 @@ def write_data(entries: dict[str, dict], gold: dict, backgrounds: list[str]):
     lines.append("/** gold-frames.webp: its size and, per frame, the hex's exact bounding box in atlas pixels. */")
     lines.append(f"export const GOLD_ATLAS_SIZE = {{ w: {gold['w']}, h: {gold['h']} }} as const;")
     crops = ", ".join(f"[{c[0]}, {c[1]}, {c[2]}, {c[3]}]" for c in gold["crops"])
-    lines.append("/** Board backgrounds (bg-<name>.webp): a painted radius-3 board, cut to its outline box. */")
+    lines.append("/** The ten boards (bg-<name>-ground.webp), in the campaign's order: a painted radius-3 board, cut to its outline box. */")
     lines.append("export const BACKGROUND_NAMES = [" + ", ".join(f"'{n}'" for n in backgrounds) + "] as const;")
     lines.append(f"export const GOLD_FRAME_HEX_BOXES: readonly (readonly [number, number, number, number])[] = [{crops}];")
     lines.append("")
@@ -1289,7 +1314,7 @@ def write_preview(dir: Path, previews, entries):
 if __name__ == "__main__":
     args = sys.argv[1:]
     if "--grounds" in args:
-        # Only the board's ground copies, from the committed bg-<name>.webp files. The sprite pipeline
+        # Only the board's ground copies, from the committed paintings in art/forest-ash/boards. The sprite pipeline
         # is untouched (running it would rewrite every other picture for no reason).
         print(f"baking the board's ground pictures at s = {GROUND_SATURATION}, tone L* {GROUND_TONE}")
         build_grounds()

@@ -119,6 +119,9 @@ describe('desk window: how it behaves', () => {
     expect(ts).toMatch(/chose = false;\s*open = false;\s*offerPanes\(\);/);
     expect(ts).toContain('win.hidden = !at || !open;');
     expect(ts).toMatch(/mark\.toggleAttribute\('data-news', !open && /);
+    // An online match that catches up with the server gets a new Session: it is still the same match, and must not
+    // shut the window on the player (found by online-presence-journey on GitHub, 2026-12-31).
+    expect(read('../src/app/lessons.ts')).toContain('match: getOnlineSession() ?? app.session, over,');
     // it is not kept from match to match: nothing about it is written to the device
     expect(ts).not.toMatch(/storage\?\.set\((?!PANE_KEY)/);
   });

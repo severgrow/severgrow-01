@@ -75,6 +75,7 @@ the mark. In every other match the header stays without words.
 | --- | --- | --- |
 | Practice | hidden until level 3 | shown, unavailable, until level 3 |
 | Play online | hidden until level 3 | shown, unavailable, until **level 10** |
+| The Planet | hidden until level 10 | hidden until **level 5**; the win says "The Planet is open." and its key has the menu's one light until it is opened once |
 
 A tap on an unavailable key says "Finish level 3" on the key itself, then it goes back. Players who already
 have everything keep it; an account and a friend's invite link still open the door. Until level 1 is won,

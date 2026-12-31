@@ -428,6 +428,8 @@ const shut = await p.evaluate(`(() => { const m = document.getElementById('hud-d
     shown: !!w && getComputedStyle(w).display !== 'none', built: !!w && w.querySelectorAll('.dw-pane > *').length, pane: document.documentElement.dataset.deskPane || '' }; })()`) as Record<string, unknown>;
 check('a match starts with the window shut: one mark in the corner, nothing built', shut.mark === true && shut.inLine === true && shut.expanded === 'false' && !shut.shown && shut.built === 0 && shut.pane === '', JSON.stringify(shut));
 await p.click('#hud-desk'); await p.waitForTimeout(400);
+// (measured where it rests: on a slow machine it is still easing in after 400 ms)
+await p.waitForFunction(() => document.getElementById('desk-window')!.getAnimations().length === 0);
 const dw = await desk();
 check('the desk window shows on a 1920 x 1080 computer', dw.shown && dw.fit === '1', JSON.stringify(dw));
 check('the window stands on the cockpit\'s own inner edges', Math.abs(dw.x - dw.inLeft) <= 1 && Math.abs(dw.x + dw.w - dw.inRight) <= 1, `${dw.x}..${dw.x + dw.w} vs ${dw.inLeft}..${dw.inRight}`);

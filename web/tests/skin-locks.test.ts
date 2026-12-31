@@ -36,8 +36,8 @@ const load = async (allOwned = false) => {
 };
 beforeEach(() => { data.clear(); signIn(); });
 
-const locks = (box: FakeEl, group: 'planet' | 'game') => Object.fromEntries(
-  box.querySelector(`[data-group="${group}"]`)!.querySelectorAll('.world-skin-tile')
+const locks = (box: FakeEl) => Object.fromEntries(
+  box.querySelectorAll('.world-skin-tile')
     .map((t) => [t.dataset.value!, t.dataset.lock ?? null]));
 
 describe('the rule, on a brand-new account', () => {
@@ -100,10 +100,10 @@ describe('your own side wears what is yours', () => {
 });
 
 describe('the picker shows the locks, and says how to get each set', () => {
-  const tags = (box: FakeEl, group: 'planet' | 'game') => Object.fromEntries(
-    box.querySelector(`[data-group="${group}"]`)!.querySelectorAll('.world-skin-tile')
+  const tags = (box: FakeEl) => Object.fromEntries(
+    box.querySelectorAll('.world-skin-tile')
       .map((t) => [t.dataset.value!, t.querySelector('.world-skin-tag')!.textContent]));
-  it('both rows lock the same sets: earned ones by level, sold ones "Coming soon"', async () => {
+  it('one row (owner, 2026-12-31): earned ones locked by level, sold ones "Coming soon"', async () => {
     const { switchModule, model } = await load();
     const clears: string[] = ['c3-30'];
     model.provideCampaignClears(() => clears);
@@ -111,20 +111,36 @@ describe('the picker shows the locks, and says how to get each set', () => {
     const box = pane();
     switchModule.mountSkinSwitch(box as unknown as HTMLElement);
     const expected = { forest: null, ash: null, water: 'campaign', toxic: 'paid', cap: 'paid', dune: null, sakura: 'paid', void: 'campaign' };
-    expect(locks(box, 'game')).toEqual(expected);
-    expect(locks(box, 'planet')).toEqual(expected);
-    expect(tags(box, 'game')).toMatchObject({ water: 'Level 60', void: 'Level 100', sakura: 'Coming soon', toxic: 'Coming soon', cap: 'Coming soon' });
-    const sakura = box.querySelector('[data-group="game"]')!.querySelector('[data-value="sakura"]')!;
+    expect(locks(box)).toEqual(expected);
+    expect(tags(box)).toMatchObject({ water: 'Level 60', void: 'Level 100', sakura: 'Coming soon', toxic: 'Coming soon', cap: 'Coming soon' });
+    const sakura = box.querySelector('.world-skins')!.querySelector('[data-value="sakura"]')!;
     expect(sakura.getAttribute('aria-label')).toBe('Sakura. Coming soon');
     expect(sakura.getAttribute('aria-disabled')).toBe('true');
     expect(sakura.querySelector('.world-skin-lock'), 'one padlock picture').not.toBeNull();
-    const on = box.querySelector('[data-group="game"]')!.querySelectorAll('.world-skin-tile.skin-on').map((t) => t.dataset.value);
+    const on = box.querySelector('.world-skins')!.querySelectorAll('.world-skin-tile.skin-on').map((t) => t.dataset.value);
     expect(on, 'the board wears Garden, so Garden is marked').toEqual(['forest']);
     // Level 60 cleared since: the next open opens Ocean and gives it back its own line.
     clears.push('c6-60');
     switchModule.refreshSkinPickerVisibility();
-    expect(locks(box, 'game').water).toBeNull();
-    expect(tags(box, 'game').water).toBe(tags(box, 'game').forest);
+    expect(locks(box).water).toBeNull();
+    expect(tags(box).water, 'yours: its name is enough').toBe('');
+    expect(tags(box).forest).toBe('');
+  });
+  it('a touched locked set says how to get it, one at a time, and is never worn (owner, 2026-12-31)', async () => {
+    const { switchModule, art } = await load();
+    const box = pane();
+    switchModule.mountSkinSwitch(box as unknown as HTMLElement);
+    const tileOf = (id: string) => box.querySelector('.world-skins')!.querySelector(`[data-value="${id}"]`)!;
+    const asked = () => box.querySelectorAll('.world-skin-tile.skin-asked').map((t) => t.dataset.value);
+    expect(asked(), 'quiet until touched').toEqual([]);
+    tileOf('water').fire('click');
+    expect(asked()).toEqual(['water']);
+    tileOf('sakura').fire('click');
+    expect(asked()).toEqual(['sakura']);
+    expect(art.faSides()[0]).toBe('forest');
+    tileOf('ash').fire('click');
+    expect(asked(), 'a choice puts the answer away').toEqual([]);
+    expect(art.faSides()[0]).toBe('ash');
   });
   // OFFICIAL LAUNCH, THE APPS (owner, 2026-12-14: "do all" to the launch plan). Nothing can be bought
   // yet, and a store reviewer reads "Coming soon" as an unfinished app: inside the iPhone and Android
@@ -135,16 +151,13 @@ describe('the picker shows the locks, and says how to get each set', () => {
       const { switchModule, model } = await load();
       const box = pane();
       switchModule.mountSkinSwitch(box as unknown as HTMLElement);
-      const shown = (group: 'planet' | 'game') => box.querySelector(`[data-group="${group}"]`)!
-        .querySelectorAll('.world-skin-tile').filter((t) => !t.hidden).map((t) => t.dataset.value);
-      for (const group of ['planet', 'game'] as const) {
-        expect(shown(group), group).not.toContain('sakura');
-        expect(shown(group), group).not.toContain('cap');
-        expect(shown(group), `${group}: an earned set keeps its padlock and level`).toContain('water');
-      }
+      const shown = () => box.querySelectorAll('.world-skin-tile').filter((t) => !t.hidden).map((t) => t.dataset.value);
+      expect(shown()).not.toContain('sakura');
+      expect(shown()).not.toContain('cap');
+      expect(shown(), 'an earned set keeps its padlock and level').toContain('water');
       model.setSkinOwnership({ owned: ['forest', 'ash', 'cap'], enforced: false });
-      expect(shown('game')).toContain('cap');
-      expect(shown('game')).not.toContain('sakura');
+      expect(shown()).toContain('cap');
+      expect(shown()).not.toContain('sakura');
     } finally {
       vi.unstubAllGlobals();
       vi.stubGlobal('location', { pathname: '/test/', hostname: 'futasaku.com', search: '', href: 'https://futasaku.com/test/' });
@@ -155,17 +168,16 @@ describe('the picker shows the locks, and says how to get each set', () => {
     const { switchModule } = await load();
     const box = pane();
     switchModule.mountSkinSwitch(box as unknown as HTMLElement);
-    const sakura = box.querySelector('[data-group="game"]')!.querySelector('[data-value="sakura"]')!;
+    const sakura = box.querySelector('.world-skins')!.querySelector('[data-value="sakura"]')!;
     expect(sakura.hidden).toBeFalsy();
   });
-  it('an owned set opens in both rows when the server says so', async () => {
+  it('an owned set opens when the server says so', async () => {
     const { switchModule, model } = await load();
     const box = pane();
     switchModule.mountSkinSwitch(box as unknown as HTMLElement);
     model.setSkinOwnership({ owned: ['forest', 'ash', 'cap'], enforced: false });
-    expect(locks(box, 'planet').cap).toBeNull();
-    expect(locks(box, 'game').cap).toBeNull();
-    expect(locks(box, 'planet').sakura).toBe('paid');
+    expect(locks(box).cap).toBeNull();
+    expect(locks(box).sakura).toBe('paid');
   });
   it('a set not yours stays off your own planet land', async () => {
     const { model } = await load();

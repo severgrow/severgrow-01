@@ -46,7 +46,7 @@ Rules: `web/src/logic/unlocks.ts` (pure). The menu's side: `web/src/menu/unlocks
 | --- | --- |
 | a new device | PLAY, which starts game 1 directly |
 | level 3 won | Practice, Play online |
-| level 10 won | The Planet |
+| level 10 won | The Planet (level 5 in the new start) |
 | level 20 won | Face Down (/test only for now) |
 | 5 online games finished | Ranked (docs/game/RANKED.md; /test only) |
 

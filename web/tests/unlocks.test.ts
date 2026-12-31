@@ -114,6 +114,25 @@ describe('the new start: doors you can see', () => {
       expect(modeOpen('online', at({ level }), NEW_START_DOORS), `online at ${level}`).toBe(online);
     }
   });
+  // Owner, 2026-12-31: "i think the planet should unlock by level 5 ... show the depth early to get hooked on but without
+  // being too noisy". (It was level 10.)
+  it('the Planet after level 5: said once by the win, and the one light on its key until it is opened', () => {
+    expect(modeOpen('planet', at({ level: 4 }), NEW_START_DOORS)).toBe(false);
+    expect(modeOpen('planet', at({ level: 5 }), NEW_START_DOORS)).toBe(true);
+    const C = ['c1-01', 'c1-02', 'c1-03', 'c1-04', 'c1-05', 'c1-06', 'c1-07', 'c1-08', 'c1-09', 'c1-10'];
+    const phone = (won: number, newStart = true, start: Record<string, string> = { [UNLOCK_KEY]: 'new' }) => mountUnlocks({
+      storage: kv(start), completed: () => C.slice(0, won), account: () => null, offers: () => true, on: true, newStart });
+    const five = phone(5);
+    expect(five.opened(5)).toBe('The Planet is open.');
+    expect(five.freshPlanet()).toBe(true);
+    five.planetOpened();
+    expect(five.freshPlanet(), 'opened once: the light goes back to PLAY').toBe(false);
+    expect(phone(4).freshPlanet()).toBe(false);
+    expect(phone(10).freshPlanet(), 'the menu has no light after ten levels').toBe(false);
+    expect(phone(5, true, { [UNLOCK_KEY]: 'all' }).freshPlanet(), 'somebody who had it before').toBe(false);
+    expect(phone(5, false).freshPlanet(), 'the live game').toBe(false);
+    expect(phone(5, false).opened(5)).toBe('');
+  });
   it('a shut key shows from the first win on, and names the level that opens it', () => {
     expect(shutUntil('practice', at({ level: 0 }))).toBeNull();
     expect(shutUntil('practice', at({ level: 1 }))).toBe(3);

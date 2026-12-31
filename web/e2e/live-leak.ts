@@ -58,7 +58,7 @@ const openWithSkins = async (path: string): Promise<{ page: Page; skinned: numbe
       localStorage.setItem(`${p}severgrow.duel.identity.v1`, JSON.stringify({ token: 'e2e', playerId: '11111111-1111-4111-8111-111111111111', displayName: 'Cedar', kind: 'account' }));
       // Dune: a set the campaign gives (level 30), so it paints from local storage alone (owner,
       // 2026-12-03: Sakura, Toxic and Cap are sold, so they need the account's answer).
-      localStorage.setItem(`${p}severgrow.board-skin.v1`, JSON.stringify({ mine: 'dune', theirs: 'void', mineGame: 'dune', theirsGame: 'void', background: 'slate' }));
+      localStorage.setItem(`${p}severgrow.board-skin.v1`, JSON.stringify({ mine: 'dune', theirs: 'void', mineGame: 'dune', theirsGame: 'void' }));
       localStorage.setItem(`${p}severgrow.campaign.progress.v3`, JSON.stringify({ unlocked: 100, completed: clears, best: {} }));
     }
   }, [positionSave({ state: fullBoard() }), EVERY_CLEAR] as const);

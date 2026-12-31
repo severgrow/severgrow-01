@@ -60,7 +60,7 @@ export type DeskWindowHooks = {
 };
 
 export type DeskPaint = {
-  /** The match being shown (the Session): a new one builds the window afresh. */
+  /** The match being shown: a new one builds the window afresh, shut. */
   readonly match: object | null;
   readonly mode: string;
   readonly matchWord: string;

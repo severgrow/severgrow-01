@@ -68,7 +68,7 @@ beforeEach(() => {
   disconnectSkinSwitch();
   data.clear();
   signInAsRyk();
-  chooseSkin({ mine: 'water', theirs: 'ash', background: 'slate' });
+  chooseSkin({ mine: 'water', theirs: 'ash' });
 });
 
 describe('the tile-skin switch and the skin the board draws', () => {
@@ -123,7 +123,7 @@ describe('the tile-skin switch and the skin the board draws', () => {
     listener!({ key: 'futa05-test:severgrow.board-skin.v1', newValue: JSON.stringify({ mine: 'toxic' }) });
     expect(chosen(), 'another channel\'s skin is not this one\'s').toBe('water');
     // This channel's own key (channel.ts prefixes it) is this tab's choice too.
-    listener!({ key: 'main2:severgrow.board-skin.v1', newValue: JSON.stringify({ mine: 'forest', theirs: 'ash', background: 'slate' }) });
+    listener!({ key: 'main2:severgrow.board-skin.v1', newValue: JSON.stringify({ mine: 'forest', theirs: 'ash' }) });
     expect(chosen()).toBe('forest');
     expect(drawn(), 'the board follows the other tab at once').toBe('forest');
   });

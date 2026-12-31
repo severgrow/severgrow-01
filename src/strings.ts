@@ -110,26 +110,15 @@ export const ONLINE = Object.freeze({
   worldKeySkins: 'Skins',
   worldKeyChat: 'Chat',
   /**
-   * SKINS (owner, 2026-11-20: "'COLOUR' in submenu is renamed to 'SKINS'"). The key and the panel
-   * title are the same word; the pane holds the PLANET and MATCH rows, and the twenty colours live
-   * in a dark-glass sheet over it. `worldSkin*` are the picker's own copy, kept beside the others
-   * so a test can prove the labels without reaching into the DOM.
+   * SKINS (owner, 2026-12-31: one skin for the Planet and the game). `worldSkin*` are the picker's own copy, kept
+   * beside the others so a test can prove the labels without reaching into the DOM.
    */
   worldSkins: 'Skins',
-  worldSkinPlanet: 'On the planet',
-  worldSkinGame: 'In a match',
-  worldSkinBoth: 'Sets both',
-  worldSkinGameOnly: 'Match only',
-  worldSkinPlanetValue: (name: string) => `Land: ${name}`,
-  worldSkinGameValue: (name: string) => `Tiles: ${name}`,
-  /** The deliberate second step after Slab: impossible to miss, one line, imperative. */
-  worldSkinGamePending: 'Not chosen yet',
   /** The server did not take a planet skin: the land goes back to what it wore. */
-  worldSkinNotSaved: (name: string) => `Not saved. Your land stays ${name}.`,
+  worldSkinNotSaved: (name: string) => `Not saved. You still wear ${name}.`,
   /** A locked set's small line: the campaign level that gives it, or the shop that will sell it. */
   worldSkinAtLevel: (level: number) => `Level ${level}`,
   worldSkinSoon: 'Coming soon',
-  worldSkinBoard: 'Board',
   worldSkinLocked: 'Sign in to choose a skin.',
   worldSkinsUnavailable: 'Skins are unavailable in this build.',
   /** Territory chat (owner, 2026-10-28): one shared channel, newest 30 messages. */

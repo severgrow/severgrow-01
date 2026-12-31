@@ -235,6 +235,14 @@ export function mountScreens(app: ScreensHooks) {
    * and one class toggle, with no listener, timer or storage of its own.
    */
   const menuSuggestion = installMenuSuggestion();
+  /** One light on the menu: the Planet's key has it from the win that opened it until it is opened once, then PLAY again. */
+  const planetLight = (): void => {
+    const world = $('menu-world'), fresh = !world.hidden && app.unlocks.freshPlanet();
+    if (fresh) $('menu-play').classList.remove('suggest');
+    else if (world.classList.contains('suggest')) menuSuggestion.paint(app.campaignProgress, app.accountClears);
+    world.classList.toggle('suggest', fresh);
+  };
+  $('menu-world').addEventListener('click', () => { app.unlocks.planetOpened(); planetLight(); });
   /**
    * Every control of the product menu that depends only on compile-time channel flags, the saved-game
    * storage and `src/strings.ts` — never the network. Extracted from `showScreen` so boot can lay the
@@ -318,6 +326,7 @@ export function mountScreens(app: ScreensHooks) {
       // already on the device. One pure read and two class toggles; it retires itself the moment c1-10
       // is cleared in either source. No lamps, no count, no animation.
       menuSuggestion.paint(app.campaignProgress, app.accountClears);
+      planetLight();
       if (entry.kind === 'list') {
         cmp.textContent = MENU.levels;
         cmp.setAttribute('aria-label', MENU.levelsAria);

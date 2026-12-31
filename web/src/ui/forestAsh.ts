@@ -12,6 +12,16 @@
 // it. It depends only on the board's cells, never on what is on them, so a tile's picture never
 // changes between renders, strengths, undo or replay.
 import { allNeighbors, coordKey, parseKey } from '../../../src/engine/index.js';
+import bg_slate from '../assets/forest-ash/bg-slate-ground.webp?url';
+import bg_cocoa from '../assets/forest-ash/bg-cocoa-ground.webp?url';
+import bg_dusk from '../assets/forest-ash/bg-dusk-ground.webp?url';
+import bg_tide from '../assets/forest-ash/bg-tide-ground.webp?url';
+import bg_cinder from '../assets/forest-ash/bg-cinder-ground.webp?url';
+import bg_clay from '../assets/forest-ash/bg-clay-ground.webp?url';
+import bg_sand from '../assets/forest-ash/bg-sand-ground.webp?url';
+import bg_lichen from '../assets/forest-ash/bg-lichen-ground.webp?url';
+import bg_wine from '../assets/forest-ash/bg-wine-ground.webp?url';
+import bg_night from '../assets/forest-ash/bg-night-ground.webp?url';
 import { BACKGROUND_NAMES, FOREST_ASH_GEOMETRY, GOLD_ATLAS_SIZE, GOLD_FRAME_HEX_BOXES, GOLD_LOOK_COUNT, GOLD_LOOKS_PER_DESIGN, GOLD_LOOK_ROTATIONS } from './forestAshData.js';
 import type { ForestAshName, ForestAshSprite, SpillDir } from './forestAshData.js';
 import { S, SQ3, hash } from './geom.js';
@@ -109,19 +119,9 @@ import planetHomes8 from '../assets/forest-ash/planet-homes-8.webp?url';
 import { PLANET_HOME_BOX, PLANET_HOME_GRID } from './planetHomeData.js';
 import whirlpool from '../assets/forest-ash/home-whirlpool.webp?url';
 import reactor from '../assets/forest-ash/home-reactor.webp?url';
-import bg_cocoa from '../assets/forest-ash/bg-cocoa.webp?url';
-import bg_lichen from '../assets/forest-ash/bg-lichen.webp?url';
-import bg_cinder from '../assets/forest-ash/bg-cinder.webp?url';
-import bg_clay from '../assets/forest-ash/bg-clay.webp?url';
-import bg_slate from '../assets/forest-ash/bg-slate.webp?url';
 // The board's ground copies: the same paintings with the board's 40% colour strength BAKED IN
 // (scripts/build-forest-ash.py, `--grounds`). The board draws these; the originals above stay for
 // the world colour chips and the skin chooser, which show the saturated painting.
-import bg_cocoa_ground from '../assets/forest-ash/bg-cocoa-ground.webp?url';
-import bg_lichen_ground from '../assets/forest-ash/bg-lichen-ground.webp?url';
-import bg_cinder_ground from '../assets/forest-ash/bg-cinder-ground.webp?url';
-import bg_clay_ground from '../assets/forest-ash/bg-clay-ground.webp?url';
-import bg_slate_ground from '../assets/forest-ash/bg-slate-ground.webp?url';
 
 
 export type { SpillDir };
@@ -216,35 +216,22 @@ export const faSides = (): readonly [TerritoryId, TerritoryId] => sides;
 export const setFaSides = (mine: TerritoryId, theirs: TerritoryId) => { sides = [mine, theirs]; };
 
 /**
- * BOARD BACKGROUNDS (owner, 2026-11-14): painted boards whose hexes sit on the cells. 'classic' is
- * the ground the board had before (a tiled texture). Slate is the quiet default the owner chose
- * (there is no grey source picture); ui/defaultArtBoard.ts shows it at 85% opacity and 40% colour.
- *
- * TWO FILES PER BACKGROUND, and the difference matters (2026-11-15):
- *   url        the painting, fully saturated. The world colour chips and the skin chooser show it.
- *   groundUrl  the same painting with the board's 40% colour strength baked in. The BOARD draws
- *              this. It used to draw `url` through a per-cell `feColorMatrix`, which on WebKit cost
- *              37 full-board filter surfaces and the game its frame rate (see defaultArtBoard.ts).
- * 'classic' has neither: it is a tiled texture, drawn from its own picture.
+ * THE TEN BOARDS (owner, 2026-12-31; ui/board-ground.ts says which match gets which): painted boards whose
+ * hexes sit on the cells. ui/defaultArtBoard.ts shows them at 85% opacity and 40% colour. The colour strength
+ * is IN the picture: drawn through a per-cell `feColorMatrix` it cost WebKit 37 full-board filter surfaces and
+ * the game its frame rate (2026-11-15). The paintings themselves are kept in art/forest-ash/boards.
  */
-export type BackgroundId = 'classic' | (typeof BACKGROUND_NAMES)[number];
-const BG_URLS: Record<(typeof BACKGROUND_NAMES)[number], string> = { cocoa: bg_cocoa, lichen: bg_lichen, cinder: bg_cinder, clay: bg_clay, slate: bg_slate };
-const BG_GROUND_URLS: Record<(typeof BACKGROUND_NAMES)[number], string> = {
-  cocoa: bg_cocoa_ground, lichen: bg_lichen_ground, cinder: bg_cinder_ground, clay: bg_clay_ground, slate: bg_slate_ground,
+export type BackgroundId = (typeof BACKGROUND_NAMES)[number];
+const GROUND_URLS: Record<BackgroundId, string> = {
+  slate: bg_slate, cocoa: bg_cocoa, dusk: bg_dusk, tide: bg_tide, cinder: bg_cinder, clay: bg_clay, sand: bg_sand, lichen: bg_lichen, wine: bg_wine, night: bg_night,
 };
-export const BACKGROUNDS: readonly { id: BackgroundId; url: string | null; groundUrl: string | null }[] = [
-  { id: 'classic', url: null, groundUrl: null },
-  ...BACKGROUND_NAMES.map((id) => ({ id, url: BG_URLS[id], groundUrl: sharpOr(`bg-${id}-ground`, BG_GROUND_URLS[id]) })),
-];
-let background: BackgroundId = 'slate';
+let background: BackgroundId = BACKGROUND_NAMES[0];
 export const faBackground = () => background;
 export const setFaBackground = (id: BackgroundId) => { background = id; };
-export const faBackgroundUrl = (): string | null => BACKGROUNDS.find((b) => b.id === background)?.url ?? null;
-/**
- * The picture the BOARD paints for the current background (its colour strength already in the
- * pixels). Null for 'classic', whose ground is the tiled texture in defaultArtBoard.ts.
- */
-export const faGroundUrl = (): string | null => BACKGROUNDS.find((b) => b.id === background)?.groundUrl ?? null;
+/** A board's picture (sharp on a dense computer screen). */
+export const faGroundUrlOf = (id: BackgroundId): string => sharpOr(`bg-${id}-ground`, GROUND_URLS[id]);
+/** The picture of the board on the table. */
+export const faGroundUrl = (): string => faGroundUrlOf(background);
 
 /** The pictures the default board draws (the preload list). Other sets load when chosen. */
 export const FA_ALL_URLS: readonly string[] = [

@@ -4290,3 +4290,17 @@ before and after. A face is at most eight pictures, played once; the sprite cach
 
 The two more are one volume for each section held, so that a section can leave early. Arriving in a match or on the Planet writes one more section, at
 most once in 20 s, never on the page's own thread.
+
+### Four on GitHub (64420c6f, 2026-12-31), one fault of the game
+
+- `online-presence-journey`: the desktop match window shut by itself. **The game was wrong**: every fresh answer from the server makes a new session object,
+  and the window took it for a new match. It goes by the online match itself now (`app/lessons.ts`).
+- `first-games-ios`, "words touch something": a slow machine was still flying the board into place 2.4 s after a line came, when the line had taken its
+  last look. It looks on every half second for as long as a look still moves it, then rests; the check waits until both stand still.
+- `futa04-critical` and `futa04-lesson-9-free`: the check read the coached card, first in the hand since it is sorted by number. `desktop-input` measured
+  the match window while it was still opening.
+
+### Ten boards (2026-12-31, /test only)
+
+The board's picture is 31 to 65 kB (250 to 445 before), 49 to 96 kB on a dense computer screen. One is fetched for the menu and one for the match, decoded
+before the deal. Drawing is unchanged: one baked picture, no filter.

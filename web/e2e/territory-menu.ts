@@ -451,9 +451,20 @@ try {
   await page.waitForSelector('#world-skin-switch');
   // OWNER CHANGED THE RULE (2026-12-08, the 0.9 release): skins are live, so this signed-in account
   // gets the picker at the live address. Until then this pinned "Skins are unavailable in this build."
-  check('the Skins pane on the live address offers the eight sets to an account', (await page.locator('#world-skin-switch [data-group="planet"] .world-skin-tile:visible').count()) === 8, `${await page.locator('#world-skin-switch [data-group="planet"] .world-skin-tile:visible').count()} tiles; note: ${await page.locator('.world-skin-locked').isVisible() ? await page.textContent('.world-skin-locked') : 'hidden'}`);
+  check('the Skins pane on the live address offers the eight sets to an account', (await page.locator('#world-skin-switch .world-skin-tile:visible').count()) === 8, `${await page.locator('#world-skin-switch .world-skin-tile:visible').count()} tiles; note: ${await page.locator('.world-skin-locked').isVisible() ? await page.textContent('.world-skin-locked') : 'hidden'}`);
   check('the pane has no colour palette: skins only', (await page.locator('#world-colour-sheet').count()) === 0);
   await page.screenshot({path:`${SHOTS}/territory-skins-390.png`});
+  // a locked one answers a touch, quietly (owner, 2026-12-31): its level fades in under its name, and nothing moves
+  const skinAt = (id: string) => page.evaluate((v) => {
+    const tile = document.querySelector(`#world-skin-switch [data-value="${v}"]`)!, tag = tile.querySelector('.world-skin-tag')!, box = document.getElementById('world-skin-switch')!.getBoundingClientRect();
+    return { said: Number(getComputedStyle(tag).opacity) > .9 ? tag.textContent : '', worn: tile.getAttribute('aria-pressed'), height: Math.round(box.height), names: [...document.querySelectorAll('#world-skin-switch .world-skin-name')].map((n) => Math.round(n.getBoundingClientRect().top)) };
+  }, id);
+  const quiet = await skinAt('water');
+  check('the skin names stand on two straight lines', new Set(quiet.names).size === 2, String(quiet.names));
+  await page.click('#world-skin-switch [data-value="water"]', { force: true }); await page.mouse.move(4, 4); await page.waitForTimeout(400);
+  const told = await skinAt('water');
+  check('a locked skin is silent until it is touched, then says its level; it is not worn and nothing moves', quiet.said === '' && told.said === 'Level 60' && told.worn === 'false' && told.height === quiet.height, JSON.stringify({ quiet, told }));
+  await page.screenshot({path:`${SHOTS}/territory-skins-asked-390.png`});
   await page.click('#online-world-menu');await page.waitForTimeout(250);
 
   // ---- small, landscape and desktop ---------------------------------------------------------------

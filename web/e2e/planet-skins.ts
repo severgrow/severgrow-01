@@ -317,12 +317,12 @@ try {
   await page.locator('#world-key-colour').click();
   const picker = page.locator('#world-skin-switch');
   await picker.waitFor({ state: 'visible' });
-  // THE SKINS PANE (owner, 2026-11-20): a real skin is one tap for the planet AND the match. Eight
+  // THE SKINS PANE (owner, 2026-11-20): one skin for the Planet and the match. Eight
   // skins since 2026-12-03 (Garden, Volcano, Ocean, Toxic, Cap, Dune, Sakura, Void).
-  assert.equal(await picker.locator('[data-group="planet"] .world-skin-tile').count(), 8);
+  assert.equal(await picker.locator('.world-skin-tile').count(), 8);
   assert.equal(await picker.locator('[data-slot="colour"]').count(), 0);
-  await picker.locator('[data-group="planet"] .world-skin-tile[data-value="water"]').click();
-  await page.waitForFunction(() => document.querySelector('#world-skin-switch [data-group="planet"] .world-skin-tile[data-value="water"]')?.getAttribute('aria-pressed') === 'true');
+  await picker.locator('.world-skin-tile[data-value="water"]').click();
+  await page.waitForFunction(() => document.querySelector('#world-skin-switch .world-skin-tile[data-value="water"]')?.getAttribute('aria-pressed') === 'true');
   await page.waitForTimeout(150);
   assert.deepEqual(posts, ['water']);
   const frames = await page.evaluate(() => (window as any).__severgrow.planet().frames as number);

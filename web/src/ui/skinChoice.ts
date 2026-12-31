@@ -1,17 +1,12 @@
 // WHICH SKIN THE PLANET AND THE BOARD WEAR (owner, 2026-11-14; two-axis model, 2026-11-20).
 //
-// TWO APPEARANCES, BECAUSE THEY ARE NOT THE SAME ANY MORE:
-//   PLANET  `mine` / `theirs`      a real skin, or 'colour' (Slab: the plain owner colour).
-//   MATCH   `mineGame` / `theirsGame` a real skin ONLY — the board has no plain-colour tiles.
-// A real skin sets BOTH at once in one tap ("choosing the real skins … we change it for both planet
-// and game"). 'Colour' sets the planet only, so it needs a game skin next; if the player has never
-// chosen one, `mineGame` is null and the picker makes that second step unmissable rather than
-// silently choosing for them (online/skin-switch.ts). Painting still gets a valid board skin through
-// `gameSkinFor`, so a stored or half-made choice can never crash a match.
+// ONE SKIN, WORN EVERYWHERE (owner, 2026-12-31: "each skin should be for both planet and and the game"). The
+// land you own on the Planet and your tiles in a match are the same set, always. One old case is kept: a player
+// whose land is a plain colour ('colour', no longer offered) still needs a set for the board, `mineGame`.
 //
 // ONE PLACE COERCES. `normaliseSkinChoice` is the ONLY code allowed to decide what the model means:
-// a real planet skin with no match value follows the planet (so old saves and one-tap choices paint
-// both), 'colour' keeps a valid game choice (or null), and every unknown/corrupt value falls back
+// a real planet skin IS the match skin (an old save where the two differ follows the planet), 'colour'
+// keeps a valid game choice (or null), and every unknown/corrupt value falls back
 // without throwing. `chooseSkin`, the stored-value read, another tab's write and the server's answer
 // all go through it.
 //
@@ -30,8 +25,10 @@ import { storedOnlineIdentity } from '../online/identity.js';
 import { browserStorage } from '../../../server/src/client.js';
 import { signedInNickname } from '../accounts/menu-key.js';
 import { STORAGE_PREFIX } from '../channel.js';
-import { BACKGROUNDS, TERRITORY_IDS, setFaBackground, setFaSides } from './forestAsh.js';
-import type { BackgroundId, TerritoryId } from './forestAsh.js';
+import { FIRST_GROUND, groundForLevel, groundForMatch } from './board-ground.js';
+import type { BoardGround } from './board-ground.js';
+import { TERRITORY_IDS, setFaBackground, setFaSides } from './forestAsh.js';
+import type { TerritoryId } from './forestAsh.js';
 import {
   SKIN_COLOUR,
   SKIN_NAMES,
@@ -66,15 +63,14 @@ export const skinPickerVisible = (): boolean => skinsOnRoute() && storedOnlineId
 // A guest gets the account prompt.
 export const SKIN_SWITCH = true;
 
-/** The stored choice's shape. `background` is the board backdrop, deliberately independent. */
+/** The stored choice's shape. (The board is not a choice: ui/board-ground.ts. An old save's `background` is ignored.) */
 export type SkinChoice = {
   /** The planet appearance. */
   mine: PlanetSkin;
   theirs: PlanetSkin;
-  /** The match appearance; null only while a 'colour' planet has no real skin chosen yet. */
+  /** The match appearance: the planet's own set; its own only on a 'colour' planet (null: none chosen). */
   mineGame: GameSkin | null;
   theirsGame: GameSkin | null;
-  background: BackgroundId;
 };
 
 /**
@@ -87,7 +83,6 @@ export const DEFAULT_SKIN: SkinChoice = {
   theirs: 'ash',
   mineGame: 'forest',
   theirsGame: 'ash',
-  background: 'slate',
 };
 
 const KEY = 'severgrow.board-skin.v1';
@@ -100,11 +95,9 @@ const game = (value: unknown): GameSkin | null => (isSkinId(value) ? value : nul
 /**
  * THE INVARIANT, IN ONE PLACE. Given a (possibly partial, possibly corrupt) choice and the value it
  * is being applied over, return the one valid shape:
- *  - a real planet skin with no valid match value follows the planet (old saves; one-tap choices);
- *  - an explicit valid game value is kept, so a match can diverge from the planet;
- *  - 'colour' keeps a valid game skin, otherwise null; an explicit null clears it (the picker's
- *    required second step).
- *  - invalid planet/game/background values fall back to `base`, never throw.
+ *  - a real planet skin is the match skin too, whatever an old save says;
+ *  - 'colour' keeps a valid game skin, otherwise null;
+ *  - invalid planet/game values fall back to `base`, never throw.
  * Pure: no storage, no clock, no gate.
  */
 export const normaliseSkinChoice = (
@@ -118,27 +111,18 @@ export const normaliseSkinChoice = (
     baseGame: GameSkin | null,
   ): { planet: PlanetSkin; game: GameSkin | null } => {
     const p = planet(planetValue, basePlanet);
-    if (p !== SKIN_COLOUR) {
-      // A real planet skin is a real match skin too: a missing/invalid game value (an old save, a
-      // corrupt one) follows the planet. An EXPLICIT valid game value is kept, so the match row can
-      // diverge after the one-tap choice (the owner's "another one is chosen for the game only").
-      return { planet: p, game: game(gameValue) ?? p };
-    }
-    // 'colour' is planet-only: keep the game appearance the player already has (or the one this
-    // same call supplies). An EXPLICIT null clears it — that is how choosing Colour asks for a
-    // fresh match skin instead of silently inheriting the previous one.
+    if (p !== SKIN_COLOUR) return { planet: p, game: p };
+    // 'colour' is planet-only: keep the set the board already wears (or the one this same call supplies).
     if (gameValue === null) return { planet: p, game: null };
     return { planet: p, game: game(gameValue) ?? game(baseGame) };
   };
   const mine = side(input?.mine, input?.mineGame, base.mine, base.mineGame);
   const theirs = side(input?.theirs, input?.theirsGame, base.theirs, base.theirsGame);
-  const background = BACKGROUNDS.some((b) => b.id === input?.background) ? input!.background! : base.background;
   return {
     mine: mine.planet,
     theirs: theirs.planet,
     mineGame: mine.game,
     theirsGame: theirs.game,
-    background,
   };
 };
 
@@ -149,15 +133,9 @@ export const normaliseSkinChoice = (
 export const gameSkinFor = (choice: SkinChoice, seat: 'mine' | 'theirs'): GameSkin =>
   (seat === 'mine' ? choice.mineGame : choice.theirsGame) ?? (seat === 'mine' ? 'forest' : 'ash');
 
-/** True while a chosen 'colour' planet still has no match skin (the picker's required second step). */
-export const awaitingGameSkin = (choice: SkinChoice): boolean =>
-  (choice.mine === SKIN_COLOUR && choice.mineGame === null) ||
-  (choice.theirs === SKIN_COLOUR && choice.theirsGame === null);
-
 /**
  * A guest is pinned to the product SKINS, exactly as before the unlock, but keeps the plain Colour
- * appearance: Colour is not a skin, and the twenty colours were always everyone's. The board
- * BACKGROUND is left as stored too (the owner asked for default skins only, never for the backdrop).
+ * appearance: Colour is not a skin, and the twenty colours were always everyone's.
  * Signed-in accounts keep whatever they chose.
  */
 const valid = (input: Partial<SkinChoice> | null | undefined): SkinChoice => {
@@ -189,6 +167,8 @@ let revision = 0;
 let practiceSeed: number | null = null;
 /** The campaign level on the board, by its number; null outside the campaign (setCampaignSkins). */
 let campaignNumber: number | null = null;
+/** The online match on the board, by its id; null outside one (setOnlineBoard). */
+let onlineMatch: string | null = null;
 /** The campaign levels this player has won (main.ts provides the live record). */
 let campaignClears: () => readonly string[] = () => [];
 
@@ -275,9 +255,12 @@ const sidesFor = (seed: number | null, campaign: number | null): readonly [Terri
   const paint = resolveSeatSkins(mine, theirs);
   return [boardSkinFor(paint.mine, 'forest'), boardSkinFor(paint.theirs, 'ash')];
 };
+/** The board for a campaign level's number, a practice game's seed, or an online match's id. */
+export const boardGroundFor = (practice: number | null, campaign: number | null = null, online: string | null = null): BoardGround =>
+  campaign !== null ? groundForLevel(campaign) : practice !== null ? groundForMatch(practice) : online !== null ? groundForMatch(online) : FIRST_GROUND;
 const apply = () => {
   setFaSides(...sidesFor(practiceSeed, campaignNumber));
-  setFaBackground(current.background);
+  setFaBackground(boardGroundFor(practiceSeed, campaignNumber, onlineMatch));
   // Skins on: the page's skins-only styles (the board's edge is the live one either way).
   if (typeof document !== 'undefined') document.documentElement?.classList?.toggle('skins-on', skinPickerVisible());
 };
@@ -294,8 +277,16 @@ apply();
  * follows at once; nothing is stored, since the seed decides it again on a resume.
  */
 export const setPracticeOpponent = (seed: number | null): void => {
-  if (practiceSeed === seed) return;
+  if (practiceSeed === seed && onlineMatch === null) return;
   practiceSeed = seed;
+  onlineMatch = null; // (a game on this device: the last duel's board goes with it)
+  apply();
+};
+
+/** An online match opens (its id): both players see the same board, chosen by the match itself. */
+export const setOnlineBoard = (matchId: string): void => {
+  if (onlineMatch === matchId) return;
+  onlineMatch = matchId;
   apply();
 };
 
@@ -339,14 +330,7 @@ export const skinRevision = (): number => revision;
 
 /** Store and apply a new choice; the next board set up (the next match) wears it. */
 export const chooseSkin = (next: Partial<SkinChoice>): SkinChoice => {
-  // A REAL SKIN IS ONE TAP FOR BOTH APPEARANCES (owner, 2026-11-20). This is the intent half of
-  // the rule; `normaliseSkinChoice` is the validity half. A call that names a real planet skin and
-  // NO match skin must not keep the previous match skin — unless the same call names a match skin
-  // explicitly (a restore of the whole choice, or the picker's match row).
-  const merged: Partial<SkinChoice> = { ...current, ...next };
-  if (next.mine !== undefined && next.mineGame === undefined && isPlanetSkin(next.mine) && next.mine !== SKIN_COLOUR) merged.mineGame = next.mine;
-  if (next.theirs !== undefined && next.theirsGame === undefined && isPlanetSkin(next.theirs) && next.theirs !== SKIN_COLOUR) merged.theirsGame = next.theirs;
-  current = valid(merged);
+  current = valid({ ...current, ...next });
   revision++;
   apply();
   try { browserStorage()?.set(KEY, JSON.stringify(current)); } catch { /* private mode: this visit only */ }

@@ -14,7 +14,8 @@
 // level"). The win that opens one says so.
 //
 // THE NEW START (owner, 2026-12-31, NEW_START_LIVE; docs/game/FIRST-GAMES.md) changes two things: Play online
-// opens after level 10, and once level 1 is won Practice and Play online are on the menu SHUT: dark keys that say
+// opens after level 10, the Planet after level 5 (owner, same day: "i think the planet should unlock by level 5 ... show the
+// depth early to get hooked on but without being too noisy"), and once level 1 is won Practice and Play online are on the menu SHUT: dark keys that say
 // "Finish level 3" / "Finish level 10" when tapped (menu/shut-door.ts). Everything later still simply appears.
 //
 // Pure: facts in, answers out. web/src/menu/unlocks.ts reads the device and paints the menu.
@@ -36,7 +37,7 @@ export type UnlockFacts = {
 
 export const OPENS_AT_LEVEL = Object.freeze({ practice: 3, online: 3, planet: 10, 'face-down': 20 } as const);
 /** The new start's doors. */
-export const NEW_START_DOORS = Object.freeze({ practice: 3, online: 10, planet: 10, 'face-down': 20 } as const);
+export const NEW_START_DOORS = Object.freeze({ practice: 3, online: 10, planet: 5, 'face-down': 20 } as const);
 type Doors = Readonly<Record<keyof typeof OPENS_AT_LEVEL, number>>;
 export const RANKED_AFTER_DUELS = 5;
 

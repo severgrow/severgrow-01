@@ -95,7 +95,7 @@ describe('board art that fails to load', () => {
   //
   // Since 2026-11-15 the board draws the GROUND copy of the background (its colour strength baked
   // in, ui/forestAsh.ts) instead of the saturated picture through a per-cell filter, so that is the
-  // picture this asserts. The saturated file is still exported for the world colour chips.
+  // picture this asserts. (The paintings live in art/forest-ash/boards.)
   it('requests the board ground it paints, so a failed one is dropped too', async () => {
     const mod = await importModule(() => true);
     const ash = await import('../src/ui/forestAsh.js');
@@ -104,9 +104,6 @@ describe('board art that fails to load', () => {
     expect(record.asked).toContain(bg);
     expect(mod.artUnavailable(bg ?? undefined)).toBe(true);
     expect(record.removed).toContain(bg);
-    // The saturated paintings stay for the UI that still shows them (skin chooser, world chips).
-    expect(ash.faBackgroundUrl()).toBeTruthy();
-    expect(ash.faBackgroundUrl()).not.toBe(bg);
   });
 });
 

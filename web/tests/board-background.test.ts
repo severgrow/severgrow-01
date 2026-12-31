@@ -3,11 +3,9 @@
 import { describe, expect, it } from 'vitest';
 import { FA_BACKGROUND_INTENSITY, FA_BACKGROUND_OPACITY } from '../src/ui/defaultArtBoard.js';
 import { faBackground } from '../src/ui/forestAsh.js';
-import { DEFAULT_SKIN } from '../src/ui/skinChoice.js';
 
 describe('the default board ground', () => {
   it('is the slate painting', () => {
-    expect(DEFAULT_SKIN.background).toBe('slate');
     expect(faBackground()).toBe('slate');
   });
 

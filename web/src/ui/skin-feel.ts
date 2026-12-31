@@ -283,7 +283,7 @@ export const mountSkinFeel = (hooks: SkinFeelHooks) => {
 /** The longest the deal waits for the pictures. A cached set is ready at once. */
 export const PRELOAD_CAP_MS = 600;
 /** Each picture is decoded once per page; its image stays referenced so it stays decoded (at most
- *  the 8 sets' 80 pictures, the same ones the board paints). */
+ *  the 8 sets' 80 pictures and the ten boards, the same ones the board paints). */
 const decoded = new Map<string, Promise<void>>();
 const kept: HTMLImageElement[] = [];
 const decodeUrl = (url: string): Promise<void> => {
@@ -296,15 +296,16 @@ const decodeUrl = (url: string): Promise<void> => {
 
 /**
  * Decodes every picture of these sets, waiting at most `PRELOAD_CAP_MS`. Never rejects: a picture
- * that fails just paints when it arrives, as before. Does nothing where skins are off.
+ * that fails just paints when it arrives, as before. Where skins are off only `also` is decoded (the board).
  */
 export const preloadSets = async (
   sets: readonly TerritoryId[],
-  opts: { on?: () => boolean; decode?: (url: string) => Promise<void>; capMs?: number } = {},
+  opts: { on?: () => boolean; also?: readonly string[]; decode?: (url: string) => Promise<void>; capMs?: number } = {},
 ): Promise<void> => {
-  if (!(opts.on ?? skinPickerVisible)()) return;
+  const wanted = [...((opts.on ?? skinPickerVisible)() ? sets.flatMap((id) => faSetUrls(id)) : []), ...(opts.also ?? [])];
+  if (!wanted.length) return;
   const decode = opts.decode ?? decodeUrl;
-  const jobs = [...new Set(sets.flatMap((id) => faSetUrls(id)))].map((url) => {
+  const jobs = [...new Set(wanted)].map((url) => {
     if (!opts.decode) {
       let job = decoded.get(url);
       if (!job) {

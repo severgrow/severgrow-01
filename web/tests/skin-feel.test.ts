@@ -206,7 +206,8 @@ describe('#9 the opponent\'s pictures are ready before the board shows', () => {
     const main = mainSource();
     const start = main.slice(main.indexOf('async function startGame('), main.indexOf('beginSession(state, null, [], campaign'));
     // A campaign level's chapter pair is preloaded too (owner, 2026-12-03: the campaign's own pairs).
-    expect(start).toContain('preloadSets(boardSidesFor(!campaign && !tutorial && !watch ? seed : null, campaign && !watch ? campaign.number : null))');
+    expect(start).toContain('const dealt = [!campaign && !tutorial && !watch ? seed : null, campaign && !watch ? campaign.number : null] as const;');
+    expect(start, 'and the board under them (ui/board-ground.ts)').toContain('preloadSets(boardSidesFor(...dealt), { also: [faGroundUrlOf(boardGroundFor(...dealt))] })');
     expect(start).toMatch(/await setsReady;/);
   });
 });

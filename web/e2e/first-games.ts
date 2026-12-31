@@ -48,7 +48,12 @@ const open = async (level: number, size: { width: number; height: number }): Pro
         for (const e of document.querySelectorAll(q)) if (hit(e.getBoundingClientRect(), q.startsWith('#board') && innerWidth < 360 ? 20 : 5) && Number(getComputedStyle(e.closest<HTMLElement>('[data-char]') ?? e).opacity) > .05) { (window as any).__over.push(`"${el.textContent}" over ${q}`); break; }
       if (a.left < 4 || a.right > innerWidth - 4) (window as any).__over.push(`"${el.textContent}" off the screen`);
       if (getComputedStyle(el).pointerEvents !== 'none') (window as any).__over.push(`"${el.textContent}" takes taps`);
-      if (!last && (window as any).__over.length > n) { (window as any).__over.length = n; setTimeout(check, 1000, el, true); }
+      if (!last && (window as any).__over.length > n) { (window as any).__over.length = n; rest(el); }
+    };
+    // the last word: once the board and the line have both stood still for half a second (a slow machine lands later)
+    const rest = (el: HTMLElement, was = '', looks = 12): void => {
+      const board = document.querySelector('#board .hex-cell > path.hex')?.getBoundingClientRect(), now = `${board?.x} ${board?.y} ${el.getBoundingClientRect().y}`;
+      if (now === was || !looks) check(el, true); else setTimeout(rest, 550, el, now, looks - 1);
     };
     new MutationObserver((list) => { for (const m of list) for (const e of m.addedNodes) if (e instanceof HTMLElement) {
       if (e.classList.contains('surprise')) (window as any).__seen.push(e.className.split('surprise-')[1]);
@@ -152,6 +157,25 @@ const play = async (level: number, surprises: string[], size = { width: 390, hei
   await done();
 };
 
+/** After level 5 the Planet is on the menu with the one light, until it is opened (owner, 2026-12-31: early, "without being too noisy"). */
+const planet = async () => {
+  const { page, errors, done } = await open(6, { width: 390, height: 844 });
+  const lit = () => page.evaluate(() => [...document.querySelectorAll<HTMLElement>('#menu .suggest')].filter((e) => e.getClientRects().length).map((e) => e.id));
+  await page.waitForSelector('#menu-world:not([hidden])');
+  assert.deepEqual(await lit(), ['menu-world'], 'one light, on the Planet');
+  if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/menu-level-5.png` });
+  await page.tap('#menu-world');
+  await page.waitForSelector('#online-world:not([hidden]), #online-world-back', { timeout: 10_000 });
+  await page.waitForTimeout(1500);
+  if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/planet-level-5.png` });
+  await page.tap('#online-world-back');
+  await page.waitForFunction(() => document.getElementById('menu-play')!.classList.contains('suggest'), undefined, { timeout: 10_000 });
+  assert.deepEqual(await lit(), ['menu-play'], 'opened once: the light is back on PLAY');
+  assert.deepEqual(errors, []);
+  ok('the Planet appears after level 5 with the one light, and gives it back to PLAY once it is opened');
+  await done();
+};
+
 /** The PLAY menu after level 1: both later keys are there, shut, and say what opens them. */
 const shut = async () => {
   const { page, errors, done } = await open(2, { width: 390, height: 844 });
@@ -175,7 +199,7 @@ try {
   if (w && h) await Promise.all([play(1, ['sky'], { width: w, height: h }), play(2, ['slip', 'hum'], { width: w, height: h }), play(3, ['slip'], { width: w, height: h })]);
   else {
     await Promise.all([play(1, ['sky']), play(3, ['slip'])]);
-    await Promise.all([play(2, ['slip', 'hum']), play(1, ['sky'], { width: 320, height: 568 }), shut()]);
+    await Promise.all([play(2, ['slip', 'hum']), play(1, ['sky'], { width: 320, height: 568 }), shut(), planet()]);
   }
   console.log(`first-games (${WEBKIT ? 'WebKit' : 'Chromium'}): PASS`);
 } finally {

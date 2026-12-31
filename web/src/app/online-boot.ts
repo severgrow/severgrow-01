@@ -34,7 +34,7 @@ import { replayedByOpponent } from '../player/replay-display.js';
 import type { BoardView } from '../ui/board.js';
 import type { Sound } from '../ui/sound.js';
 import { vibrate } from '../ui/sound.js';
-import { setCampaignSkins, setPracticeOpponent } from '../ui/skinChoice.js';
+import { setCampaignSkins, setOnlineBoard, setPracticeOpponent } from '../ui/skinChoice.js';
 import { juicePlusOn } from '../switches.js';
 import { CUE_BUZZ } from '../juice-plus/planet-grow.js';
 import { $, BOT, HUMAN, store } from './shared.js';
@@ -291,6 +291,7 @@ export function mountOnlineBoot(app: OnlineBootHooks) {
         // random set (ui/practice-skin.ts; web/tests/board-one-set.test.ts).
         setPracticeOpponent(null);
         setCampaignSkins(null);
+        setOnlineBoard(matchId);
         syncSessionFromOnline(true);
         if (app.session) {
           board.setup(app.session.state.config, app.session.state.terrain, theme().style, look(), theme().id);

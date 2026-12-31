@@ -85,33 +85,39 @@ campaign, tutorials and watched games keep the rival rule. Only where skins are 
 account, on either address since 0.9); guests keep Garden against Volcano. Pinned by
 `web/tests/practice-skin.test.ts`.
 
-## The choice model (two axes)
+## The choice model (one skin)
 
-`web/src/ui/skinChoice.ts`:
+Owner, 2026-12-31: "maybe each skin should be for both planet and and the game?" The two rows of 2026-11-20 (one skin for
+the Planet, another for a match) are gone. `web/src/ui/skinChoice.ts`:
 
 ```ts
 type SkinChoice = {
   mine: PlanetSkin;            // SkinId | 'colour'
   theirs: PlanetSkin;
-  mineGame: GameSkin | null;   // SkinId only; null = a colour planet with no match skin yet
+  mineGame: GameSkin | null;   // always the planet's own set; its own only on a 'colour' planet
   theirsGame: GameSkin | null;
-  background: BackgroundId;    // independent backdrop
 };
 ```
 
-- **A real skin is one tap for both.** `chooseSkin({ mine: 'sakura' })` sets the planet and the
-  match. `chooseSkin({ mineGame: 'dune' })` (the picker's MATCH row) sets only the match.
-- **Colour is planet-only.** `chooseSkin({ mine: 'colour' })` keeps the existing match skin; the
-  picker's Done passes an explicit `mineGame: null` so a fresh match skin must be chosen. With no
-  match skin, `mineGame` is `null` and the picker keeps the required second step visible. Painting
-  still resolves a valid board skin through `gameSkinFor()`.
-- **One normaliser.** `normaliseSkinChoice(input, base)` is the only code that coerces: unknown
-  values fall back, a real planet with a missing game follows the planet (old saves), a valid game
-  is kept (match row), `game` is never `'colour'`, and a corrupt background falls back.
-- **Back-compat.** The old stored shape `{ mine, theirs, background }` loads with the game
-  appearance derived from the planet, so a saved Water/Toxic board looks exactly as it did.
-- **Default unchanged.** With nothing stored, `DEFAULT_SKIN` is Forest against Ash on slate —
-  the board this game ships. Pinned by `web/tests/skin-choice-model.test.ts`.
+- **One skin, worn everywhere.** `chooseSkin({ mine: 'sakura' })` is the whole choice. An old save where the two differ
+  follows the Planet, and nothing on the page can set them apart any more.
+- **Colour** (plain land, no longer offered) stays for the players who still have it: their match keeps the set it wore.
+- **One normaliser.** `normaliseSkinChoice(input, base)` is the only code that coerces; unknown values fall back.
+- **Back-compat.** The old stored shapes load; a stored board (`background`) is ignored.
+- **Default unchanged.** Forest against Ash on slate. Pinned by `web/tests/skin-choice-model.test.ts`.
+
+## The ten boards
+
+Owner, 2026-12-31: "board skins - remove selection --- tweak some of them to have 10 in total and assign them accordingly to
+each 10 levels in campaign -- in the rest of the games - practice and online - maybe choose randomly?"
+
+`web/src/ui/board-ground.ts` decides, and nobody else: levels 1 to 10 slate, then cocoa, dusk, tide, cinder, clay, sand,
+lichen, wine, and night for 91 to 100. A practice or Face Down game takes one of the ten from its seed and an online match from its
+id, so a resumed game keeps its board and both players see the same one. Lessons and replays use slate. Guests too.
+
+Five are the owner's paintings (`art/forest-ash/boards`); the other five are the same paintings turned or dyed
+(`scripts/build-forest-ash.py`, `BOARDS`). All ten are equally dark (L* 9.0), so every tile and number reads as it did.
+Each is 31 to 65 kB (they were 250 to 445). Pinned by `web/tests/board-ground.test.ts`.
 
 ## The planet: the pictures alone, joined, overhang included
 
@@ -186,31 +192,19 @@ Pinned by `web/tests/planet-skin.test.ts`, `web/tests/planet-overhang.test.ts` a
 ## The picker
 
 - The key and window title are **SKINS** (`ONLINE.worldSkins`).
-- Two tile rows make the two appearances distinct:
-  - **On the planet** — the eight real skins; the current one is marked, and the
-    row states its value (`Land: Sakura`).
-  - **In a match** — the eight real skins; its value (`Tiles: Dune`) and its own mark.
-- A guest sees only the **Colour** tile and a “Sign in to choose a skin.” line.
-- Choosing **Colour** opens the twenty-colour picker in a dark-glass sheet over the pane (the
-  established sheet material and `enterSurface`/`exitSurface` motion). **Done** commits the colour
-  planet AND clears the match skin, so the MATCH row becomes a real required next step: the group
-  glows, the line “Now pick how your tiles look in a match.” appears, no match tile is marked, and
-  focus moves to the first one. That state is stored, so it survives a reload. A cancel (scrim,
-  close, Escape) restores the previous planet AND match appearance exactly.
-- The board backdrop keeps its own small row. Targets are 44 px+, every tile is a native button
-  with `aria-pressed`, the sheet is a labelled `role="dialog"`, Escape closes the sheet first, and
-  Tab is trapped inside it.
+- One group of eight homes, four in a row. One tap: your land on the Planet and your tiles in a match. The worn one is lit;
+  no frames, no headings, no second row (owner, 2026-12-31: "lowkey messy").
+- A locked one is its home, dimmed, with a padlock and nothing else. Touched, it comes up a little and says how to get it on
+  its own small line ("Level 30", "Coming soon"); one answers at a time and nothing moves (owner, same day: "make it
+  visible after tapping at them", "all lowkey and clean"). Under a mouse pointer it says so at once.
+- A guest sees one line, "Sign in to choose a skin."
+- Targets are 44 px+, every tile is a native button with `aria-pressed`, and its spoken name includes how to get it.
 
 ## Unlock
 
 `skinPickerVisible()` in `web/src/ui/skinChoice.ts` is now **signed-in account**, not the owner's
 nickname. To narrow it again, replace the body with `signedInNickname() === SKIN_PICKER_ADMIN`.
 Guests are pinned to the product board and never spend a server request on a skin.
-
-**A guest still gets the Colour tile.** The twenty owner colours are not skins and were always
-everyone's; the pane is built for every player, the Colour tile opens the colour sheet for everyone,
-and every real skin (the match row and the board row) is hidden until an account signs in, with one
-quiet line saying why.
 
 ## The server's `skin` column
 

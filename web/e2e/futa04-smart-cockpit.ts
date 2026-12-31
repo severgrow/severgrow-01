@@ -197,7 +197,8 @@ try {
     // classic glow" (it was mixed from each card's --suit) and "the glow is too intense now - make
     // it less intense and closer to white". So: one token, near-white, and a gentler peak.
     const LIGHT: readonly [number, number, number] = [0xf2, 0xed, 0xe0];
-    const growLight=await handLight(page,'#hand .card.playable');
+    // (a plainly playable card: the coached one wears its own cream halo, and by number it can be the first of the hand)
+    const growLight=await handLight(page,'#hand .card.playable:not(.coach-glow):not(.dim)');
     const growPeak=peakGlow(growLight.shadow), growReach=reachOf(growLight.shadow);
     // OWNER, 2026-12-23 ("the light on cards is great, but maybe too strong?"): the lamp over the hand shows it
     // already, so the glow is a third quieter than it was (.5 to .78 until then).
