@@ -45,11 +45,12 @@ const errors: string[] = [];
 // is in flight, WebKit cancels it and reports "Fetch API cannot load <url> due to access control
 // checks." as a page error. This suite leaves the menu on purpose for a seeded match while the menu
 // asks the offline server for a guest (desktop-input-ios, 2026-12-16: /v1/guests). So exactly that
-// line, for this suite's own API address, on WebKit, and only while leaving on purpose, is not
+// line, for this suite's own API address or the menu's one read of its own index.html (is a newer build
+// out? cut the same way on GitHub, 2026-12-31), on WebKit, and only while leaving on purpose, is not
 // counted. Anything else still is.
 let leaving = false;
 const cutByLeaving = (message: string) => leaving && ENGINE === 'webkit' &&
-  /^(?:\w*Error: )?Fetch API cannot load http:\s?\/\/?127\.0\.0\.1:65530\/functions\/v1\/duel\/[\w./-]+ due to access control checks\.$/.test(message);
+  /^(?:\w*Error: )?Fetch API cannot load http:\s?\/\/?127\.0\.0\.1:(?:65530\/functions\/v1\/duel\/[\w./-]+|\d+\/index\.html) due to access control checks\.$/.test(message);
 // And it lets the page finish loading first: left three seconds after opening on a slow machine, the
 // sign-in part was still downloading, and WebKit reports the cancelled part as "Importing a module
 // script failed." (desktop-input-ios, 2026-12-27, both branches; the build before did the same).

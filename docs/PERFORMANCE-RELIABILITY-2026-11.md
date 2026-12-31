@@ -4243,3 +4243,12 @@ move for move the same, so the work is read against the turns played.
 
 At rest (`performance-lifecycle`, 390 x 844 at 3x, processor slowed four times): no frame on an idle board, the settled Planet, a sleeping menu or a hidden page,
 before and after. A face is at most eight pictures, played once; the sprite cache holds them like any word.
+
+### Two reds on GitHub (0999fd4f, 2026-12-31)
+
+- `desktop-input` at 844 x 390, "a press on the Draw pile as the piles slide aside draws from it" gave the Throw pile's card. **The game was wrong**, on
+  slow phones only: the finger landed 0.24 s after the piles moved, but `app/pile-aim.ts` read the clock when the busy page got round to the tap (0.47 s, past
+  its 0.4 s). Reproduced with the processor slowed six times (2 of 3 runs). It goes by the tap's own time now (`sinceMoved`): 3 of 3 right, handled as late as
+  0.48 s. Nothing new runs.
+- `desktop-input-ios`, "no page error": the menu's read of its own `index.html`, cut off as the suite leaves the page (the cause recorded for
+  `back-gesture-ios` on 20 Dec). The suite names that one line too, on the iPhone engine and only while it leaves on purpose.

@@ -1,7 +1,7 @@
 // A tap on the piles as they slide aside counts for the pile the finger set off for (logic/pile-aim.ts). It listens on the
 // window, before anybody else, and hands the tap on as a press of the right pile, so every rule about piles still holds.
 // The boxes are read once a turn, when the piles have come to rest; nothing runs in between.
-import { aimedAt } from '../logic/pile-aim.js';
+import { aimedAt, sinceMoved } from '../logic/pile-aim.js';
 import type { Pile, Piles } from '../logic/pile-aim.js';
 
 const REST_MS = 450;
@@ -32,7 +32,7 @@ export function mountPileAim() {
     const target = e.target as Element | null;
     if (!target?.closest('#futa04-box')) return;
     const under = target.closest('#deck, #discard')?.id as Pile | undefined;
-    meant = aimedAt({ x: e.clientX, y: e.clientY, under: under ?? null, stood, since: performance.now() - moved });
+    meant = aimedAt({ x: e.clientX, y: e.clientY, under: under ?? null, stood, since: sinceMoved({ landed: e.timeStamp, now: performance.now(), moved }) });
     if (meant) take(e);
   }, { capture: true });
   window.addEventListener('pointerup', (e) => { if (meant) take(e); }, { capture: true });

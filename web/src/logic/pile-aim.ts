@@ -10,6 +10,11 @@ export type Piles = Readonly<Record<Pile, Box>>;
 /** The slide (300 ms, most of it in the first half) and the eye that has to follow it. */
 export const AIM_MS = 400;
 
+/** How long after the piles moved the finger landed. A busy page can handle a tap a quarter of a second late, so it goes by
+ *  the tap's own time; a stamp that is missing, or on another clock, falls back to now. */
+export const sinceMoved = (o: { landed: number; now: number; moved: number }): number =>
+  Math.max(0, (o.landed > 0 && o.landed <= o.now ? o.landed : o.now) - o.moved);
+
 const inside = (b: Box, x: number, y: number): boolean => x >= b.left && x <= b.right && y >= b.top && y <= b.bottom;
 
 /** The pile the tap was meant for, when that is not the one under it now; otherwise null (nothing to put right). */
