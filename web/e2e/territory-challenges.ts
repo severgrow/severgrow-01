@@ -671,6 +671,17 @@ try {
     const cardIssues = materialMismatches(cardMaterial);
     check(`[${tag}] the challenge window wears the shared dark glass, with no frame contour`,
       cardIssues.length === 0, cardIssues.join(' | ') || JSON.stringify(cardMaterial));
+    // The window hands its lead key the focus in silence (owner, 2026-12-31, on such a ring: "I don't like it").
+    // Whoever walks the keys with Tab sees where they are.
+    const leadRing = () => page.evaluate(() => {
+      const lead = document.querySelector('.world-challenge-sheet:not([hidden]) .world-challenge-primary')!;
+      const cs = getComputedStyle(lead);
+      return { focused: document.activeElement === lead, outline: `${cs.outlineStyle} ${cs.outlineWidth} ${cs.outlineColor}` };
+    });
+    const opened = await leadRing();
+    await page.keyboard.press('Tab');
+    await page.keyboard.press('Shift+Tab');
+    const walked = await leadRing();
     const keyMaterial = await page.evaluate(() => {
       const sheet = document.querySelector('.world-challenge-sheet:not([hidden])') as HTMLElement;
       const primary = sheet.querySelector('.world-challenge-primary') as HTMLButtonElement;
@@ -691,23 +702,17 @@ try {
           reach: (el.textContent ?? '').trim().length > 0,
         };
       };
-      // The sheet focuses its lead key on opening, so its FOCUS ring is read first: that ring is
-      // required (keyboard users need it) and is not a frame. Then it is blurred and the settled
-      // faces are read: a ring there would be the contour the owner rejected.
-      const focused = document.activeElement === primary;
-      const focusRead = read(primary);
+      // Blurred, so that the settled faces are read: a ring there would be the contour the owner rejected.
       (document.activeElement as HTMLElement | null)?.blur();
       return {
-        focused,
-        focusRing: focusRead.outline,
         primary: read(primary),
         secondary: read(secondary),
         menu: read(document.getElementById('menu-world')!),
       };
     });
-    check(`[${tag}] the opening focus ring still reads on the lead key`,
-      !keyMaterial.focused || /^solid 2px rgb\(240, 233, 220\)$/.test(keyMaterial.focusRing),
-      keyMaterial.focusRing);
+    check(`[${tag}] the window opens without a ring on its lead key`, opened.outline.startsWith('none'), opened.outline);
+    check(`[${tag}] walking the keys with Tab shows the ring on the lead key`,
+      walked.focused && /^solid 2px rgb\(240, 233, 220\)$/.test(walked.outline), JSON.stringify(walked));
     check(`[${tag}] action keys use the ordinary matte key edge, with no extra outline`,
       [keyMaterial.primary, keyMaterial.secondary].every((k) => JSON.stringify(k.borders) === JSON.stringify(keyMaterial.menu.borders) &&
         k.borderColor === keyMaterial.menu.borderColor && /^none 0px/.test(k.outline)),

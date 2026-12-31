@@ -1,0 +1,2 @@
+/* key-mark.ts: nobody is walking the keys, so none of them is marked. A field keeps its own. */
+html.keys-quiet :focus-visible:not(input, textarea, select, [contenteditable]) { outline: none !important; }
