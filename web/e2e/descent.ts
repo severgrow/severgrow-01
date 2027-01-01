@@ -8,7 +8,8 @@
 //   - the shuffle of a practice match waits until the board is down, and never comes after the player has left;
 //   - Reduce motion: the board arrives as it always has.
 import assert from 'node:assert/strict';
-import { chromium, webkit, type Page } from 'playwright-core';
+import { chromium, type Page } from 'playwright-core';
+import { launchIphoneEngine } from './helpers/iphone-engine.js';
 import { WORLD_VERSION, seenWorld } from '../../server/src/world.js';
 import { productFixture } from './helpers/product-fixture.js';
 
@@ -18,7 +19,7 @@ const GIVE_UP_MS = 3200;
 const WEBKIT = process.env.PW_ENGINE === 'webkit';
 const ok = (what: string) => console.log(`  ok ${what}`);
 const f = await productFixture();
-const browser = WEBKIT ? await webkit.launch() : await chromium.launch({
+const browser = WEBKIT ? await launchIphoneEngine() : await chromium.launch({
   ...(process.env.PW_CHROMIUM ? { executablePath: process.env.PW_CHROMIUM } : {}),
   args: ['--no-sandbox', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'],
 });

@@ -924,7 +924,26 @@ export const INTEL = Object.freeze({
     }
   },
   seeRule: 'Open the rule',
-  fullRules: 'Full rules',
+  /** Folded under the rule cards: only what the cards do not say. */
+  moreRules: 'More rules',
+  /** A rule card stands alone in a list: a lesson line that points at the board ("This tile… Take it") says it this way. */
+  ruleLines: Object.freeze({
+    turn: 'Every turn: Draw a card, Grow a tile, Throw a card.',
+    take: 'Put a higher card on their tile to take it, or on your own tile to make it stronger.',
+    cut: 'Take the tile that joins their land to their home. Tiles cut off from home wither.',
+    bloom: 'Three of one number, or three in a row in one suit, make a Bloom. They all grow at once, and you can still Grow.',
+    blast: 'Two Bombs make a Blast. It clears their tiles on and around the target. Homes are safe, and you can still Grow.',
+    pile: 'You can Draw from the Throw pile too. When it glows gold, its top card completes a Bloom.',
+  }),
+  more: Object.freeze({
+    grow: ['Grow', 'One tile a turn, touching your land. You can also leave it out.'],
+    bloom: ['Bloom', '3 to 6 cards. The new tiles touch each other, and one of them touches your land.'],
+    bomb: (n: number) => ['Bomb', `There are ${n}. Throw one away and they can take it.`],
+    home: ['Home', 'Every tile needs a path of your tiles back to your home.'],
+    gold: ['Points', 'One for a tile, two for a gold tile. Homes count for nothing.'],
+    end: (turns: number) => ['The end', `When the Draw pile is empty, both players get a last turn.${turns > 0 ? ` A game also ends after ${turns} turns each.` : ''}`],
+    tie: ['Same points', 'The player whose tile numbers add up to more wins. If those are the same too, it is a draw.'],
+  }),
   /** The four verdicts. They name what the player is deciding (a risk, a gain, the clock),
    *  not the lesson a rule came from — that is the whole point of the rework (owner, 2026-10-29:
    *  "tips should be more strategic tips, not the basic info of rules"). */
@@ -941,7 +960,6 @@ export const INTEL = Object.freeze({
     tips: 'THIS MATCH',
     rules: 'HOW THE GAME WORKS',
     turn: (n: number): string => `TURN ${n}`,
-    reference: 'REFERENCE',
   }),
   /** Readout labels, including the folded public Match record. */
   stat: Object.freeze({

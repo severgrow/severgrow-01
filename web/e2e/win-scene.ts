@@ -8,10 +8,10 @@
 //   Reduce motion — no scene: the finish they always had.
 // On /test/ (switches.ts WIN_GLOBE_LIVE) the land goes on to become a small planet in the room above the card.
 import assert from 'node:assert/strict';
-import { chromium, webkit, type Page } from 'playwright-core';
+import { chromium, type Page } from 'playwright-core';
 import { newGame, type State } from '../../src/engine/index.js';
 import { productFixture } from './helpers/product-fixture.js';
-import { lastWord } from './helpers/iphone-engine.js';
+import { gameAgain, lastWord, launchIphoneEngine } from './helpers/iphone-engine.js';
 import { playedBefore } from './helpers/played-before.js';
 import { resumeSavedGame } from './helpers/menu-nav.js';
 import { answerOwnedSkins } from './helpers/owned-skins.js';
@@ -33,7 +33,7 @@ const WIN = saved(Object.fromEntries(RING.map((k, i) => [k, { owner: 0 as const,
 const LOSS = saved(Object.fromEntries(['0,0', '1,-1', '0,-1', '1,-2'].map((k) => [k, { owner: 1 as const, strength: 6 }])), { deck: [] });
 
 const f = await productFixture();
-const browser = WEBKIT ? await webkit.launch() : await chromium.launch({
+const browser = WEBKIT ? await launchIphoneEngine() : await chromium.launch({
   ...(process.env.PW_CHROMIUM ? { executablePath: process.env.PW_CHROMIUM } : {}),
   args: ['--no-sandbox', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'],
 });
@@ -225,13 +225,16 @@ const none = async (what: string, route: string, save: unknown, still: boolean) 
   await context.close();
 };
 
+/** Each win stands alone: when the engine dies under one on Linux, that one is played again, once. */
+const again = (one: () => Promise<void>): Promise<void> => gameAgain('win-scene', one);
+
 try {
-  await Promise.all([untouched(390, 844), oneTap()]);
-  await Promise.all([untouched(1440, 900), none('a loss', '/', LOSS, false)]);
-  await Promise.all([home(390, 844), home(1440, 900)]);
-  await Promise.all([globe(390, 844), globe(390, 844, true)]);
-  await Promise.all([globe(844, 390), globe(1440, 900)]);
-  await Promise.all([none('Reduce motion', '/', WIN, true), none('Reduce motion on /test', '/test/', WIN, true)]);
+  await Promise.all([again(() => untouched(390, 844)), again(() => oneTap())]);
+  await Promise.all([again(() => untouched(1440, 900)), again(() => none('a loss', '/', LOSS, false))]);
+  await Promise.all([again(() => home(390, 844)), again(() => home(1440, 900))]);
+  await Promise.all([again(() => globe(390, 844)), again(() => globe(390, 844, true))]);
+  await Promise.all([again(() => globe(844, 390)), again(() => globe(1440, 900))]);
+  await Promise.all([again(() => none('Reduce motion', '/', WIN, true)), again(() => none('Reduce motion on /test', '/test/', WIN, true))]);
   console.log(`win-scene (${WEBKIT ? 'WebKit' : 'Chromium'}): PASS`);
 } finally {
   await browser.close();

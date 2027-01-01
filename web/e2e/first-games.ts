@@ -8,9 +8,9 @@
 //   the menu's keys that are not open yet are there, dimmed, and a tap names the level to finish.
 // SIZE=844x390 plays all three at one size.
 //     FUTA_DIST=… node --import tsx web/e2e/first-games.ts        (PW_ENGINE=webkit for the iPhone engine)
-import { gameAgain, lastWord } from './helpers/iphone-engine.js';
+import { gameAgain, lastWord, launchIphoneEngine } from './helpers/iphone-engine.js';
 import assert from 'node:assert/strict';
-import { chromium, webkit, type Page } from 'playwright-core';
+import { chromium, type Page } from 'playwright-core';
 import { CAMPAIGN_LEVELS } from '../../src/campaign/levels.js';
 import { litTarget } from '../src/lessons/lesson-view.js';
 import type { Lit } from '../src/lessons/lessons.js';
@@ -20,7 +20,7 @@ import { productFixture } from './helpers/product-fixture.js';
 
 const WEBKIT = process.env.PW_ENGINE === 'webkit';
 const f = await productFixture({ offlineApiPort: Number(process.env.OFFLINE_API_PORT ?? 65530) });
-const browser = WEBKIT ? await webkit.launch() : await chromium.launch({ ...(process.env.PW_CHROMIUM ? { executablePath: process.env.PW_CHROMIUM } : {}), args: ['--no-sandbox'] });
+const browser = WEBKIT ? await launchIphoneEngine() : await chromium.launch({ ...(process.env.PW_CHROMIUM ? { executablePath: process.env.PW_CHROMIUM } : {}), args: ['--no-sandbox'] });
 const ok = (what: string) => console.log(`  ok ${what}`);
 
 /** A phone on which the levels before `level` are done and nothing else has happened. */

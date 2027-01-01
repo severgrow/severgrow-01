@@ -107,6 +107,7 @@ const visibleId = (sel: string) => p.evaluate((s) => {
  * list is still interpolating (measured: 1 of 6 reads 300ms after the hover, desktop-input-ios). So
  * the read waits for the key's own transitions to finish (bounded), as a player's eye would.
  */
+let hoverTook = '';
 const hoverSettled = async (sel: string) => {
   await p.hover(sel);
   await p.waitForTimeout(300);
@@ -114,12 +115,19 @@ const hoverSettled = async (sel: string) => {
   // while the match is running) was read at rest with nothing running yet (7a5df42c, e7f6b031; never
   // locally in 26 tries, even with the suite's waits cut to a fifth). So the read waits, bounded, for
   // the warm step itself to land and its transition to end. A key that never warms still fails.
-  await p.waitForFunction((s) => {
-    const e = document.querySelector(s)!;
-    return getComputedStyle(e).boxShadow.includes('999px') && e.getAnimations().every((a) => a.playState !== 'running');
-  }, sel, { timeout: 3000 }).catch(() => undefined);
+  // 1 Jan 2027: and it is the PAGE'S time that counts, in frames it drew, not the clock's. On GitHub the pause key at
+  // 1920 x 1080 was hovered with its 90 ms warm-up still running 3.3 s later: a page that had hardly drawn since.
+  // Sixty frames are a second on a real screen; the note says how many it took and how long they were.
+  hoverTook = await p.evaluate((s) => new Promise<string>((done) => {
+    const e = document.querySelector(s)!, from = performance.now(); let frames = 0;
+    const look = () => {
+      const warm = getComputedStyle(e).boxShadow.includes('999px') && e.getAnimations().every((a) => a.playState !== 'running');
+      if (warm || frames++ >= 60) done(`${frames} frames in ${Math.round(performance.now() - from)} ms`); else requestAnimationFrame(look);
+    };
+    look();
+  }), sel);
 };
-const hoverNote = (sel: string) => p.evaluate((s) => {
+const hoverNote = async (sel: string) => `${hoverTook}; ` + await p.evaluate((s) => {
   const e = document.querySelector(s)!;
   return `${s} hover ${e.matches(':hover')} pressed ${e.getAttribute('data-pressed') ?? '-'} running ${e.getAnimations().length}`;
 }, sel);

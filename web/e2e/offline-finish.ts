@@ -16,7 +16,8 @@ import type { AddressInfo } from 'node:net';
 import type { Duplex } from 'node:stream';
 import { tmpdir } from 'node:os';
 import { extname, join, resolve, sep } from 'node:path';
-import { chromium, webkit, type Page } from 'playwright-core';
+import { chromium, type Page } from 'playwright-core';
+import { launchIphoneEngine } from './helpers/iphone-engine.js';
 import { chooseBotAction } from '../../src/bots/versions.js';
 import { apply, coordKey, legalActions, newGame, viewFor } from '../../src/engine/index.js';
 import type { State } from '../../src/engine/index.js';
@@ -61,7 +62,7 @@ const args = ['--no-sandbox', '--use-angle=swiftshader', '--enable-unsafe-swifts
 // The iPhone engine cannot be taken offline here (it then refuses to open any page, worker or not): its site stops
 // answering all the same, and the page is told what a phone in flight mode would tell it.
 const IOS = process.env.PW_ENGINE === 'webkit';
-const browser = IOS ? await webkit.launch() : await chromium.launch({ ...(process.env.PW_CHROMIUM ? { executablePath: process.env.PW_CHROMIUM } : {}), args });
+const browser = IOS ? await launchIphoneEngine() : await chromium.launch({ ...(process.env.PW_CHROMIUM ? { executablePath: process.env.PW_CHROMIUM } : {}), args });
 const hook = '__severgrow';
 /** The build's file that holds the replay. */
 const replayCode = readdirSync(join(root, 'assets')).find((n) => n.endsWith('.js') && readFileSync(join(root, 'assets', n), 'utf8').includes('futasaku-replay-style'))!;

@@ -17,7 +17,8 @@
  */
 import { spawnSync } from 'node:child_process';
 import { mkdirSync } from 'node:fs';
-import { chromium, webkit, type Page } from 'playwright-core';
+import { chromium, type Page } from 'playwright-core';
+import { launchIphoneEngine } from './helpers/iphone-engine.js';
 import { legalActions, type Action, type State } from '../../src/engine/index.js';
 import { chooseFace } from '../../src/bots/facedown.js';
 import { applyFace, shownTo, viewFace, type FaceState } from '../../src/facedown/index.js';
@@ -31,7 +32,7 @@ if (SHOTS) mkdirSync(SHOTS, { recursive: true });
 let failed = 0;
 const check = (name: string, ok: boolean, note = '') => { if (!ok) failed++; console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${note && !ok ? `  (${note})` : ''}`); };
 const f = await productFixture();
-const browser = WEBKIT ? await webkit.launch() : await chromium.launch({
+const browser = WEBKIT ? await launchIphoneEngine() : await chromium.launch({
   ...(process.env.PW_CHROMIUM ? { executablePath: process.env.PW_CHROMIUM } : {}),
   args: ['--no-sandbox', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'],
 });

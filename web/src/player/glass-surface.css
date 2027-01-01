@@ -306,6 +306,7 @@ html.futa04-tutorial .cam-fade { opacity: 0 !important; }
 /* The full rules read as prose in the same face as the tutorial glass copy. */
 #futasaku-glass .intel-howto p { margin:0 0 10px; font:400 13px/1.5 var(--font-ui,'Fragment Mono',ui-monospace,monospace);
   color:rgba(240,233,220,.82); letter-spacing:.012em; text-wrap:pretty; }
+#futasaku-glass .intel-howto p > b:first-child { display:block; margin-bottom:1px; }
 #futasaku-glass .intel-howto p:last-child { margin-bottom:0; }
 #futasaku-glass .intel-howto b { color:#f6ecd8; font-weight:650; }
 #futasaku-glass .intel-howto i { color:#cbbfa0; }

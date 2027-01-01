@@ -8,7 +8,8 @@
 // START=11 opens on a phone that has won ten levels: then two builds with different lessons play the same games.
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { chromium, webkit } from 'playwright-core';
+import { chromium } from 'playwright-core';
+import { launchIphoneEngine } from './helpers/iphone-engine.js';
 import { CAMPAIGN_LEVELS } from '../../src/campaign/index.js';
 import { productFixture } from './helpers/product-fixture.js';
 
@@ -20,7 +21,7 @@ const GAMES = Number(process.env.GAMES ?? 10);
 const START = Number(process.env.START ?? 1);
 const NAME = process.env.LABEL ?? 'this build';
 const f = await productFixture({ offlineApiPort: Number(process.env.OFFLINE_API_PORT ?? 65530) });
-const browser = ENGINE === 'webkit' ? await webkit.launch()
+const browser = ENGINE === 'webkit' ? await launchIphoneEngine()
   : await chromium.launch({ ...(process.env.PW_CHROMIUM ? { executablePath: process.env.PW_CHROMIUM } : {}), args: ['--no-sandbox'] });
 const started = Date.now();
 const processes = () => execFileSync('ps', ['-axo', 'pid=,rss=,command='], { encoding: 'utf8', maxBuffer: 1 << 26 }).split('\n')

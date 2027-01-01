@@ -216,7 +216,7 @@ try {
     await d.page.locator('[data-acct="welcome-google"]').click();
     try {
       check('callback: signing in replaces SIGN IN while token exchange is pending', await waitFor(async () =>
-        /signing in/i.test((await d.page.locator('#menu-login').textContent({ timeout: 1000 })) ?? ''), 3000));
+        /signing in/i.test((await d.page.locator('#menu-login').textContent({ timeout: 1000 })) ?? ''), 15_000)); // (the trip there and back is in this time; the token is held until the label has been seen)
       // The ORDER is what is checked; how soon it starts is in the printed timings (`startedMs`).
       const parallel = await waitFor(() => started.includes('/v1/health') && started.includes('/auth/v1/token'), 15_000);
       check('callback: wake starts before token exchange', parallel && started.indexOf('/v1/health') < started.indexOf('/auth/v1/token'), started.join(' → '));

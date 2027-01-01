@@ -4354,3 +4354,30 @@ it lasts 2.85 s and not 2.2 s, and costs less per second than before (its first 
 - `first-games-ios`, here: two deaths over four plays (about one win in twelve), at 56c8169 and 56c79c9 of libWPEWebKit 1.7.0, the two addresses above, with
   no page error. The suite plays six wins, and one death played all six again, so it could go red by chance alone. Only the game that died is played
   again now, once, and the suite as a whole no longer is (`gameAgain`). A failed check, a silent page or a second death still fails at once.
+
+### The death of a page at a win, found (3b7066bf, 2027-01-01)
+
+`win-scene-ios`, `first-games-ios` and `short-course-ios` went red on one commit, each while a win was drawn and with no page error, two of them again on
+their second try. The code of a win had not changed since the commit before, which was green. Won again and again here, on `/test/`:
+
+| Wins, Linux build of the iPhone engine | Deaths |
+| --- | --- |
+| four lanes at once, every shape | 0 in 811 |
+| two lanes, phone on its side, as it comes | 6 in 203 |
+| two lanes at the same time, every 2D canvas in plain memory | 0 in 203 |
+
+So it dies when the machine is **less** busy and frames come fast, which is GitHub's case with one suite to a machine, and why earlier loaded loops here
+found next to nothing. The crash files (`trap invalid opcode`, 56c8169 and 56c79c9) show the main thread letting go of a picture while drawing, and the
+library's store of pictures on the graphics card finding that picture where its own list says it cannot be. That build keeps every 2D canvas as such a picture,
+on an emulated card; the win draws into several large ones per frame. Most likely two of its threads touch the store at once; that part is read from
+the shape of the crash, not seen. The engine's own switch for drawing on the processor (`WEBKIT_SKIA_ENABLE_CPU_RENDERING`) was tried first and does **not** help: it
+moves the page's drawing and leaves the canvases where they are (2 deaths in 65).
+
+An iPhone has neither the library nor the emulated card, and Apple's own engine plays the same wins in `apple-engine.yml`. So the page is unchanged, and
+the suites that play to a win open the engine through `launchIphoneEngine` (`web/e2e/helpers/iphone-engine.ts`), which on Linux asks for canvases in plain
+memory in the web's own words (`willReadFrequently`). The try-again rule stays, for one win at a time in `win-scene` as in `first-games`, and it knows the death's
+third name now: a page "closed" under a suite while its browser runs on. Every suite on that engine ends with the system's own line about a process that died.
+
+Two more on that commit, neither the page: `accounts-google` gave the whole trip to Google and the page's start 3 seconds on a slow machine (15 now; the token is
+held until the label has been seen, so nothing is missed), and `desktop-input` read a key's 90 ms warm-up by the clock while the page had hardly drawn a
+frame (it counts frames now, sixty at most, and says how many it took).

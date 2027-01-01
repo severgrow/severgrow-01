@@ -4,7 +4,8 @@
 // and rests when they do; a trembling hand and Reduce motion move nothing; an iPhone is
 // asked only from the switch in Settings.
 import assert from 'node:assert/strict';
-import { chromium, webkit } from 'playwright-core';
+import { chromium } from 'playwright-core';
+import { launchIphoneEngine } from './helpers/iphone-engine.js';
 import { newGame, type State } from '../../src/engine/index.js';
 import { positionSave } from './position.js';
 import { productFixture } from './helpers/product-fixture.js';
@@ -13,7 +14,7 @@ import { resumeSavedGame } from './helpers/menu-nav.js';
 const WEBKIT = process.env.PW_ENGINE === 'webkit';
 const ok = (what: string) => console.log(`  ok ${what}`);
 const f = await productFixture();
-const browser = WEBKIT ? await webkit.launch() : await chromium.launch({
+const browser = WEBKIT ? await launchIphoneEngine() : await chromium.launch({
   ...(process.env.PW_CHROMIUM ? { executablePath: process.env.PW_CHROMIUM } : {}),
   args: ['--no-sandbox', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'],
 });

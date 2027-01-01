@@ -1240,8 +1240,8 @@ export const mountGlassSurface = (onClose: () => void) => {
   /** WHICH surface this is, then the match's clock. Tips reads THIS match; Rules is the reference. */
   const scopeHtml = (id: IntelTabId, data: MatchIntel): string => {
     const label = id === 'now' ? INTEL.scope.now : id === 'tips' ? INTEL.scope.tips : INTEL.scope.rules;
-    const note = id === 'rules' ? INTEL.scope.reference : INTEL.scope.turn(Math.max(1, data.turn));
-    return `<p class="intel-scope" data-intel-scope="${id}"><b>${safe(label)}</b><span>${safe(note)}</span></p>`;
+    const note = id === 'rules' ? '' : INTEL.scope.turn(Math.max(1, data.turn));
+    return `<p class="intel-scope" data-intel-scope="${id}"><b>${safe(label)}</b>${note ? `<span>${safe(note)}</span>` : ''}</p>`;
   };
 
   /** The five facts every player scans: land, cuts made, deck, hand, public Bombs left. */
@@ -1310,7 +1310,7 @@ export const mountGlassSurface = (onClose: () => void) => {
   /** RULES: the ten lessons, one line each when opened, and the full rules folded below. */
   const rulesHtml = (data: MatchIntel): string => scopeHtml('rules', data) + `<ul class="intel-rules">${intelGuide.rules.map(r =>
     `<li><button type="button" class="intel-rule" data-rule="${r.level}" aria-expanded="${ruleOpen === r.level}"><span class="intel-rule-head"><span class="intel-rule-icon" aria-hidden="true">${ruleIcon(r.level) ?? `${safe(r.icon)}\uFE0E`}</span><span class="intel-rule-title">${safe(r.title)}</span><span class="intel-rule-num">${pad(r.level)}</span></span><span class="intel-rule-fold"><span class="intel-rule-line"><span>${safe(r.line)}</span></span></span></button></li>`).join('')}</ul>`
-    + (howToHtml ? `<details class="intel-full"${fullRules ? ' open' : ''}><summary>${safe(INTEL.fullRules)}</summary><div class="intel-howto">${howToHtml}</div></details>` : '');
+    + (howToHtml ? `<details class="intel-full"${fullRules ? ' open' : ''}><summary>${safe(INTEL.moreRules)}</summary><div class="intel-howto">${howToHtml}</div></details>` : '');
 
   /** Scroll only the Match Intel body (never the page) so a lesson card is in view. */
   const revealRule = (rule: HTMLElement, centre: boolean) => {

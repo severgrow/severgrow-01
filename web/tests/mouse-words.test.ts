@@ -28,10 +28,10 @@ describe('a mouse says Click', () => {
   });
   it('turns only the words of markup, never a class or a data name', () => {
     expect(forMouseHtml('<p class="lesson-tap-ring" data-tap="1">Tap a card</p>')).toBe('<p class="lesson-tap-ring" data-tap="1">Click a card</p>');
-    const howto = forMouseHtml(howToReferenceHtml());
+    const howto = forMouseHtml(howToReferenceHtml(undefined, true));
     expect(howto).toContain('Click a card to see where it can go. Click or hold a tile');
     expect(howto).not.toMatch(/>[^<]*\bTap\b/);
-    expect(howto.replace(/>[^<]*</g, '><')).toBe(howToReferenceHtml().replace(/>[^<]*</g, '><'));
+    expect(howto.replace(/>[^<]*</g, '><')).toBe(howToReferenceHtml(undefined, true).replace(/>[^<]*</g, '><'));
   });
   it('the tips say click on a computer', () => {
     expect(forMouse(TIPS.draw.text)).not.toMatch(/\btap\b/i);

@@ -6,7 +6,8 @@
 //   - either way up nothing scrolls sideways, and every key is on the glass and can be pressed.
 //   FUTA_DIST=<futa05 build> [PW_ENGINE=webkit] [SIZES=390x844 or 820x1180 (rotation-tablet.ts)] [ONLY=match] [SHOTS=dir] node --import tsx web/e2e/rotation.ts
 import { mkdirSync } from 'node:fs';
-import { chromium, webkit, type Page } from 'playwright-core';
+import { chromium, type Page } from 'playwright-core';
+import { launchIphoneEngine } from './helpers/iphone-engine.js';
 import { WORLD_VERSION, seenWorld } from '../../server/src/world.js';
 import { newGame, type State } from '../../src/engine/index.js';
 import { answerOwnedSkins } from './helpers/owned-skins.js';
@@ -20,7 +21,7 @@ if (SHOTS) mkdirSync(SHOTS, { recursive: true });
 let failed = 0;
 const check = (name: string, ok: boolean, note = '') => { if (!ok) failed++; console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${note && !ok ? `  (${note})` : ''}`); };
 const f = await productFixture();
-const browser = WEBKIT ? await webkit.launch() : await chromium.launch({
+const browser = WEBKIT ? await launchIphoneEngine() : await chromium.launch({
   ...(process.env.PW_CHROMIUM ? { executablePath: process.env.PW_CHROMIUM } : {}),
   args: ['--no-sandbox', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'],
 });

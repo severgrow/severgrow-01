@@ -1,6 +1,6 @@
 // A SUITE THAT PLAYS TO A WIN, ON THE IPHONE'S BROWSER ENGINE. On Linux that engine draws with Skia, and now
 // and then its page process dies on Skia's own check while a win is drawn (docs/PERFORMANCE-RELIABILITY-2026-11.md,
-// "each one named": win-scene, short-course). Page code cannot reach that, and an iPhone or a Mac draws with Core
+// "The death of a page at a win, found"). Page code cannot reach that, and an iPhone or a Mac draws with Core
 // Graphics instead; .github/workflows/apple-engine.yml plays the same wins there.
 //
 // So when, and only when, the engine's own process died on Linux, the suite is played again once, and says so.
@@ -8,7 +8,29 @@
 import { spawn } from 'node:child_process';
 import { readFileSync, readdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import type { Page } from 'playwright-core';
+import { webkit, type Browser, type Page } from 'playwright-core';
+
+/**
+ * THE IPHONE'S ENGINE, FOR A SUITE THAT PLAYS TO A WIN. On Linux its build keeps every 2D canvas as a picture on an emulated
+ * graphics card, and its store of those pictures loses count when frames come fast: that is the death above (counted in
+ * docs/PERFORMANCE-RELIABILITY-2026-11.md, "The death of a page at a win, found"). `willReadFrequently` is the web's own way to ask for a canvas in plain
+ * memory, which is the nearer thing to an iPhone as well. Nothing else about the page changes, and a Mac is left alone.
+ */
+export const plainCanvases = (): void => {
+  for (const C of [window.HTMLCanvasElement, window.OffscreenCanvas]) {
+    if (!C) continue;
+    const own = C.prototype.getContext as (this: unknown, kind: string, options?: object) => unknown;
+    (C.prototype as unknown as { getContext: typeof own }).getContext = function (kind, options) { return own.call(this, kind, kind === '2d' ? { ...options, willReadFrequently: true } : options); };
+  }
+};
+export const launchIphoneEngine = async (platform: string = process.platform, start: () => Promise<Browser> = () => webkit.launch()): Promise<Browser> => {
+  const browser = await start();
+  if (platform !== 'linux') return browser;
+  const context = browser.newContext.bind(browser);
+  browser.newContext = async (o) => { const c = await context(o); await c.addInitScript(plainCanvases); return c; };
+  browser.newPage = async (o) => { const c = await browser.newContext(o), page = await c.newPage(); page.on('close', () => void c.close().catch(() => undefined)); return page; };
+  return browser;
+};
 
 // (31 Dec: face-down hears of the death from the page's own crash event, and says so in these words; and a page load
 // can end in the engine's "internal error", its own word for a process of its own that failed, not for an answer it got.)
@@ -50,6 +72,9 @@ export const lastWord = async (page: Page): Promise<string> => {
     const h = (window as unknown as { __severgrow?: { busy(): boolean; state(): { phase: string; result?: unknown } | null } }).__severgrow, s = h?.state();
     return JSON.stringify({ classes: document.documentElement.className, hidden: document.hidden, busy: h?.busy(), phase: s?.phase, result: s?.result });
   }), new Promise<null>((said) => setTimeout(() => said(null), 5000))]).catch((e: unknown) => String(e));
+  // A page that is gone while its browser still runs was not closed by the suite (a suite closes its pages after its last
+  // word, or the whole browser with them): the engine took it away with the process that died (GitHub, 1 Jan).
+  if (answer !== null && /has been closed/.test(answer) && page.context().browser()?.isConnected()) return `the engine's page process died, and its page with it (${answer})`;
   if (answer !== null) return answer;
   const now = engineProcesses();
   if (now.some((p) => /dumping 1/.test(p))) return `Page crashed: its process is being written to a crash file (${now.join('; ')})`;

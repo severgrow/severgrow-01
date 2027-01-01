@@ -6,15 +6,30 @@ import { newGame } from '../../src/engine/index.js';
 import { BLAST, BLOOM, FRUIT, HELP, SPROUT } from '../../src/strings.js';
 import { howToReferenceHtml } from '../src/logic/howto-reference.js';
 
+describe('More rules: what the ten cards do not say (the live game, 2027-01-01)', () => {
+  const config = newGame(1).config, text = howToReferenceHtml(config).replace(/<[^>]+>/g, ' '), lines = howToReferenceHtml(config).split('</p>').filter(Boolean);
+  it('is short, and plain enough for a ten-year-old', () => {
+    expect(lines.length).toBeLessThanOrEqual(7);
+    for (const l of lines) expect(l.replace(/<[^>]+>/g, '').split(/\s+/).length, l).toBeLessThanOrEqual(24);
+    expect(text).not.toMatch(/\b(set|run|hex|hexes|network|overgrow|optional|coach|keyboard|backspace|deck|discard)\b/i);
+  });
+  it('tells the numbers of this very game', () => {
+    expect(text).toContain(`There are ${config.fruitCardCount}.`);
+    expect(text).toContain(`after ${config.maxTurnsPerPlayer} turns each`);
+    expect(howToReferenceHtml({ ...config, fruitCardCount: 0 })).not.toMatch(/Bomb/);
+    expect(howToReferenceHtml({ ...config, maxTurnsPerPlayer: 0 })).not.toMatch(/turns each/);
+  });
+});
+
 describe('moves reference (How to)', () => {
-  it('explains every move a player can make', () => {
-    const ref = howToReferenceHtml();
+  it('the old long text (0.4) explains every move a player can make', () => {
+    const ref = howToReferenceHtml(undefined, true);
     for (const move of ['Grow', 'Bloom', 'Strengthen', 'Bomb', 'Blast', 'points', 'Stay joined', 'Win early', 'The end', 'Keyboard'])
       expect(ref, move).toContain(move);
   });
 
-  it('uses the real shared rule sentences, not a paraphrase', () => {
-    const ref = howToReferenceHtml();
+  it('uses the real shared rule sentences, not a paraphrase (0.4)', () => {
+    const ref = howToReferenceHtml(undefined, true);
     expect(ref).toContain(BLOOM.howto);
     expect(ref).toContain(SPROUT.howto);
     expect(ref).toContain(FRUIT.howto.trim());
@@ -40,7 +55,7 @@ describe('moves reference (How to)', () => {
 
   it('follows the rules config: no Strengthen / Bomb sections when they are off', () => {
     const config = { ...newGame(1).config, allowStrengthen: false, fruitCardCount: 0 };
-    const ref = howToReferenceHtml(config);
+    const ref = howToReferenceHtml(config, true);
     expect(ref).not.toContain('<b>Strengthen:</b>');
     expect(ref).not.toContain(FRUIT.howto.trim());
   });

@@ -1,6 +1,6 @@
 // A browser suite is played a second time for one reason only: the Linux build of the iPhone engine died.
-import { describe, expect, it } from 'vitest';
-import { gameAgain, playAgain } from '../e2e/helpers/iphone-engine.js';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { gameAgain, lastWord, launchIphoneEngine, plainCanvases, playAgain } from '../e2e/helpers/iphone-engine.js';
 
 describe('playing an iPhone-engine suite again', () => {
   it('once, on Linux, when the engine\'s own process died', () => {
@@ -30,5 +30,36 @@ describe('one game of a suite that plays many wins', () => {
     await expect(gameAgain('g', mac.game, 'darwin')).rejects.toThrow('Target crashed');
     await expect(gameAgain('g', wrong.game, 'linux')).rejects.toThrow('the words, once each');
     expect([mac.plays(), wrong.plays()]).toEqual([1, 1]);
+  });
+});
+
+describe('a page that is gone', () => {
+  const gone = (connected: boolean) => ({ evaluate: async () => { throw new Error('Target page, context or browser has been closed'); }, context: () => ({ browser: () => ({ isConnected: () => connected }) }) }) as never;
+  it('was taken by the engine when the browser still runs, and by the suite when it does not', async () => {
+    expect(playAgain(1, await lastWord(gone(true)), 'linux', 1)).toBe(true);
+    expect(playAgain(1, await lastWord(gone(false)), 'linux', 1)).toBe(false);
+  });
+});
+
+describe('canvases in plain memory, for the Linux build of the engine only', () => {
+  afterEach(() => vi.unstubAllGlobals());
+  it('a 2D canvas asks for it and keeps its other wishes; the globe\'s WebGL is left alone', () => {
+    const asked: unknown[][] = [];
+    class Canvas { getContext(...a: unknown[]) { asked.push(a); return 'ctx'; } }
+    vi.stubGlobal('window', { HTMLCanvasElement: Canvas, OffscreenCanvas: undefined });
+    plainCanvases();
+    const c = new Canvas();
+    expect(c.getContext('2d', { alpha: false })).toBe('ctx');
+    c.getContext('webgl', { antialias: true });
+    expect(asked).toEqual([['2d', { alpha: false, willReadFrequently: true }], ['webgl', { antialias: true }]]);
+  });
+  it('every page of the browser gets it on Linux, none on a Mac', async () => {
+    for (const [platform, times] of [['linux', 2], ['darwin', 0]] as const) {
+      const addInitScript = vi.fn(async () => undefined), page = { on: () => undefined };
+      const context = { addInitScript, newPage: async () => page, close: async () => undefined };
+      const browser = await launchIphoneEngine(platform, async () => ({ newContext: async () => context, newPage: async () => page }) as never);
+      await browser.newContext(); await browser.newPage();
+      expect(addInitScript, platform).toHaveBeenCalledTimes(times);
+    }
   });
 });

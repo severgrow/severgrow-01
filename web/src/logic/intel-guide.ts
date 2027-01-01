@@ -53,17 +53,18 @@ const sentence = (caps: string): string => {
   return lower.charAt(0).toUpperCase() + lower.slice(1);
 };
 
-/** Each lesson's rule, from the lines the lesson itself shows. */
+/** Each lesson's rule: the lesson's own line where it stands alone, or the same rule said for a list (INTEL.ruleLines). */
+const R = INTEL.ruleLines;
 const LINES: Readonly<Record<number, string>> = Object.freeze({
-  1: W.tapDrawLine,
-  2: `${W.takeTileLine} ${W.biggerWinsLine}`,
+  1: R.turn,
+  2: R.take,
   3: W.goldDoubleLine,
-  4: `${W.cutLinkLine} ${W.witheredLine}`,
-  5: `${W.cardsThatBloomLine} ${W.bloomedLine}`,
+  4: R.cut,
+  5: R.bloom,
   6: W.surroundLine,
   7: W.bombLine,
-  8: `${W.blastLine} ${W.freeGrowLine}`,
-  9: W.pileGoldLine,
+  8: R.blast,
+  9: R.pile,
   10: W.theirHomeLine.replace('TO WIN:', 'To win:'),
 });
 

@@ -6,7 +6,8 @@
 //   a hold opens the rules, over nothing else; at rest the answer asks for no frames; on live nothing of it exists.
 //     FUTA_DIST=… node --import tsx web/e2e/bulb.ts        (PW_ENGINE=webkit for the iPhone engine)
 import assert from 'node:assert/strict';
-import { chromium, webkit, type Page } from 'playwright-core';
+import { chromium, type Page } from 'playwright-core';
+import { launchIphoneEngine } from './helpers/iphone-engine.js';
 import { apply, legalActions, newMatch, viewFor } from '../../src/engine/index.js';
 import type { State } from '../../src/engine/index.js';
 import { botSeed, chooseLevelAction } from '../../src/bots/levels.js';
@@ -19,7 +20,7 @@ import { positionSave } from './position.js';
 
 const WEBKIT = process.env.PW_ENGINE === 'webkit';
 const f = await productFixture({ offlineApiPort: Number(process.env.OFFLINE_API_PORT ?? 65530) });
-const browser = WEBKIT ? await webkit.launch() : await chromium.launch({ ...(process.env.PW_CHROMIUM ? { executablePath: process.env.PW_CHROMIUM } : {}), args: ['--no-sandbox'] });
+const browser = WEBKIT ? await launchIphoneEngine() : await chromium.launch({ ...(process.env.PW_CHROMIUM ? { executablePath: process.env.PW_CHROMIUM } : {}), args: ['--no-sandbox'] });
 const ok = (what: string) => console.log(`  ok ${what}`);
 
 /** My steps whose first idea is each of these, from fixed games (level 5 against itself). */

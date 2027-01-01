@@ -4,7 +4,8 @@
 //   FUTA_DIST=… node --import tsx web/e2e/short-course.ts        (PW_ENGINE=webkit for the iPhone engine)
 import assert from 'node:assert/strict';
 import { mkdirSync } from 'node:fs';
-import { chromium, webkit } from 'playwright-core';
+import { chromium } from 'playwright-core';
+import { launchIphoneEngine } from './helpers/iphone-engine.js';
 import type { Page } from 'playwright-core';
 import { litTarget } from '../src/lessons/lesson-view.js';
 import type { Lit } from '../src/lessons/lessons.js';
@@ -14,7 +15,7 @@ const WEBKIT = process.env.PW_ENGINE === 'webkit';
 const OUT = 'docs/screens/short-course';
 mkdirSync(OUT, { recursive: true });
 const fixture = await productFixture({ offlineApiPort: Number(process.env.OFFLINE_API_PORT ?? 65530) });
-const browser = WEBKIT ? await webkit.launch() : await chromium.launch({ ...(process.env.PW_CHROMIUM ? { executablePath: process.env.PW_CHROMIUM } : {}), args: ['--no-sandbox'] });
+const browser = WEBKIT ? await launchIphoneEngine() : await chromium.launch({ ...(process.env.PW_CHROMIUM ? { executablePath: process.env.PW_CHROMIUM } : {}), args: ['--no-sandbox'] });
 const [width, height] = (process.env.VIEW ?? '390x844').split('x').map(Number) as [number, number];
 const page = await browser.newPage({ viewport: { width, height }, deviceScaleFactor: Number(process.env.DPR ?? 1), hasTouch: true, ...(WEBKIT ? {} : { isMobile: true }) });
 const errors: string[] = [];

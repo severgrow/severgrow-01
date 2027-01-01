@@ -3,7 +3,8 @@
 // hex (an empty hex's lies under the land beside it), and EVERY TOP LIES EXACTLY ON ITS OWN HEX, so a tap
 // lands on what it looks like.
 import assert from 'node:assert/strict';
-import { chromium, webkit, type Page } from 'playwright-core';
+import { chromium, type Page } from 'playwright-core';
+import { launchIphoneEngine } from './helpers/iphone-engine.js';
 import { newGame } from '../../src/engine/index.js';
 import { productFixture } from './helpers/product-fixture.js';
 import { resumeSavedGame } from './helpers/menu-nav.js';
@@ -27,7 +28,7 @@ const save = positionSave({
 const TILES = Object.keys(MINE).length + Object.keys(THEIRS).length;
 
 const f = await productFixture();
-const browser = WEBKIT ? await webkit.launch() : await chromium.launch({
+const browser = WEBKIT ? await launchIphoneEngine() : await chromium.launch({
   ...(process.env.PW_CHROMIUM ? { executablePath: process.env.PW_CHROMIUM } : {}),
   args: ['--no-sandbox', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'],
 });

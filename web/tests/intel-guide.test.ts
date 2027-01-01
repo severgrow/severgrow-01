@@ -114,7 +114,7 @@ describe('the Rules tab: the ten lessons as cards', () => {
     // intent — one source of truth for the title — not a weaker rule.
     expect(cards[8]!.title).toBe('Throw pile');
     expect(cards[8]!.title.toLowerCase()).toBe(LESSON.names[9]!.toLowerCase());
-    expect(cards[8]!.line).toBe(LESSON.pileGoldLine);
+    expect(cards[8]!.line).toMatch(/Throw pile/);
     for (const c of cards) {
       expect(c.title, c.title).not.toBe(c.title.toUpperCase());
       expect(c.line.length, c.title).toBeGreaterThan(20);
@@ -122,9 +122,15 @@ describe('the Rules tab: the ten lessons as cards', () => {
     }
   });
 
-  it('in the lessons\' own words, never a paraphrase', () => {
+  // Six lesson lines speak to a player looking at a lit board ("This tile joins their land to their home. Take it."),
+  // which says nothing in a list. Those six are said again for the list since 2027-01-01 (INTEL.ruleLines).
+  it('in the lessons\' own words where they stand alone, and never pointing at a board that is not there', () => {
     const cards = ruleCards();
-    expect(cards[0]!.line).toBe(LESSON.tapDrawLine);
+    for (const c of cards) {
+      expect(c.line, c.title).not.toMatch(/\bThis tile\b|Take it\.|Start by/);
+      const parts = c.line.split(/(?<=\.) /).map((l) => l.replace(/^(Bloom|Blast) grows? .*/, ''));
+      expect(new Set(parts).size, c.title).toBe(parts.length);
+    }
     expect(cards[2]!.line).toBe(LESSON.goldDoubleLine);
     expect(cards[5]!.line).toBe(LESSON.surroundLine);
     expect(cards[6]!.line).toBe(LESSON.bombLine);

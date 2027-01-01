@@ -3,16 +3,24 @@
 // sheet (older channels). The rule sentences come from src/strings.ts (SPROUT / BLOOM / FRUIT /
 // BLAST / HOME) — this file only arranges them, so the words never drift from the real rules.
 import type { RulesConfig } from '../../../src/engine/index.js';
-import { BLAST, BLOOM, FRUIT, HOME, OPP, SPROUT } from '../../../src/strings.js';
+import { BLAST, BLOOM, FRUIT, HOME, INTEL, OPP, SPROUT } from '../../../src/strings.js';
 import { TIPS, type TipId } from './tips.js';
+
+/** What the ten rule cards leave out, in short plain lines. */
+const moreRulesHtml = (config?: RulesConfig): string => {
+  const M = INTEL.more, bombs = config?.fruitCardCount ?? 4;
+  return [M.grow, M.bloom, ...(bombs > 0 ? [M.bomb(bombs)] : []), M.home, M.gold, M.end(config?.maxTurnsPerPlayer ?? 0), M.tie]
+    .map(([name, line]) => `<p><b>${name}</b> ${line}</p>`).join('');
+};
 
 /**
  * The reference body as HTML. Pure: it reads only the rules config, never game state.
- * `tipKeys`: the old 0.4 game's "Show tip" keys. Each closes the rules to say the same sentence again in another
- * window, so the live game has none.
+ * The live game shows the short lines under its ten rule cards. `old`: the 0.4 game's long text, with its three
+ * "Show tip" keys (each closes the rules to say the same sentence again in another window).
  */
-export const howToReferenceHtml = (config?: RulesConfig, tipKeys = false): string => {
-  const tip = (id: TipId): string => (tipKeys ? ` <button type="button" class="link" data-tip="${id}">Show tip</button>` : '');
+export const howToReferenceHtml = (config?: RulesConfig, old = false): string => {
+  if (!old) return moreRulesHtml(config);
+  const tip = (id: TipId): string => ` <button type="button" class="link" data-tip="${id}">Show tip</button>`;
   const sprout = (config?.sproutsPerTurn ?? 1) > 0;
   const words = SPROUT;
   const limit = config && config.maxTurnsPerPlayer > 0 ? ` or after ${config.maxTurnsPerPlayer} turns each` : '';

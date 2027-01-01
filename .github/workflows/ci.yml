@@ -307,6 +307,9 @@ jobs:
           VITE_SUPABASE_ANON_KEY=local
           npm run web:build
       - run: node --import tsx --import ./scripts/browser-ci-errors.mjs web/e2e/${{ matrix.suite }}.ts
+      - name: What the system says of an engine that died
+        if: always() && endsWith(matrix.suite, '-ios')
+        run: sudo dmesg | grep -iE 'traps:|segfault' | tail -5 || true
 
       - name: Keep Blast and Planet login screenshots
         if: always() && (startsWith(matrix.suite, 'blast-input') || startsWith(matrix.suite, 'planet-login'))
@@ -400,6 +403,9 @@ jobs:
           name: dist-${{ matrix.artifact }}
           path: web/dist
       - run: node --import tsx --import ./scripts/browser-ci-errors.mjs web/e2e/${{ matrix.suite }}.ts
+      - name: What the system says of an engine that died
+        if: always() && endsWith(matrix.suite, '-ios')
+        run: sudo dmesg | grep -iE 'traps:|segfault' | tail -5 || true
 
       - name: Keep living Territory visual evidence
         if: always() && (startsWith(matrix.suite, 'living-territory') || matrix.suite == 'territory-final-polish')

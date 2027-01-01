@@ -13,7 +13,8 @@
 //   FUTA_DIST=<futa05 build> [PW_ENGINE=webkit] [SEEDS=1,2,3] [STEPS=60] [LANES=3] [TROUBLE=full|blocked|clock] [SHOTS=dir] node --import tsx web/e2e/wander.ts
 import { playedBefore } from './helpers/played-before.js';
 import { mkdirSync } from 'node:fs';
-import { chromium, webkit, type Page } from 'playwright-core';
+import { chromium, type Page } from 'playwright-core';
+import { launchIphoneEngine } from './helpers/iphone-engine.js';
 import { WORLD_VERSION, seenWorld } from '../../server/src/world.js';
 import { createCards, mulberry32, type State } from '../../src/engine/index.js';
 import { checkState } from '../../src/sim/invariants.js';
@@ -27,7 +28,7 @@ if (SHOTS) mkdirSync(SHOTS, { recursive: true });
 let failed = 0;
 const check = (name: string, ok: boolean, note = '') => { if (!ok) failed++; console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${note && !ok ? `  (${note})` : ''}`); };
 const f = await productFixture();
-const browser = WEBKIT ? await webkit.launch() : await chromium.launch({
+const browser = WEBKIT ? await launchIphoneEngine() : await chromium.launch({
   ...(process.env.PW_CHROMIUM ? { executablePath: process.env.PW_CHROMIUM } : {}),
   args: ['--no-sandbox', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'],
 });
@@ -183,7 +184,7 @@ const walk = async (seed: number) => {
       await p.evaluate(() => history.back()).catch(() => undefined);
       if (await p.waitForURL('about:blank', { timeout: 5000 }).then(() => true, () => false)) await p.goto(f.origin + route);
       if (!await up()) say('after Back the game never got ready'); }
-    else if (roll < 0.47) { log.push('reload'); await p.reload(); // (Linux's WebKit now and then loses its graphics thread while a page closes: SkiaGPUWorker, not the game)
+    else if (roll < 0.47) { log.push('reload'); // (Linux's WebKit now and then loses its graphics thread while a page closes: SkiaGPUWorker, not the game)
       if (await p.reload().then(() => false, (e) => /crash/i.test(String(e)))) { log.push('(engine lost)'); trouble.length = 0; break; }
       if (!await up()) { say('after a reload the game never got ready');
         console.log('      not ready:', await p.evaluate(`JSON.stringify({ at: Math.round(performance.now()), doc: document.readyState, game: typeof window.__severgrow, html: document.documentElement.className.slice(0, 160),
