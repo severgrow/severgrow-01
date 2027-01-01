@@ -4,11 +4,11 @@
 // bamboo and the bowl were played. They are gone; what is pinned now is what keeps the music new without them.
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { CASTS, answerOf, bandOf, bedPlays, forms } from '../../src/music/band.js';
+import { AIR, CASTS, answerOf, bandOf, bedPlays, forms } from '../../src/music/band.js';
 import { renderBowed, renderFelt, renderFlute, renderKeys, renderLow } from '../../src/music/band-voices.js';
 import { CAST_COUNT, PLACES, areaOf, followSemis, nextCue } from '../../src/music/place.js';
 import type { Cue, Place } from '../../src/music/place.js';
-import { TAPS, areas, keyClasses, keyPlaces, keyScale, tonicClass } from '../../src/music/keys.js';
+import { TAPS, areas, keyChord, keyClasses, keyPlaces, keyScale, tonicClass } from '../../src/music/keys.js';
 import { SCORE, partsOf, planBand } from '../../src/music/score.js';
 import { TURNS, developed, themeOf } from '../../src/music/theme.js';
 import { streamAnswers, streamSection } from '../../src/music/render.js';
@@ -113,10 +113,37 @@ describe('the band adds no tune of its own', () => {
       const pitches = new Set(written.pad.map((t) => t.semis));
       for (const k of band.keys) expect(pitches.has(k.semis)).toBe(true);
       // the first chord names the key and the last prepares the next: both stay with the strings
-      if (written.pad.length) { expect(parts.pad[0]).toEqual(written.pad[0]); expect(parts.pad.at(-1)!.at).toBe(written.pad.at(-1)!.at); }
+      const chords = parts.pad.filter((t) => t.vel !== AIR.vel);
+      if (written.pad.length) { expect(chords[0]).toEqual(written.pad[0]); expect(chords.at(-1)!.at).toBe(written.pad.at(-1)!.at); }
       for (const [name, list] of Object.entries(band)) if (list.length) seen.add(name);
     }
     expect([...seen].sort()).toEqual(['bowed', 'felt', 'flute', 'keys', 'low']);
+  });
+  // Owner, 2027-01-01: "Music sometimes stops for long time". A bed that stays away under a lone chord left up to twelve seconds of nothing.
+  it('THE MUSIC NEVER STOPS: somewhere the strings always hold, and what they fill in is the key\'s own, softer than any chord', () => {
+    for (const seed of SEEDS) for (let i = 0; i < 12; i++) for (const place of ['match', 'planet'] as const) {
+      const { plan, parts } = play(seed, i, place), s = plan.sections[0]!, { tonic, third, fifth } = keyChord(s.key);
+      let free = i > 0 ? plan.noteMs : 0;
+      for (const t of [...parts.pad].sort((a, b) => a.at - b.at)) { expect(t.at - free, `${seed}/${i} ${place} at ${Math.round(free)}`).toBeLessThanOrEqual(plan.noteMs); free = Math.max(free, t.at + t.ms); }
+      expect(s.notes * plan.noteMs - free).toBeLessThanOrEqual(plan.noteMs);
+      for (const t of parts.pad.filter((x) => x.vel === AIR.vel)) { expect([tonic, third, fifth]).toContain(((t.semis % 12) + 12) % 12); expect(t.at).toBeGreaterThanOrEqual(0); }
+    }
+    expect(AIR.vel).toBeLessThan(0.5);
+  });
+  it('and it is heard: no quarter of a minute of a sitting holds more than two seconds near silence', () => {
+    const line = lineOf(12, 8), rate = 8000, out = new Float32Array(rate * 300);
+    let at = 0;
+    for (let i = 0; i < 8; i++) {
+      const r = streamSection(12, i, rate, { style: 'game', line: line.slice(0, i + 1) }), from = Math.round(at * rate);
+      r.channels[0].forEach((x, k) => { if (from + k < out.length) out[from + k] = out[from + k]! + (x + r.channels[1][k]!) / 2; });
+      at += r.seconds;
+    }
+    const level: number[] = [];
+    for (let k = 0; k + rate / 4 < at * rate; k += rate / 4) { let sum = 0; for (let j = 0; j < rate / 4; j++) sum += out[k + j]! ** 2; level.push(10 * Math.log10(sum / (rate / 4) + 1e-12)); }
+    const usual = [...level].sort((a, b) => a - b)[level.length >> 1]!;
+    let run = 0, longest = 0;
+    for (const x of level) { run = x < usual - 12 ? run + 1 : 0; longest = Math.max(longest, run); }
+    expect(longest / 4).toBeLessThanOrEqual(2); // (it was 12)
   });
   it('NEVER BUSY still holds: under half a note a second of tune, however the cast falls', () => {
     let notes = 0, seconds = 0;

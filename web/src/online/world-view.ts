@@ -23,8 +23,6 @@ import { browserStorage } from '../../../server/src/client.js';
 import { lastWorld, rememberWorld } from './world-memory.js';
 import { lastChosenCamera, rememberCamera } from './world-camera.js';
 import { offerPlanet, offerSight, parksPlanet } from '../descent/pad.js';
-import { landFrom, offerLand } from '../win-scene/my-land.js';
-import { RISE } from '../win-scene/globe.js';
 import { homeTile, landOnMenuGlobe, mountWorldPlanet, type WorldPlanet } from './world-planet.js';
 import { FEATURES } from '../channel.js';
 import { menuTerritoryAnchor } from './living-camera.js';
@@ -394,8 +392,6 @@ export class WorldView {
     document.addEventListener('visibilitychange', () => { if (this.active && !document.hidden) void this.refresh(); });
     offerPlanet(() => { if (this.active || this.menuPreview) return null; const craft = this.planet; this.planet = null; return craft; });
     offerSight(landOnMenuGlobe);
-    // The winning scene ends on a small planet with my own tiles on it, as the menu last read them.
-    offerLand(() => { const me = this.identity?.playerId ?? null, claims = this.world?.claims ?? []; return landFrom(claims, me, homeTile(claims, me), RISE.reach); });
     // ONE WINDOW AT A TIME: the chat shuts the menu window, and the menu window shuts the chat.
     this.chat = new TerritoryChat(client, () => this.identity?.token ?? null, () => this.setPane(null, false), {
       claims: () => this.world?.claims ?? [],

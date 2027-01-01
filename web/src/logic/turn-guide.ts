@@ -1,6 +1,6 @@
 // THE TURN GUIDE — the pure half (owner, 2026-11-11). "?" in the context key lights the rest of the
 // player's turn, one step at a time, with the lesson glow and NO words: this says what to light for
-// the position on screen. The page (player/turn-guide.ts) turns it into lit elements.
+// the position on screen. The bulb (logic/bulb.ts) asks it first.
 import { coordKey } from '../../../src/engine/index.js';
 import type { Action, View } from '../../../src/engine/index.js';
 

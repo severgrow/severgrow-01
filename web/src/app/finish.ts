@@ -22,7 +22,7 @@ import type { AnimQueue, Step } from '../logic/anim.js';
 import { breakdownPart } from '../logic/endgame.js';
 import { finishLead } from '../logic/finish-actions.js';
 import { FINISH_DECIDE_MS, FINISH_FADE_MS, FINISH_INSTANT_MS, FINISH_PLANET_RUN_KEY, SEED_BALANCE_KEY, decideFinishWindow, decidePlanetRunAfter, finishChoice, finishWindowPlan, parseBalance, planetRunOf, withPlanetRun } from '../logic/finish-window.js';
-import type { FinishWindow } from '../logic/finish-window.js';
+import type { FinishChoice, FinishWindow } from '../logic/finish-window.js';
 import { JUICE, resultCount } from '../logic/flourish.js';
 import { harvestFigure, harvestSvg } from '../logic/harvest.js';
 import type { HarvestFigure } from '../logic/harvest.js';
@@ -79,8 +79,8 @@ export type FinishHooks = {
   readonly cardWin: (card: HTMLElement, won: boolean, cells: HarvestFigure['cells']) => void;
   /** The card's final-board window as it arrives on a win: my land lights up there. */
   readonly stampWin: (board: HTMLElement, cells: HarvestFigure['cells']) => void;
-  /** The real board over the diagram (win-scene/final-board.ts): true when it takes the place. */
-  readonly finalLand: { wear(host: HTMLElement): boolean; clear(host: HTMLElement): void };
+  /** The real board over the diagram (final-board/mount.ts): true when it takes the place. */
+  readonly finalLand: { wear(host: HTMLElement, arrives?: boolean): boolean; clear(host: HTMLElement): void; warm(): void };
   readonly achievementToasts: AchievementToastController | null;
   readonly animLog: (ev: string, data?: Record<string, number | string | boolean>) => void;
   readonly blitzMatch: boolean;
@@ -95,8 +95,6 @@ export type FinishHooks = {
   readonly finishPayout: Promise<number | null> | null;
   finishResultOpen: boolean;
   readonly flourish: ReturnType<typeof mountFlourish>;
-  /** My land already fills the screen (win-scene/): the board under it has nothing left to show. */
-  readonly sceneUp: () => boolean;
   readonly gameOverDismissed: boolean;
   goCounted: boolean;
   goExtrasOpen: boolean;
@@ -336,6 +334,24 @@ export function mountFinish(app: FinishHooks) {
   const planetRunNow = (): number => planetRunOf(store.get(FINISH_PLANET_RUN_KEY), seedPlayerId());
   const rememberPlanetRun = (run: number) => store.set(FINISH_PLANET_RUN_KEY, withPlanetRun(store.get(FINISH_PLANET_RUN_KEY), seedPlayerId(), run));
 
+  /**
+   * THE LAST SCENE GOES WHERE THE CARD GOES (owner, 2027-01-01: "transition into full skin planet only to go back to the
+   * end game board is silly"). What the card will show is settled before that scene begins, from the balance known by
+   * then, and the card keeps to it: the land rises into a planet only when a Planet is what comes next.
+   */
+  let foreseen: { of: Session | null; won: boolean; choice: FinishChoice } | null = null;
+  function cardShows(won: boolean): FinishWindow {
+    if (!ENDGAME_PLANET) return 'board';
+    if (foreseen?.of !== app.session || foreseen?.won !== won) {
+      const taught = isOnlineDuel() ? null : lessonActive(), teach = won && taught?.level === FINAL_LESSON.level;
+      foreseen = { of: app.session, won, choice: finishChoice({
+        won: won && (!taught || teach), teach, hasBoard: true, balance: parseBalance(store.get(SEED_BALANCE_KEY)), planetRun: planetRunNow(), offline: navigator.onLine === false,
+      }) };
+    }
+    if (foreseen!.choice.view === 'board') app.finalLand.warm();
+    return foreseen!.choice.view;
+  }
+
   /** Read the wallet during the last turns (once per game), so the remembered balance is fresh. */
   function prefetchFinishBalance(): void {
     void app.onlineLobbyCtl?.seedBalance?.().then(rememberBalance).catch(() => undefined);
@@ -361,7 +377,7 @@ export function mountFinish(app: FinishHooks) {
         board.innerHTML = view === 'board' && w.harvest ? harvestSvg(w.harvest) : '';
         wearFinishInks(board);
         app.finalLand.clear(board);
-        const real = view === 'board' && !!w.harvest && app.finalLand.wear(board);
+        const real = view === 'board' && !!w.harvest && app.finalLand.wear(board, arriving && !fade);
         if (arriving && w.won && w.harvest && !real) app.stampWin(board, w.harvest.cells);
       }
       const title = document.getElementById('go-boardview-title');
@@ -400,6 +416,14 @@ export function mountFinish(app: FinishHooks) {
       const boardView = document.getElementById('go-boardview');
       if (boardView) { boardView.hidden = true; boardView.style.visibility = ''; }
       syncEndgamePlanet(false, false);
+      return;
+    }
+    const known = foreseen?.of === app.session ? foreseen.choice : null;
+    foreseen = null;
+    if (known) {
+      finishWindow = { card, won, teach, harvest, view: known.view, decided: true, timer: 0 };
+      applyFinishWindow(known.view);
+      rememberPlanetRun(known.planetRun);
       return;
     }
     const offline = navigator.onLine === false;
@@ -683,7 +707,7 @@ export function mountFinish(app: FinishHooks) {
   let resultBreathTimer = 0;
 
   function plateMayCover(wanted: boolean, moving: boolean): boolean {
-    const victoryWave = IS_FUTA04 && wanted && motionOn() && app.session?.state.result?.winner === HUMAN && !app.sceneUp();
+    const victoryWave = IS_FUTA04 && wanted && motionOn() && app.session?.state.result?.winner === HUMAN;
     const next = stepResultBreath({
       wanted,
       moving,
@@ -1140,5 +1164,5 @@ export function mountFinish(app: FinishHooks) {
     // last, when the card is laid out as it will stand: the win takes the card
     if (wasHidden && finishResult.harvest) app.cardWin(go, r.winner === HUMAN, finishResult.harvest.cells);
   }
-  return { hideGameOver, prefetchFinishBalance, renderGameOver, rememberBalance, paintGoSeeds, setGoExtrasOpen, openFinishResult, closeFinishResult, openReplayForFinish, openPastReplay };
+  return { cardShows, hideGameOver, prefetchFinishBalance, renderGameOver, rememberBalance, paintGoSeeds, setGoExtrasOpen, openFinishResult, closeFinishResult, openReplayForFinish, openPastReplay };
 }

@@ -66,20 +66,11 @@ plays (opacity only). **Effects Low:** the same, glow only.
 itself, replaces sparks every player already had, and needs no download. This is a choice for the
 owner to confirm before it goes live.
 
-## Winning as a scene (owner, 2026-12-22)
+## Winning as a scene: taken out (owner, 2027-01-01)
 
-"Your land takes over the whole screen first, and the numbers come after." (`WIN_SCENE_LIVE`),
-`web/src/win-scene/`. When I win, my land spreads from my home on the board's own grid, over their land,
-the cockpit and the header, until the whole screen is my set; then the card rises over it and the land
-stays behind the glass. It replaces the finish wave for a win. A loss keeps the finish it had.
-
-- About 1.7 s in all. One tap or key goes straight to the card, and nothing under it hears the tap.
-- One canvas, painted with pictures the match already holds: no download. It draws only while the land
-  spreads; after that it is one still picture, and it leaves with the card.
-- Reduce motion, Speed Off, Effects Low: no scene.
-- On `/test/` the land then becomes a small planet (`WIN_GLOBE_LIVE`, [FIRST-GAMES.md](../game/FIRST-GAMES.md)): the
-  card comes at the same moment as before, the ball settles about half a second later, and then nothing draws.
-- A new tile set needs nothing: it reads the set's ground, its home and its thick sides.
+From 2026-12-22 a win filled the whole screen with my land, and later that land curled into a planet. The owner had both
+removed: the finish goes straight to what the result card shows. See
+[FIRST-GAMES.md](../game/FIRST-GAMES.md), "Where a won board goes".
 
 ## Rules it keeps
 

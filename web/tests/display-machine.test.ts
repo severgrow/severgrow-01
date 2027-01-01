@@ -144,15 +144,13 @@ describe('match display state', () => {
     expect(frames.at(-1)?.text).toBe(urgent);
   });
 
-  it('holds every distinct message at least 1s in normal play; the next message queues', () => {
+  it('holds every result at least 1s in normal play; the next message queues', () => {
     const frames: DisplayFrame[] = [];
     const sign = new DisplayMachine(frame => frames.push(frame));
     sign.reset('GROW OR SKIP', 0, 0);
     expect(frames.at(-1)?.text).toBe('0:0');
     sign.event({ message: 'A', priority: 50, duration: 1000 });
-    // Opening score still owns the dwell — A is queued.
-    expect(frames.at(-1)?.text).toBe('0:0');
-    vi.advanceTimersByTime(DISPLAY_MIN_DWELL_MS);
+    // The score is what the glass reads when nothing is said: it holds nothing up (owner, 2027-01-01).
     expect(frames.at(-1)?.text).toBe('A');
     // Higher priority replace is requested immediately, but paint waits out the dwell.
     sign.event({ message: 'B', priority: 90, duration: 1000 });
@@ -315,7 +313,8 @@ describe('match display state', () => {
     expect(frames.at(-1)).toMatchObject({ text: '1:0', mode: 'score' });
   });
 
-  it('replaces a SKIP hint with THROW! after the dwell — never leaves SKIP on throw', () => {    const frames: DisplayFrame[] = [];
+  it('an instruction goes the moment its step is done: SKIP gives way to THROW! at once (owner, 2027-01-01)', () => {
+    const frames: DisplayFrame[] = [];
     const sign = new DisplayMachine(frame => frames.push(frame));
     sign.reset('GROW!', 3, 1);
     vi.advanceTimersByTime(DISPLAY_MIN_DWELL_MS);
@@ -324,8 +323,6 @@ describe('match display state', () => {
     expect(frames.at(-1)?.text).toBe('SKIP');
     // EndAct → throw while SKIP is still holding.
     sign.phase('THROW!');
-    expect(frames.at(-1)?.text).toBe('SKIP'); // dwell respected
-    vi.advanceTimersByTime(DISPLAY_MIN_DWELL_MS);
     expect(frames.at(-1)?.text === 'THROW!' || frames.at(-1)?.text === 'THROW').toBe(true);
     // Must not return to SKIP after THROW has landed.
     const afterThrow = frames.findIndex(f => f.text === 'THROW!' || f.text === 'THROW');
@@ -496,15 +493,19 @@ describe('the lesson action line owns the sign (levels 1-10)', () => {
     expect(frames.at(-1)).toMatchObject({ mode: 'score' });
   });
 
-  it('outside a lesson a drag word still waits out the dwell — today’s behaviour is untouched', () => {
+  it('outside a lesson a drag word lands at once over the score, and waits only for a result', () => {
     const frames: DisplayFrame[] = [];
     const sign = new DisplayMachine(frame => frames.push(frame));
     sign.reset('GROW OR SKIP', 2, 1);
     expect(frames.at(-1)?.text).toBe('2:1');
     sign.hold('DRAW');
-    expect(frames.at(-1)?.text).toBe('2:1'); // queued behind the score's dwell
-    vi.advanceTimersByTime(DISPLAY_MIN_DWELL_MS);
     expect(frames.at(-1)?.text).toBe('DRAW');
+    sign.release();
+    sign.event({ message: '+4', priority: 70, duration: 900 });
+    sign.hold('THROW');
+    expect(frames.at(-1)?.text).toBe('+4');
+    vi.advanceTimersByTime(DISPLAY_MIN_DWELL_MS);
+    expect(frames.at(-1)?.text).toBe('THROW');
   });
 });
 
@@ -544,26 +545,20 @@ describe('no word outlives its step (the 2026-11-20 "GROW 1" throw bug)', () => 
     expect(frames.some((f) => f.text === 'THROW!' || f.text === 'THROW')).toBe(true);
   });
 
-  it('the steady state word lands on the resting face but never cuts a message short', () => {
+  it('the steady state word lands on the resting face at once but never cuts a result short', () => {
     const frames: DisplayFrame[] = [];
     const sign = new DisplayMachine(frame => frames.push(frame));
     sign.reset('GROW OR SKIP', 1, 0);
     expect(frames.at(-1)).toMatchObject({ text: '1:0', mode: 'score' });
-    sign.setAmbient('WAIT');                // their turn begins: behind the resting score's floor
-    vi.advanceTimersByTime(DISPLAY_MIN_DWELL_MS - 1);
-    expect(frames.at(-1)).toMatchObject({ text: '1:0', mode: 'score' });
-    vi.advanceTimersByTime(1);
+    sign.setAmbient('WAIT');
     expect(frames.at(-1)).toMatchObject({ text: 'WAIT', ambient: true });
     sign.setAmbient(null);
-    vi.advanceTimersByTime(DISPLAY_MIN_DWELL_MS);
     expect(frames.at(-1)).toMatchObject({ text: '1:0', mode: 'score' });
-    vi.advanceTimersByTime(DISPLAY_MIN_DWELL_MS);
-    sign.hint('CLEAR');                     // a real message takes the glass
-    expect(frames.at(-1)).toMatchObject({ text: 'CLEAR' });
+    sign.event({ message: 'CUT 4', priority: 88, duration: 1050 });
     vi.advanceTimersByTime(200);
-    sign.setAmbient('WAIT');                // their turn begins again, mid-message
+    sign.setAmbient('WAIT');                // their turn begins, mid-message
     vi.advanceTimersByTime(DISPLAY_MIN_DWELL_MS - 201);
-    expect(frames.at(-1), 'the message keeps its floor').toMatchObject({ text: 'CLEAR' });
+    expect(frames.at(-1), 'the result keeps its floor').toMatchObject({ text: 'CUT 4' });
     vi.advanceTimersByTime(200);
     expect(frames.at(-1)).toMatchObject({ text: 'WAIT', ambient: true });
   });
@@ -643,5 +638,65 @@ describe('a fight\'s result keeps its place (Face Down)', () => {
     vi.advanceTimersByTime(1000);
     expect(seen.at(-1)).toBe('GROW 3');
     expect(seen).not.toContain('5=5');
+  });
+});
+
+describe('what has been done is not asked for any more (owner, 2027-01-01)', () => {
+  beforeEach(() => { vi.useFakeTimers(); vi.stubGlobal('window', globalThis); });
+  afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); });
+  const table = () => { const frames: DisplayFrame[] = [], sign = new DisplayMachine((f) => frames.push(f)); return { sign, now: () => frames.at(-1)!.text, since: (n = 0) => frames.slice(n).map((f) => f.text), count: () => frames.length }; };
+
+  it('"if shows throw and player throws the display changes the same second": THROW! gives way in that very moment', () => {
+    const { sign, now } = table();
+    sign.reset('GROW!', 2, 1);
+    sign.phase('THROW!');
+    expect(now()).toMatch(/^THROW/);
+    vi.advanceTimersByTime(120);            // thrown at once
+    sign.setAmbient('WAIT'); sign.phase('WAIT');
+    expect(now()).toBe('WAIT');
+    vi.advanceTimersByTime(8000);
+    expect(now()).toBe('WAIT');
+  });
+  it('a blinking reminder, a drag word and a hint go with their step too', () => {
+    const { sign, now } = table();
+    sign.reset('DRAW!');
+    vi.advanceTimersByTime(7000);           // the long wait: it blinks
+    sign.phase('GROW!');
+    expect(now()).toMatch(/^GROW/);
+    sign.hint('GROW 7');
+    expect(now()).toBe('GROW 7');
+    sign.phase('THROW!');
+    expect(now()).toMatch(/^THROW/);
+  });
+  it('a result stays its second, and the step that came meanwhile follows it with nothing in between', () => {
+    const { sign, now, since, count } = table();
+    sign.reset('GROW!', 2, 1);
+    sign.event({ message: '+4', priority: 70, duration: 900 });
+    const from = count();
+    sign.phase('THROW!');
+    vi.advanceTimersByTime(DISPLAY_MIN_DWELL_MS - 1);
+    expect(now()).toBe('+4');
+    vi.advanceTimersByTime(60);
+    expect(since(from).filter((t) => t !== '+4')[0]).toMatch(/^THROW/);
+  });
+  it('my turn begins as WAIT, YOUR TURN, DRAW!: no score in between, no blink; a quick hand gets GROW! at once', () => {
+    const { sign, now, since, count } = table();
+    sign.reset('THROW!', 2, 1);
+    sign.setAmbient('WAIT'); sign.phase('WAIT');
+    vi.advanceTimersByTime(3000);
+    const from = count();
+    sign.setAmbient(null); sign.phase('DRAW!'); sign.turn();   // one and the same redraw of the page
+    expect(now()).toBe('YOUR TURN');
+    vi.advanceTimersByTime(1400);
+    expect(now()).toMatch(/^DRAW/);
+    const said = since(from);
+    expect(said.slice(said.indexOf('YOUR TURN')).filter((t) => /:/.test(t))).toEqual([]);
+
+    sign.phase('GROW!'); sign.phase('THROW!'); sign.setAmbient('WAIT'); sign.phase('WAIT');
+    vi.advanceTimersByTime(2000);
+    sign.setAmbient(null); sign.phase('DRAW!'); sign.turn();
+    vi.advanceTimersByTime(150);
+    sign.phase('GROW!');
+    expect(now()).toMatch(/^GROW/);
   });
 });

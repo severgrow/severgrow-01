@@ -1,4 +1,4 @@
-// THE FIRST THREE GAMES (/test only; owner, 2026-12-31: "for player not to be able to play something else", "use the lights
+// THE FIRST THREE GAMES (live since 2027-01-01; owner, 2026-12-31: "for player not to be able to play something else", "use the lights
 // turned off style", "show text but in a pop up way over the screen", "track where the hand is showing to click in each
 // stage"). Each game is played on an empty phone by somebody who touches exactly where the hand's fingertip presses.
 // Before every right touch they touch something wrong, which must change nothing (and asks for the words of the step). Then:
@@ -44,7 +44,7 @@ const open = async (level: number, size: { width: number; height: number }): Pro
       const a = el.getBoundingClientRect(); if (!a.width || !el.isConnected) return;
       const hit = (b: DOMRect | undefined, by: number) => !!b?.width && a.left < b.right - by && a.right > b.left + by && a.top < b.bottom - by && a.bottom > b.top + by;
       for (const q of ['#hud-menu', '#hud-brand', '#corner-account span', '#deck', '#discard', '#smart-led', '#smart-bloom-button', '#hand .card', '#board .hex-cell > path.hex', '[data-char] svg'])
-        if (!q.startsWith('#board') || innerHeight >= 700) for (const e of document.querySelectorAll(q)) if (hit(e.getBoundingClientRect(), 5) && Number(getComputedStyle(e.closest<HTMLElement>('[data-char]') ?? e).opacity) > .05) { (window as any).__over.push(`"${el.textContent}" over ${q}`); break; }
+        if (!q.startsWith('#board') || innerHeight >= 700) for (const e of document.querySelectorAll(q)) if (hit(e.getBoundingClientRect(), 5) && Number(getComputedStyle(e.closest<HTMLElement>('[data-char]') ?? e).opacity) > .05) { (window as any).__over.push(`"${el.textContent}" ${Math.round(a.top)}-${Math.round(a.bottom)} over ${q} .${e.getAttribute("class")} at ${Math.round(e.getBoundingClientRect().top)} (hand ${getComputedStyle(document.querySelector("#hand")!).translate}, ${document.documentElement.dataset.step})`); break; }
       // on a small phone a line may lie over empty ground (say.ts), never on a tile, a home, or the place a move goes to
       if (innerHeight < 700) {
         const s = (window as any).__severgrow.state(), owned = Object.keys(s?.board ?? {}).filter((k) => s.board[k]).map((k) => `#board .hex-cell[data-key="${k}"] > path.hex`);
@@ -136,7 +136,7 @@ const play = async (level: number, surprises: string[], size = { width: 390, hei
       // (a table still finding its place: the hand follows it within half a second)
       if (off.length && (settling = !settling)) { shown--; await page.waitForTimeout(550); continue; }
       settling = false;
-      assert.deepEqual(off, [], `${name}: at "${s.id}" the fingertip is not on the lit thing`);
+      assert.deepEqual(off, [], `${name}: at "${s.id}" the fingertip is not on the lit thing (${right})`);
       assert.equal((await look(page)).light, 'mine', `${name}: at "${s.id}" the lights are down`);
     }
     // Played at a reader's pace: whoever waits for a line sees every one of them, once.

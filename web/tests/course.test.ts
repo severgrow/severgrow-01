@@ -62,7 +62,7 @@ describe('the switch', () => {
   it('three games teach, at every address; the ten lessons are still whole behind it', () => {
     expect(teachingLessons().map((l) => l.level)).toEqual([1, 2, 3]);
     expect(lessonFor(1, false)).toBe(LESSONS[0]);
-    expect(lessonFor(1, true)).toBe(COURSE[0]);
+    expect(lessonFor(1, true, false)).toBe(COURSE[0]);
     expect(tutorialLessonFor(5)?.goals).toEqual([{ t: 'bloom' }]);
     expect(teachingLessons(true).map((l) => l.level)).toEqual([1, 2, 3]);
     expect(teachingLessons(false)).toHaveLength(10);

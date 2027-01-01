@@ -24,7 +24,6 @@ import { LEAD_POP, leadPopFrames, leadPopTarget } from '../juice-plus/lead-pop.j
 import { juicePlusOn } from '../switches.js';
 import { effectBudget } from '../logic/juice.js';
 import { strangleFinish } from '../logic/landmark.js';
-import { FLOOD } from '../win-scene/plan.js';
 import { HOME_SWAY, homesBeside } from '../logic/home-sway.js';
 import { EASE, MOTION, PINNED } from '../logic/motion.js';
 import { actorOf, involvedKeys, nudgeToward } from '../logic/opponent.js';
@@ -52,7 +51,6 @@ import { enterSurface, INTERFACE_MOTION } from '../ui/interface-motion.js';
 import { pulseLandmark } from '../ui/landmarks.js';
 import type { Homes } from '../homes/mount.js';
 import type { Calm } from '../calm/mount.js';
-import type { WinScene } from '../win-scene/mount.js';
 import { showLiveStrike } from '../ui/live-strike.js';
 import { glintSeedStone, setSeedStoneStrength, settleStone } from '../ui/seedstone.js';
 import { vibrate } from '../ui/sound.js';
@@ -148,7 +146,8 @@ export type StepPlayerHooks = {
   readonly homes: Pick<Homes, 'startle'>;
   readonly calm: Pick<Calm, 'gust'>;
   readonly surprises: Pick<import('../surprises/mount.js').Surprises, 'cut'>;
-  readonly winScene: Pick<WinScene, 'on' | 'play' | 'rest'>;
+  /** What the card of this finish will show (app/finish.ts). */
+  readonly cardShows: (won: boolean) => 'planet' | 'board';
   readonly moments: Pick<Moments, 'on' | 'bombBreak' | 'blastBreak' | 'closeIn' | 'cutBreak' | 'finishWave' | 'tint' | 'ink'>;
   readonly sound: Sound;
   readonly sparks: (key: string, who: "you" | "bot", delay: number, f: number, n?: number) => void;
@@ -167,7 +166,7 @@ export function mountStepPlayer(app: StepPlayerHooks) {
     board, caption, cutFlash, drift, dust, fastForward, flash, flinch, floatCount, floatText, flourish,
     flyBack, flyCard, impact, impactDim, momentOf, motion, motionOn, myTurn,
     oppDraw, oppSeat, oppThrow, paintDiscardTop, paintOnlineHudFromSession, posKey,
-    quietAmbient, releaseThrowSwell, render, renderRevealTile, ring, scar, settleStep, skinFeel, homes: characters, winScene, moments, sound,
+    quietAmbient, releaseThrowSwell, render, renderRevealTile, ring, scar, settleStep, skinFeel, homes: characters, moments, sound,
     sparks, stream, theirsDim, throwBoomerang, timeScale, wait,
   } = app;
 
@@ -963,8 +962,6 @@ export function mountStepPlayer(app: StepPlayerHooks) {
         const winnerEl = board.homeEls[step.loser === HUMAN ? BOT : HUMAN];
         const beats = strangleFinish({ speed: f, reduceMotion: app.settings.reduceMotion }, step.loser === HUMAN ? 'tree' : 'volcano');
         const rc = centerOf(root);
-        // My land sets off under the last beat (win-scene/): the closing, the held breath and the home going keep their length.
-        const landNext = step.loser !== HUMAN && !!app.session && winScene.on();
         // The room goes quiet while the ring closes, and stays quiet until the win or the loss is heard.
         if (app.settings.sound && beats.length) sound.hush(beats.reduce((n, b) => n + b.ms, 0) + 900 * f);
         if (beats.length && moments.on()) {
@@ -1008,12 +1005,12 @@ export function mountStepPlayer(app: StepPlayerHooks) {
             winnerEl?.classList.add('won');
             if (winnerEl) pulseLandmark(winnerEl, 'tapped');
           }
-          await wait(landNext && b.k === 'bloom' ? Math.min(b.ms, FLOOD.underMs * f) : b.ms, my);
+          await wait(b.ms, my);
         }
         if (!beats.length) loserEl?.classList.add('strangled');
         await impact(momentOf(step), f, my);
         caption(captionFor(step, HUMAN)!, root, step.loser === HUMAN ? 'bad' : 'good');
-        if (!landNext) await wait(400 * f, my);
+        await wait(400 * f, my);
         show();
         return;
       }
@@ -1049,16 +1046,8 @@ export function mountStepPlayer(app: StepPlayerHooks) {
         const winner = step.result.winner;
         const spend = effectBudget('big', app.settings.effects, app.settings.reduceMotion).particles;
         let taken = false;
-        // MY LAND TAKES THE SCREEN (win-scene/): it stands in for the pieces, the rings and
-        // the plain wait below. A loss keeps the finish it had.
-        const scene = won && app.session && winScene.on()
-          ? winScene.play({
-            home: board.rootKey(HUMAN),
-            mine: new Set(Object.entries(app.session.state.board).filter(([, t]) => t?.owner === HUMAN).map(([key]) => key)),
-            keys: board.cellKeys,
-            rocks: new Set(board.cellKeys.filter((key) => app.session?.state.terrain[key] === 'rock')),
-          })
-          : null;
+        // What the card will show is settled now, and its pictures made ready (app/finish.ts cardShows).
+        app.cardShows(won);
         if (winner !== null && moments.on() && app.session) {
           const homeKey = board.rootKey(winner);
           const home = parseKey(homeKey);
@@ -1067,12 +1056,7 @@ export function mountStepPlayer(app: StepPlayerHooks) {
             // quick rings: the result card follows about 0.8 s after this step starts, and the far tiles
             // must have lifted by then
             .map(([key]) => ({ key, delayMs: (60 + hexDistance(home, parseKey(key)) * 45) * f }));
-          taken = moments.finishWave(homeKey, won, land, spend > 0 && !scene);
-        }
-        if (scene) {
-          await Promise.race([wait(scene.ms, my), scene.done]);
-          winScene.rest();
-          return;
+          taken = moments.finishWave(homeKey, won, land, spend > 0);
         }
         if (won) {
           // A fuller flourish: soft flashes and a ring of sparks from my root (within the cap).

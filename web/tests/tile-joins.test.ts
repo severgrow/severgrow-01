@@ -50,11 +50,10 @@ describe('one edge for every tile of every set', () => {
     const script = read('../../scripts/build-depth.py');
     expect(script).toContain('assert .25 < foot < .5 and foot_in < .1 and top < .18 and middle == 0');
   });
-  it('the board, the replay and the winning scene all wear it; the thick board draws no outline round a land', () => {
+  it('the board and its pictures (the replay, the result card) wear it; the thick board draws no outline round a land', () => {
     const board = read('../src/ui/defaultArtBoard.ts');
     expect(board).toContain("if (this.depth) this.art(group, lipPiece()");
     expect(read('../src/replay/board-canvas.ts')).toContain('if (DEPTH_ON) sprite(cell, lipPiece());');
-    expect(read('../src/win-scene/mount.ts')).toContain('drawImage(edge, lip.x');
     expect(board).toMatch(/protected override drawTerritoryContour\([^)]*\) \{\s*if \(!this\.depth\) super\.drawTerritoryContour\(board\);\s*\}/);
   });
 });

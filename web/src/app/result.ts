@@ -33,7 +33,6 @@ export type ResultHooks = {
   readonly sheetReturns: { to: string; focus: HTMLElement | null }[];
   readonly syncVeil: () => void;
   readonly bulb: import('../bulb/mount.js').Bulb | null;
-  readonly turnGuide: import('../player/turn-guide.js').TurnGuide | null;
   readonly updateFuta04Help: () => void;
 };
 
@@ -144,9 +143,7 @@ export function mountResult(app: ResultHooks) {
     // The result covers the board: a finger that was on it is released, as when a sheet opens.
     app.camera?.release();
     board.releasePress();
-    // A game reached its end on this device (once, as the result first appears): the guide's help key
-    // stops treating a signed-in player as new after their first finished game.
-    if (wasHidden) { app.turnGuide?.reset(); app.bulb?.hide(); }
+    if (wasHidden) app.bulb?.hide();
     document.body.classList.add('result');
     syncVeil();
     if (!wasHidden) return;

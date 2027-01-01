@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright-core';
 import { servePreview } from './helpers/preview-port.js';
+import { holdBulb } from './helpers/bulb.js';
 import { apply } from '../../src/engine/index.js';
 
 const external = process.env.FUTA04_URL;
@@ -138,7 +139,10 @@ try {
         aligned: boxes.every(box => Math.abs(box.top + box.height / 2 - boxes[0]!.top - boxes[0]!.height / 2) < 1 && Math.abs(box.height-boxes[0]!.height) < 1),
         // In screen order: the row follows the tools' side (owner, 2026-11-11), so its DOM order is not
         // always left to right.
-        separate: [...boxes].sort((a, b) => a.left - b.left).every((box, i, row) => !i || box.left >= row[i-1]!.right + 3),
+        // What is seen of each key keeps its distance; on a small phone the keys are drawn smaller inside their 44px and what
+        // can be pressed closes up, never overlapping (owner, 2027-01-01: smaller keys, so the Bloom icon is not squeezed).
+        separate: [...boxes].sort((a, b) => a.left - b.left).every((box, i, row) => !i || box.left >= row[i-1]!.right - .5
+          && box.left - row[i-1]!.right + 2 * (parseFloat(getComputedStyle(hint).getPropertyValue('--key-inset')) || 0) >= 3),
         fits: boxes.every(box => box.left >= 0 && box.right <= innerWidth && box.top >= 0 && box.bottom <= innerHeight),
         // 0.6 changed what "matching" means for a DISABLED key: it keeps the trio's chrome (border,
         // face) and its place in the row, but its ink is deliberately muted so it reads unavailable.
@@ -172,8 +176,8 @@ try {
     check((await page.locator('#smart-led-cells').evaluate(el=>getComputedStyle(el).animationName)) === 'none', `${width}: short LED message stays still`);
     check(!await page.locator('#turn-pill').isVisible(), `${width}: no competing turn pill`);
     const before = await page.evaluate(() => (window as any).__severgrow.state());
-    await page.click('#futa04-help-button');
-    check(await page.locator('#futasaku-glass[data-mode="intel"]').isVisible(), `${width}: Match Intel opens in the glass`);
+    await holdBulb(page);
+    check(await page.locator('#futasaku-glass[data-mode="intel"]').isVisible(), `${width}: a hold opens the match window in the glass`);
     // The glass can still hold its pre-open responsive rect for one frame after the click, so
     // measuring too early reads a stale (mobile) box; wait for layout to settle first. The
     // assertion below is unchanged.
@@ -224,18 +228,20 @@ try {
       const close=(a:number,b:number)=>Math.abs(a-b)<1;
       return { top:close(led.top,context.top),bottom:close(undo.top,tips.top)&&close(tips.top,sort.top),
         // The bottom row follows the tools' side (owner, 2026-11-11): the outer keys may be either way round.
-        width:close(led.width,Math.min(undo.left,sort.left)===undo.left?undo.width+tips.width+(tips.left-undo.right):sort.width+tips.width+(tips.left-sort.right)),
-        columns:close(led.left,Math.min(undo.left,sort.left))&&close(context.left,Math.max(undo.left,sort.left)),
+        // (since 2027-01-01: the bulb and undo under the display, the sorting key under the round key)
+        width:close(led.width,Math.max(undo.right,tips.right)-Math.min(undo.left,tips.left)),
+        columns:close(led.left,Math.min(undo.left,tips.left))&&close(context.left,sort.left),
         fixed: [context,undo,tips,sort].every(r=>r.width>=44&&r.height>=44),
         icon: !!document.querySelector('#smart-context svg'),
         count: document.querySelectorAll('#smart-panel button').length };
     });
     check(cockpit.top&&cockpit.bottom&&cockpit.width&&cockpit.columns&&cockpit.fixed&&cockpit.icon&&cockpit.count===4,
       `${width}: LED and four fixed buttons align in exactly two rows (${JSON.stringify(cockpit)})`);
-    await page.click('#futa04-help-button');
+    await page.locator('#futa04-help-button').focus();
+    await holdBulb(page);
     await page.keyboard.press('Escape');
     check(await goneAfterClose(page.locator('#futasaku-glass')), `${width}: Escape closes`);
-    check(await page.evaluate(() => document.activeElement?.id === 'futa04-help-button'), `${width}: focus returns to Match Intel`);
+    check(await page.evaluate(() => document.activeElement?.id === 'futa04-help-button'), `${width}: focus returns to the bulb`);
     const boundaries = await page.evaluate(() => {
       const rail = document.querySelector('#futa04-information-rail')!.getBoundingClientRect();
       const board = document.querySelector('#board-wrap')!.getBoundingClientRect();

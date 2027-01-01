@@ -999,7 +999,7 @@ const introFor = (lesson: Lesson, s: State, which: IntroKind, id: string, legal:
  */
 export const openingDisplay = (lesson: Lesson, s: State, seen: ReadonlySet<string>): string | null =>
   lesson.level === 1 && s.phase === 'DRAW' && myTurns(s).length === 0
-    && lesson.intro.some((which) => (which === 'tree' || which === 'their-home' || which === 'aim' || which === 'first-draw') && !seen.has(`${lesson.level}:intro:${which}`))
+    && (!!lesson.script || lesson.intro.some((which) => (which === 'tree' || which === 'their-home' || which === 'aim' || which === 'first-draw') && !seen.has(`${lesson.level}:intro:${which}`)))
     ? W.welcome : null;
 
 const introBeat = (lesson: Lesson, s: State, ctx: BeatCtx): Beat | null => {

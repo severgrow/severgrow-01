@@ -13,11 +13,13 @@
 //   THE PACE    every mood has its own tempo, and its own length of section (score.ts MOODS).
 //   THE THEME   one small idea a sitting, coming back changed (theme.ts).
 //   THE LOW     one soft held note under the chords, so there is a floor.
+//   THE AIR     wherever no chord is held, the strings hold two of the key's notes, far back (owner, 2027-01-01: "Music
+//               sometimes stops for long time": without it a bed that stays away left up to twelve seconds of nothing).
 //
 // NOBODY ADDS A TUNE: the players are handed notes the score already wrote, so "never busy", the prepared key
 // changes and "the melody and the pluck never speak at once" all hold. (The low note is the chord's own home.)
 // Without the band the score is what it was, sample for sample. Pure and deterministic, like all of src/music.
-import { keyPlaces, keySemis, reseed, rng, tonicClass } from './keys.js';
+import { keyChord, keyPlaces, keySemis, reseed, rng, tonicClass } from './keys.js';
 import { developed, themeOf } from './theme.js';
 import type { Cue } from './place.js';
 import type { Mood, Parts, Plan, Section, Tone } from './score.js';
@@ -62,6 +64,11 @@ export const bedPlays = (form: Form, i: number, notes: number): boolean =>
 
 /** What the players hold, by instrument. */
 export type Band = Record<'felt' | 'bowed' | 'flute' | 'keys' | 'low', Tone[]>;
+
+/** The air: how long one breath is (bed notes), how long before its moment it begins (ms), and how softly it is held. */
+export const AIR = Object.freeze({ notes: 6, early: 700, vel: 0.4 });
+/** Its notes lie in the strings' own range (semitones from F#3). */
+const airSemis = (cls: number): number => (cls < 3 ? cls + 12 : cls);
 
 /** A home note in the low voice's own octave (semitones from F#3: about 80 to 150 Hz). */
 const lowSemis = (cls: number): number => cls - (cls > 8 ? 24 : 12);
@@ -108,6 +115,20 @@ export const bandOf = (seed: number, plan: Plan, parts: Parts, line: readonly Cu
       if (ms >= plan.noteMs * 2) band.low.push({ at, ms, semis, vel: 0.7 });
     }
   }
+
+  // THE AIR: the strings' own held chords leave no hole of more than a bar
+  const { tonic, fifth, third } = keyChord(s.key), pairs = [[tonic, fifth], [third ?? tonic, fifth]] as const;
+  const held = rest.pad.map((t) => [t.at, t.at + t.ms] as const).sort((a, b) => a[0] - b[0]), end = s.notes * plan.noteMs;
+  let free = s.index > 0 ? plan.noteMs : 0, turn = s.index;
+  const fill = (from: number, to: number): void => {
+    const span = to - from, n = Math.max(1, Math.round(span / (AIR.notes * plan.noteMs)));
+    if (span < plan.noteMs) return;
+    // (each breath begins before the last one has gone: the strings take over a second to arrive and to leave)
+    for (let i = 0; i < n; i++) for (const cls of pairs[turn++ % 2]!) rest.pad.push({ at: Math.max(0, from + (i * span) / n - AIR.early), ms: span / n + AIR.early, semis: airSemis(cls), vel: AIR.vel });
+  };
+  for (const [from, to] of held) { if (from > free) fill(free, from); free = Math.max(free, to); }
+  fill(free, end);
+  rest.pad.sort((a, b) => a.at - b.at);
   for (const list of Object.values(band)) list.sort((a, b) => a.at - b.at);
   return { band, parts: rest, form, cast };
 };

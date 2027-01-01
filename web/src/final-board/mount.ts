@@ -1,5 +1,5 @@
-// THE FINAL BOARD IS THE BOARD (2026-12-22, with the winning scene). The result card drew the
-// finished match as a flat diagram; after the land has filled the screen that read as a different game.
+// THE FINAL BOARD IS THE BOARD (2026-12-22). The result card drew the
+// finished match as a flat diagram; after a board with depth that read as a different game.
 // The same place now holds one still picture of the real board: both skins, the stones, the gold, the
 // homes, painted once by the painter the shared replay picture uses, and again only when the window it
 // lies in changes shape (a turned phone).
@@ -10,7 +10,8 @@ import './final-board.css';
 import type { Player, Terrain, Tile } from '../../../src/engine/index.js';
 import { SLAB } from '../ui/depth/data.js';
 import { DEPTH_ON } from '../ui/depth/pieces.js';
-import { winSceneOnRoute } from '../switches.js';
+import { measureAtRestWithin } from '../ui/at-rest.js';
+import { SETTLE, settle } from './settle.js';
 
 export type FinalPosition = { board: Record<string, Tile | null>; terrain: Record<string, Terrain>; coords: readonly string[]; me: Player };
 /** How long the place may stay empty before the diagram is shown after all. */
@@ -27,14 +28,15 @@ export const finalBoardArea = (w: number, h: number, unitW: number, unitH: numbe
 /** Where a painted board is on screen: its box, its own zero and the px of one board unit. */
 export type BoardPlace = { board: { x: number; y: number; w: number; h: number }; unit: { k: number; x: number; y: number }; /** It has been picked up from here: this one is not shown any more. */ taken: () => void };
 
-export function mountFinalBoard(position: () => FinalPosition | null) {
-  const on = (): boolean => DEPTH_ON && winSceneOnRoute();
+/** `table`: where the board of the match lies on screen now; null when it is not to be seen moving (Reduce motion, light effects). */
+export function mountFinalBoard(position: () => FinalPosition | null, table: () => BoardPlace['board'] | null = () => null) {
+  const on = (): boolean => DEPTH_ON;
   const painter = () => import('../replay/board-canvas.js');
   /** The picture on the card, and where the board lies in it (CSS px). */
   let shown: { canvas: HTMLCanvasElement } & Pick<BoardPlace, 'board' | 'unit'> | null = null;
   /** One painting of `p` at the size `host` has now; null when there is no room for it. */
-  const paint = (m: Awaited<ReturnType<typeof painter>>, host: HTMLElement, p: FinalPosition): typeof shown => {
-    const w = host.clientWidth, h = host.clientHeight;
+  const paint = (m: Awaited<ReturnType<typeof painter>>, host: HTMLElement, p: FinalPosition, size = 1): typeof shown => {
+    const w = host.clientWidth * size, h = host.clientHeight * size;
     if (w < 40 || h < 40) return null;
     const dpr = Math.min(2, window.devicePixelRatio || 1);
     const canvas = document.createElement('canvas');
@@ -77,19 +79,34 @@ export function mountFinalBoard(position: () => FinalPosition | null) {
     watches.set(host, seen);
     seen.observe(host);
   };
+  /** From the table into the card's window, if both can be seen. */
+  const fly = (m: Awaited<ReturnType<typeof painter>>, host: HTMLElement, p: FinalPosition, from: BoardPlace['board']): void => {
+    const canvas = shown?.canvas;
+    measureAtRestWithin(document.getElementById('gameover'), () => {
+      const to = place();
+      if (!canvas || !to || to.board.y < 0 || to.board.y + to.board.h > window.innerHeight) return;
+      const q = Math.min(SETTLE.most, from.w / to.board.w);
+      let copy = q > SETTLE.sharpFrom ? paint(m, host, p, q)?.canvas ?? null : null;
+      if (!copy) { copy = document.createElement('canvas'); copy.width = canvas.width; copy.height = canvas.height; copy.getContext('2d')?.drawImage(canvas, 0, 0); }
+      settle(from, to, canvas, copy);
+    });
+  };
+  /** Where the player sees the final board right now, or null when it is not on screen. */
+  const place = (): BoardPlace | null => {
+    const r = shown?.canvas.isConnected ? shown.canvas.getBoundingClientRect() : null;
+    if (!r || !shown || r.width < 40 || shown.canvas.parentElement?.dataset.land !== 'here') return null;
+    const { canvas, board: b, unit: u } = shown, q = r.width / (shown.canvas.clientWidth || r.width);
+    return { board: { x: r.x + b.x * q, y: r.y + b.y * q, w: b.w * q, h: b.h * q }, unit: { k: u.k * q, x: r.x + u.x * q, y: r.y + u.y * q }, taken: () => { canvas.style.visibility = 'hidden'; } };
+  };
   return {
     on,
     /** Where the player sees the final board right now, or null when it is not on screen. */
-    place(): BoardPlace | null {
-      const r = shown?.canvas.isConnected ? shown.canvas.getBoundingClientRect() : null;
-      if (!r || !shown || r.width < 40 || shown.canvas.parentElement?.dataset.land !== 'here') return null;
-      const { canvas, board: b, unit: u } = shown, q = r.width / (shown.canvas.clientWidth || r.width);
-      return { board: { x: r.x + b.x * q, y: r.y + b.y * q, w: b.w * q, h: b.h * q }, unit: { k: u.k * q, x: r.x + u.x * q, y: r.y + u.y * q }, taken: () => { canvas.style.visibility = 'hidden'; } };
-    },
-    /** Decode the pictures while the scene is on, so the card opens on a finished picture. */
+    place,
+    /** Decode the pictures while the match ends, so the card opens on a finished picture. */
     warm: (): void => { if (on()) void painter().then(async (m) => m.warmBoardPictures(await m.loadBoardArtUrls())).catch(() => undefined); },
-    /** Puts the real board over the diagram in `host`. True when it will (so the diagram plays no moment of its own). */
-    wear(host: HTMLElement): boolean {
+    /** `arrives`: the card is only now coming up, so the board on the table goes into it.
+     *  Puts the real board over the diagram in `host`. True when it will (so the diagram plays no moment of its own). */
+    wear(host: HTMLElement, arrives = false): boolean {
       const p = on() ? position() : null;
       const figure = host.querySelector('svg');
       if (!p || !figure) return false;
@@ -105,6 +122,8 @@ export function mountFinalBoard(position: () => FinalPosition | null) {
         shown = made;
         watch(host, made.canvas, () => paint(m, host, p));
         host.dataset.land = 'here';
+        const from = arrives ? table() : null;
+        if (from) fly(m, host, p, from);
       })().catch(() => undefined).finally(() => { clearTimeout(late); if (host.dataset.land === 'coming') delete host.dataset.land; });
       return true;
     },

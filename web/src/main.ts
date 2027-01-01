@@ -61,8 +61,8 @@ import { mountHomes } from './homes/mount.js';
 import { mountCalm } from './calm/mount.js';
 import { mountSurprises } from './surprises/mount.js';
 import { mountDescent } from './descent/mount.js';
-import { mountWinScene } from './win-scene/mount.js';
-import { mountFinalBoard } from './win-scene/final-board.js';
+import { mountFinalBoard } from './final-board/mount.js';
+import { boardOnScreen } from './final-board/settle.js';
 import { faSides } from './ui/forestAsh.js';
 import type { Thumb } from './logic/layout.js';
 import { mountInstallPrompt } from './logic/install.js';
@@ -446,13 +446,11 @@ const moments = mountMoments({ fx: () => board.fx, motion: () => motion(), timeS
 const homes = mountHomes({ home: (p) => board.homeEls[p], motion: () => motion(), timeScale: () => timeScale(), lively: () => settings.effects !== 'low', budget: particles });
 // Small natural things that happen by themselves, once, and rest (calm/).
 const calm = mountCalm({ wrap: () => $('board-wrap'), fx: () => board.fx, sides: faSides, at: (key) => boardWrapPoint(key), motion: () => (motionOn() ? motion() : 0), lively: () => settings.effects !== 'low', budget: particles });
-// A win fills the screen with my land before the result card (win-scene/).
 const surprises = mountSurprises({
   point: (key) => board.screenPoint(key), open: (x, y) => board.keyAtClient(x, y) === null, notes: (n) => music?.player.notes(n) ?? null,
   lively: () => motionOn() && motion() > 0 && settings.effects !== 'low', level: () => campaignLevel?.number ?? 0,
   busy: () => blitzMatch || !!openSheet || session?.sel.card != null, home: () => board.rootKey(HUMAN),
 });
-const winScene = mountWinScene({ svg: () => board.svg, sides: faSides, lively: () => motionOn() && motion() > 0 && settings.effects !== 'low', timeScale: () => timeScale(), begun: () => finalLand.warm() });
 // Face Down, against the computer (face-down/, /test only): its key in PLAY, the fights, the short rules.
 const faceDown = mountFaceDown({
   board, sound, caption, sparks, flyCard, randomSeed: () => randomSeed(), motion: () => (motionOn() ? motion() : 0), wait: (ms, my) => wait(ms, my),
@@ -461,8 +459,8 @@ const faceDown = mountFaceDown({
   savedMatch: () => savedClassic(), resumeMatch: () => continueClassic(), openAllRules: () => openAllRules(),
 });
 const position = () => (session ? { board: session.view.board, terrain: session.view.terrain, coords: board.cellKeys, me: HUMAN } : null);
-// The result card's final board is a picture of the real one (win-scene/final-board.ts).
-const finalLand = mountFinalBoard(position);
+// The result card's final board is a picture of the real one (final-board/mount.ts).
+const finalLand = mountFinalBoard(position, () => (motionOn() && motion() > 0 && settings.effects !== 'low' ? boardOnScreen(board.svg, board.cellKeys)?.board ?? null : null));
 // The menu's globe flies down onto the board and becomes it, and rises again after (descent/).
 mountDescent({
   game: $('game'), lively: () => motionOn() && motion() > 0 && settings.effects !== 'low',
@@ -649,8 +647,6 @@ let smartCockpit: ReturnType<typeof import('./player/smart-cockpit.js').mountSma
 let lessonBreath: ReturnType<typeof import('./player/lesson-breath.js').mountLessonBreath> | null = null;
 let outcomeLight: OutcomeLight | null = null;
 let guideMod: ReturnType<typeof import('./player/guide.js').mountGuide> | null = null;
-/** The in-game guide: "?" in the cockpit, the HOW TO PLAY label, the LED's pointer (player/how-to-guide.ts). */
-let turnGuide: import('./player/turn-guide.js').TurnGuide | null = null;
 /** The bulb that answers on the board (bulb/). */
 let bulb: import('./bulb/mount.js').Bulb | null = null;
 let thumbMod: { side: (w: number, h: number) => 'right' | 'left' | null; cockpit: () => 'left' | 'right'; tip: (t: string | null, thumbOn: boolean) => void } | null = null;
@@ -733,7 +729,6 @@ const { mountPlayerEnhancements } = mountEnhancements({
   busy: () => busy(),
   lessonActive: () => lessonActive(),
   myTurn: () => myTurn(),
-  onboardingActive: () => onboardingActive(),
   onTutorialBlocked: () => onTutorialBlocked(),
   placeLessonPlate: () => placeLessonPlate(),
   render: () => render(),
@@ -761,7 +756,6 @@ const { mountPlayerEnhancements } = mountEnhancements({
   get settings() { return settings; },
   get smartCockpit() { return smartCockpit; }, set smartCockpit(v) { smartCockpit = v; },
   get thumbMod() { return thumbMod; }, set thumbMod(v) { thumbMod = v; },
-  get turnGuide() { return turnGuide; }, set turnGuide(v) { turnGuide = v; },
   get bulb() { return bulb; }, set bulb(v) { bulb = v; },
   bulbMode: () => (document.documentElement.classList.contains('blitz-match') || !!ranked?.is(getOnlineMatchId()) ? 'off' : isOnlineDuel() || faceDown?.active() ? 'rules' : 'moves'),
   lessonScreen: () => lessonScreen(), lessonForBulb: () => lessonForBulb(), lessonRepaint: () => lessonRepaint(),
@@ -839,7 +833,6 @@ const {
   get thumbOverlap() { return thumbOverlap; }, set thumbOverlap(v) { thumbOverlap = v; },
   get trainingRewardDeal() { return trainingRewardDeal; }, set trainingRewardDeal(v) { trainingRewardDeal = v; },
   get trainingRewardTicketId() { return trainingRewardTicketId; }, set trainingRewardTicketId(v) { trainingRewardTicketId = v; },
-  get turnGuide() { return turnGuide; },
   get tutorialReplay() { return tutorialReplay; }, set tutorialReplay(v) { tutorialReplay = v; },
   get warmDiag() { return warmDiag; }, set warmDiag(v) { warmDiag = v; },
   get watching() { return watching; }, set watching(v) { watching = v; },
@@ -1315,7 +1308,7 @@ const {
   board, caption, cutFlash, drift, dust, fastForward, flash, flinch, floatCount, floatText, flourish,
   flyBack, flyCard, impact, impactDim, momentOf, motion, motionOn,
   oppDraw, oppThrow, paintDiscardTop: () => paintDiscardTop(), paintOnlineHudFromSession, posKey, quietAmbient,
-  releaseThrowSwell, render: () => render(), renderRevealTile: () => renderRevealTile(), ring, scar, settleStep, skinFeel, homes, calm, surprises, winScene, moments, sound, sparks, stream,
+  releaseThrowSwell, render: () => render(), renderRevealTile: () => renderRevealTile(), ring, scar, settleStep, skinFeel, homes, calm, surprises, cardShows: (won) => cardShows(won), moments, sound, sparks, stream,
   theirsDim, throwBoomerang, timeScale, wait,
   myTurn: () => myTurn(),
   oppSeat: () => oppSeat(),
@@ -1402,7 +1395,6 @@ const {
   get sideDockStale() { return sideDockStale; },
   get smartCockpit() { return smartCockpit; },
   get thumbLayout() { return thumbLayout; },
-  get turnGuide() { return turnGuide; },
   get bulb() { return bulb; },
   get turnWasMine() { return turnWasMine; }, set turnWasMine(v) { turnWasMine = v; },
   get watching() { return watching; },
@@ -1607,7 +1599,6 @@ const { settleSeedsForCard, presentResult } = mountResult({
   get seedRewardMessage() { return seedRewardMessage; }, set seedRewardMessage(v) { seedRewardMessage = v; },
   get sheetExit() { return sheetExit; }, set sheetExit(v) { sheetExit = v; },
   get sheetOpener() { return sheetOpener; }, set sheetOpener(v) { sheetOpener = v; },
-  get turnGuide() { return turnGuide; },
   get bulb() { return bulb; },
 });
 /** The RESULT window is up (the planet's paint loop is frozen while it is). */
@@ -1629,14 +1620,13 @@ let finishPayout: Promise<number | null> | null = null;
 let replayPlayer: ReplayHandle | null = null;
 
 const {
-  hideGameOver, prefetchFinishBalance, renderGameOver, rememberBalance, paintGoSeeds, setGoExtrasOpen,
+  cardShows, hideGameOver, prefetchFinishBalance, renderGameOver, rememberBalance, paintGoSeeds, setGoExtrasOpen,
   openFinishResult, closeFinishResult, openReplayForFinish, openPastReplay,
 } = mountFinish({
   ranked,
   unlocks,
   faceDown,
   animLog, board, busy, caption, currentMatchLabel, fastForward, flourish, lessonActive, look,
-  sceneUp: () => winScene.up(),
   motionOn, noteActivity, noteInstallFinished, PLATE_SCALE, presentResult, render, sound, syncVeil, theme,
   timeScale,
   cardWin: (card, won, cells) => { moments.cardWin(card, won, cells, settings.effects !== 'low'); },
@@ -2194,7 +2184,6 @@ mountOnlineBoot({
   get session() { return session; },
   get settings() { return settings; },
   get shownScores() { return shownScores; }, set shownScores(v) { shownScores = v; },
-  get turnGuide() { return turnGuide; },
   get tutorialReplay() { return tutorialReplay; }, set tutorialReplay(v) { tutorialReplay = v; },
 });
 

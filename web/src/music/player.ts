@@ -56,8 +56,9 @@ export const MUSIC = Object.freeze({
   nudgeIn: 0.012,
   nudgeHold: 0.12,
   nudgeOut: 0.25,
-  /** Another place: the old section leaves over this many seconds as the new one begins; and not again within `stay`. */
-  turnFade: 2.6,
+  /** Another place: the old section leaves over this many seconds while the new one arrives over `turnIn`; and not again within `stay`. */
+  turnFade: 2.2,
+  turnIn: 0.9,
   stay: 20,
   /** An answer: its level, how soon after the moment at the earliest, and how long until the next one. */
   answerLevel: 0.9,
@@ -172,13 +173,12 @@ export class MusicPlayer {
     this.place = place;
     const ctx = this.ctx, now = ctx?.currentTime ?? 0, playing = this.playing(now);
     if (!this.deps.band || !ctx || !this.running || !playing || now - this.turned < MUSIC.stay) return;
-    // the section after this one was written for the place that was left: it is let go, and written again
-    for (const [index, held] of this.alive) if (held.at > now) { this.alive.delete(index); held.source.stop(now); this.letGo(held); }
+    // The section after this one was written for the place that was left. It is written again, and kept until the new
+    // one is here: a slow phone needs seconds for that, and the music must not run out meanwhile (owner, 2027-01-01).
     this.run++;
     this.turned = now;
     this.turning = true;
-    this.due = null;
-    this.ask(Math.max(...this.alive.keys()) + 1);
+    this.ask([...this.alive].find(([, held]) => held === playing)![0] + 1);
   }
 
   /** The game had a good moment or a bad one, `after` seconds from now: the music says a few notes back, on the beat. */
@@ -290,9 +290,11 @@ export class MusicPlayer {
     source.buffer = buffer;
     const now = ctx.currentTime;
     const opening = this.alive.size === 0 && this.due === null;
-    const old = this.turning ? this.playing(now) : null;
+    const turn = this.turning, old = turn ? this.playing(now) : null;
     this.turning = false;
-    let at = this.due ?? now + MUSIC.lead;
+    // (what was waiting for the place that was left is let go now that there is something better)
+    if (turn) for (const [waiting, h] of this.alive) if (h.at > now) { this.alive.delete(waiting); h.source.stop(now); this.letGo(h); }
+    let at = turn ? now + MUSIC.lead : this.due ?? now + MUSIC.lead;
     if (opening) {
       // the music arrives slowly
       chain.level.gain.cancelScheduledValues(now);
@@ -310,6 +312,7 @@ export class MusicPlayer {
     this.due = at + reply.seconds;
     // (with the band a section can be asked to leave early: it has a gain of its own for that)
     const gain = this.deps.band ? ctx.createGain() : null;
+    if (gain && old) { gain.gain.setValueAtTime(0, at); gain.gain.linearRampToValueAtTime(1, at + MUSIC.turnIn); }
     if (gain) { source.connect(gain); gain.connect(chain.level); } else source.connect(chain.level);
     let answers: AudioBuffer | null = null;
     if (reply.answers) { answers = ctx.createBuffer(1, reply.answers.length, MUSIC.sampleRate); answers.copyToChannel(reply.answers as Float32Array<ArrayBuffer>, 0); }
@@ -320,7 +323,8 @@ export class MusicPlayer {
     this.alive.set(index, held);
     this.melody = [...this.melody.filter((t) => t > now && t < at), ...(reply.notes ?? []).map((ms) => at + ms / 1000)];
     this.next = index + 1;
-    if (opening) this.ask(index + 1);
+    // (asked for as the section before this one rings out; where that is gone already, now)
+    if (opening || (turn && !this.alive.has(index - 1))) this.ask(index + 1);
   }
 
   /** A section's tail has rung out: let it go, and have the one after next written. */

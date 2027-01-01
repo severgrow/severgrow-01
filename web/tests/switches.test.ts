@@ -8,10 +8,10 @@ import { describe, expect, it } from 'vitest';
 import * as switches from '../src/switches.js';
 import {
   BAND_LIVE, BULB_LIVE, CALM_LIVE, CARD_OBJECTS_LIVE, DEPTH_LIVE, DESCENT_LIVE, FACE_DOWN_LIVE, GRADUAL_MODES_LIVE, HAND_WINDOW_LIVE,
-  JUICE_PLUS_LIVE, MOMENTS_LIVE, MUSIC_LIVE, NEW_START_LIVE, RANKED_LIVE, SHORT_COURSE_LIVE, SKINS_LIVE, WIN_GLOBE_LIVE, WIN_SCENE_LIVE,
+  JUICE_PLUS_LIVE, MOMENTS_LIVE, MUSIC_LIVE, NEW_START_LIVE, RANKED_LIVE, SHORT_COURSE_LIVE, SKINS_LIVE,
   bandOnRoute, bulbOnRoute, calmOnRoute, cardObjectsOnRoute, depthOnRoute, descentOnRoute, faceDownOnRoute, gradualModesOnRoute,
   handWindowOnRoute, juicePlusOn, momentsOn, musicOnRoute, newStartOnRoute, onTestRoute, rankedOnRoute, readableMoves, shortCourseOnRoute,
-  skinsOnRoute, winGlobeOnRoute, winSceneOnRoute,
+  skinsOnRoute,
 } from '../src/switches.js';
 import { experimentalVisible } from '../src/experimental/mount.js';
 
@@ -70,7 +70,6 @@ describe('live since 2026-12-29', () => {
     ['the juice pass', JUICE_PLUS_LIVE, juicePlusOn],
     ['the rebuilt big moments', MOMENTS_LIVE, momentsOn],
     ['the board with depth', DEPTH_LIVE, depthOnRoute],
-    ['winning as a scene', WIN_SCENE_LIVE, winSceneOnRoute],
     ['the Planet that becomes the board', DESCENT_LIVE, descentOnRoute],
     ['cards as real objects', CARD_OBJECTS_LIVE, cardObjectsOnRoute],
     ['the calm table', CALM_LIVE, calmOnRoute],
@@ -90,7 +89,6 @@ describe('live since 2027-01-01', () => {
     ['the guided first games', NEW_START_LIVE, newStartOnRoute],
     ['the bulb and two keys', BULB_LIVE, bulbOnRoute],
     ['the band', BAND_LIVE, bandOnRoute],
-    ['the win that lands on the Planet', WIN_GLOBE_LIVE, winGlobeOnRoute],
   ] as const)('%s: the same at both addresses', (_name, live, on) => {
     expect(live, 'the one switch: false takes it back to /test').toBe(true);
     expect(['/', '/index.html', '/test/'].map((p) => on(p))).toEqual([true, true, true]);
@@ -112,7 +110,7 @@ it('there is no switch this file does not know', () => {
   const on = Object.entries(switches).filter(([name]) => name.endsWith('_LIVE'));
   expect(on.filter(([, live]) => live).map(([name]) => name).sort()).toEqual([
     'BAND_LIVE', 'BULB_LIVE', 'CALM_LIVE', 'CARD_OBJECTS_LIVE', 'DEPTH_LIVE', 'DESCENT_LIVE', 'GRADUAL_MODES_LIVE', 'HAND_WINDOW_LIVE', 'JUICE_PLUS_LIVE',
-    'MOMENTS_LIVE', 'MUSIC_LIVE', 'NEW_START_LIVE', 'SHORT_COURSE_LIVE', 'SKINS_LIVE', 'WIN_GLOBE_LIVE', 'WIN_SCENE_LIVE',
+    'MOMENTS_LIVE', 'MUSIC_LIVE', 'NEW_START_LIVE', 'SHORT_COURSE_LIVE', 'SKINS_LIVE', 
   ]);
   expect(on.filter(([, live]) => !live).map(([name]) => name).sort()).toEqual(['FACE_DOWN_LIVE', 'RANKED_LIVE']);
 });

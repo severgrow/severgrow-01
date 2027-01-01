@@ -107,6 +107,8 @@ export type PlanetInput = GroundInput & { selected: string | null; home: string 
 export type PlanetHooks = {
   /** Behind the menu, straight after a match: where on screen the globe rises from, and who rides with it (descent/pad.ts). */
   rise?: () => Rise | null;
+  /** In a window: the tile that has just been laid where my land will stand. The globe opens there, still, and comes up under it. */
+  met?: Rise;
   /** A tap chose a known tile (its flat id) or empty space/unknown ground (null). */
   onTile: (id: string | null) => void;
   label: string;
@@ -658,6 +660,15 @@ export const mountPlanet = (stage: HTMLElement, hooks: PlanetHooks) => {
     // the tiles are flat side up ... they be like in the provided art"): the same landing roll a
     // flight ends on, applied at once instead of flown to.
     if (!motion()) { roll = landingRoll(target); q = levelled(target); zoom = targetZoom = open; frameNow = frameTarget(); cropNow = cropTarget(); light = 1; posed = true; ask(); return; }
+    if (hooks.met) {
+      const ride = hooks.met;
+      roll = landingRoll(target); q = levelled(target); zoom = targetZoom = open; frameNow = frameTarget(); cropNow = cropTarget(); light = 1; posed = true;
+      flight = { from: q, to: q, zoomFrom: open, zoomTo: open, elapsed: -Math.max(0, ride.wait()), ms: 120, ease: easeInOut, t: 0 };
+      rising = { ride, flight, held: 0 };
+      lastFrame = 0;
+      ask();
+      return;
+    }
     // FROM WHEREVER IT IS, down to your biggest land (owner, 2026-11-04). Opened from the menu the
     // planet is already on screen, turned however far its slow spin took it: the flight starts from
     // that exact pose, size and frame, so the first frame is the menu's last. Opened elsewhere (the

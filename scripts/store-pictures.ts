@@ -121,7 +121,7 @@ const SHOTS: Record<string, (size: readonly [number, number, number]) => Promise
   '5-win': async (size) => {
     const p = await inMatch(size, last, 'forest', 'ash');
     await p.evaluate((move) => (window as unknown as { __severgrow: { playFor(a: unknown, who: number): void } }).__severgrow.playFor(move, 0), winning);
-    await p.waitForFunction("document.documentElement.classList.contains('win-scene-up')");
+    await p.waitForFunction("!document.querySelector('#gameover').hidden");
     await p.waitForTimeout(Number(process.env.WIN_MS ?? 3200));
     return p;
   },

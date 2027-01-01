@@ -678,7 +678,7 @@ Player-facing punctuation: use a plain hyphen, never an em dash. Preserve text s
 - **Thickness** is the cut edge of the card, under it, in the card's own cream. **Bow** is light only:
   it falls away to both sides of the face, a little more on a picked card. No shape is bent.
 - **Foil** is the printed ink (a mask of the card's own picture), under the one lamp. The light lies on
-  the middle of the hand and follows a tilt, a mouse or a finger; at rest it is still. It never lies on
+  the middle of the hand and follows a mouse or a finger; at rest it is still. It never lies on
   a card in shade.
 - An iPhone is asked for its motion sensor only from the switch in Settings.
 
@@ -695,7 +695,7 @@ screen look organic natural alive but calm", "the black thin frames around tiles
 - **The hand opens for a picked card**: its two neighbours give way 5px, nobody else moves.
 - **Small life, never a loop** (`calm/`): each touch of life happens once, because a turn began or a
   heavy blow landed, shares the 60-particle budget, and rests. Off with Reduce motion or low effects.
-- **The final board is the board** (`win-scene/final-board.ts`): the result card shows one still picture
+- **The final board is the board** (`final-board/mount.ts`): the result card shows one still picture
   of the real land. The diagram stays under it for screen readers, and is what shows if a picture fails.
 - **A lit tile always plays.** If a tile is lit, the first tap on it does what it says, whatever card is
   lifted (`app/bloom-paint.ts`; `web/e2e/blast-input.ts` keeps it).

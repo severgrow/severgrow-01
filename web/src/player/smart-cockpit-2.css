@@ -199,9 +199,11 @@ html.futa04-information[data-layout='side'][data-quad='1'][data-step='draw'] .do
    bloom icon in middle ... margins on sides could be micro"). The row runs to 4 px from both edges, as the board does. Under
    375 px, and on a phone on its side, the keys, the display and the piles are drawn smaller (--key-inset); a key still
    answers a touch over its full 44 px, so the keys' touch areas meet. */
-html.futa04-information:is([data-thumb],[data-layout='side']:not([data-quad='1'])) .dock > #futa04-box { padding-inline:4px; column-gap:4px; }
+html.futa04-information[data-thumb] .dock > #futa04-box,
+html.futa04-information[data-layout='side']:not([data-quad='1']) .dock > #futa04-box { padding-inline:4px; column-gap:4px; }
 html.futa04-information[data-thumb] .dock > #futa04-box { left:0; width:100%; }
-html.futa04-information:is([data-thumb],[data-layout='side']:not([data-quad='1']))[data-step='draw'] .dock > #futa04-box { --box-piles:calc(2.2532 * var(--box-pile) + 22.3px); }
+html.futa04-information[data-thumb][data-step='draw'] .dock > #futa04-box,
+html.futa04-information[data-layout='side']:not([data-quad='1'])[data-step='draw'] .dock > #futa04-box { --box-piles:calc(2.2532 * var(--box-pile) + 22.3px); }
 html.futa04-information .dock #futa04-box :is(#futa04-actions > .hand-slot,#smart-led)::before { inset:var(--key-inset,0px); }
 html.futa04-information .dock #futa04-box > #smart-panel > #smart-context::before { inset:calc(2.5px + var(--key-inset,0px)); }
 html.futa04-information:not([data-quad='1']) .dock #futa04-box .pile-card {

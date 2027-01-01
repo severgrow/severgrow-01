@@ -1,6 +1,8 @@
-// THE SHORT COURSE, as a new player meets it (owner, 2026-12-27; live since 2026-12-29): an empty phone, PLAY goes straight
-// into game 1, and nothing but taps on what is lit wins games 1 and 2. Game 3 is a real match. Then the menu
-// has grown: Practice and Play online are there, the Planet is not yet. Real taps, no shortcuts, both engines.
+// THE FIRST THREE GAMES IN A ROW, as a new player at the live address meets them (owner, 2026-12-27 and 2026-12-31; live since
+// 2027-01-01): an empty phone, PLAY goes straight into game 1, nothing but taps on what is lit wins game after game, no
+// window ever opens, each card leads to the next. Then the menu has grown: Practice is open, Play online is there and shut,
+// the Planet is not there yet. Real taps, no shortcuts, both engines. (first-games.ts looks at each game closely. Until
+// 2027-01-01 this played the worded course: 20 sentences in a box, Play online open after game 3.)
 //   FUTA_DIST=… node --import tsx web/e2e/short-course.ts        (PW_ENGINE=webkit for the iPhone engine)
 import assert from 'node:assert/strict';
 import { mkdirSync } from 'node:fs';
@@ -53,34 +55,26 @@ const tapLit = async (p: Page, lit: Lit): Promise<boolean> => {
 /** What a tap plays. Anything else that is lit is only being shown. */
 const PLAYS = ['deck', 'discard', 'hex', 'hexes', 'card', 'bloom', 'end'];
 
-const playGame = async (level: number): Promise<{ said: string[]; taps: number; result: any }> => {
+const playGame = async (level: number): Promise<{ said: string[]; steps: string[]; taps: number; result: any }> => {
   await page.waitForFunction((l) => (window as any).__severgrow?.lesson?.()?.level === l && (window as any).__severgrow.state()?.phase !== 'GAME_OVER'
     // The game opens on a sentence; the who-starts ceremony (game 3) holds everything until then.
     && (!!(window as any).__severgrow.lesson().beat), level, { timeout: 20_000 });
-  const said: string[] = [];
+  const from = await page.evaluate(() => (window as any).__said.length as number), lines = (): Promise<string[]> => page.evaluate((i) => (window as any).__said.slice(i), from);
+  const steps: string[] = [];
   let taps = 0; let shots = 0; let quietSince = 0;
   for (const until = Date.now() + 75_000; Date.now() < until;) {
     const s = await look();
-    if (s.phase === 'GAME_OVER') return { said, taps, result: s.result };
+    if (s.phase === 'GAME_OVER') return { said: await lines(), steps, taps, result: s.result };
     if (s.stage || !s.settled || s.busy || s.actor !== 0) { await page.waitForTimeout(60); quietSince = 0; continue; }
-    if (s.beat?.explain) {
-      if (!said.includes(s.beat.line)) {
-        said.push(s.beat.line);
-        await page.waitForTimeout(450);
-        if (process.env.SHOTS) await shot(`g${level}-${++shots}`);
-        assert.ok((await look()).plate.startsWith(s.beat.line), `the box says what the lesson says (${s.beat.id})`);
-        continue;
-      }
-      // Something to play is lit: the tap that reads it plays it. Otherwise the sentence is read first.
-      if (s.explainAge < 3100 && !PLAYS.includes(s.beat.lit.t)) { await page.waitForTimeout(100); continue; }
-    }
+    assert.equal(s.plate, '', `game ${level}: no window over the game`);
     if (s.beat && PLAYS.includes(s.beat.lit.t)) {
-      quietSince = 0; taps++;
+      quietSince = 0; taps++; if (steps.at(-1) !== s.beat.id) steps.push(s.beat.id);
+      if (process.env.SHOTS) await shot(`g${level}-${++shots}`);
+      await page.waitForTimeout(450);
       await tapLit(page, s.beat.lit);
       await page.waitForTimeout(220);
       continue;
     }
-    if (s.beat?.explain) { taps++; await page.touchscreen.tap(width / 2, height * 0.3); await page.waitForTimeout(200); continue; }
     // Silent: the player's own move. A beginner plays what they were shown; the lesson knows what that is.
     quietSince ||= Date.now();
     if (Date.now() - quietSince < 500) { await page.waitForTimeout(80); continue; }
@@ -110,6 +104,10 @@ const waitCard = async () => {
 };
 const text = (id: string) => page.evaluate((x) => { const e = document.getElementById(x); return e && !e.hidden ? e.innerText.replace(/\s+/g, ' ').trim() : ''; }, id);
 
+await page.addInitScript(() => {
+  const w = window as unknown as { __said: string[] }; w.__said = [];
+  new MutationObserver((list) => { for (const m of list) for (const e of m.addedNodes) if (e instanceof HTMLElement && e.classList.contains('first-words')) w.__said.push(e.textContent ?? ''); }).observe(document, { childList: true, subtree: true });
+});
 await page.goto(`${fixture.origin}/`);
 await page.waitForFunction('window.__severgrow?.ready()');
 await page.waitForTimeout(400);
@@ -129,17 +127,16 @@ await page.tap('#go-rematch');
 const two = await playGame(2);
 check(two.result.winner === 0 && two.result.reason === 'deck_exhaustion', `game 2: won on points, ${two.result.scores.join('-')} (${two.taps} taps, ${two.said.length} sentences)`);
 console.log(two.said.map((l) => `        "${l}"`).join('\n'));
-check(two.said.some((l) => /make a Bloom/.test(l)) && two.said.some((l) => /A Bomb clears/.test(l)) && two.said.some((l) => /Gold/.test(l)), 'it taught gold, the Bloom and the Bomb');
+check(one.steps.some((x) => /bloom/.test(x)) && two.said.some((l) => /gold/i.test(l)) && two.steps.some((x) => /bomb/.test(x)), `they had the player do a Bloom, take gold and throw a Bomb (${[...one.steps, '|', ...two.steps].join(' ')})`);
 await waitCard(); await shot('card-2');
 await page.tap('#go-rematch');
 const three = await playGame(3);
 check(three.result.winner === 0, `game 3: a real match, won (${three.said.length} sentences)`);
-check(/^You are ready now/.test(three.said[0] ?? ''), 'it opens with the send-off');
 console.log(three.said.map((l) => `        "${l}"`).join('\n'));
-check(!three.said.some((l) => /make a Bloom|A Bomb clears/.test(l)), 'nothing already done is explained again');
+check(new Set([...one.said, ...two.said, ...three.said]).size === one.said.length + two.said.length + three.said.length, 'no line is ever said twice');
 await waitCard(); await shot('card-3');
 check(/you can play/i.test(await text('go-title')), `game 3's card: ${await text('go-title')}`);
-check(/^practice and play online are open\.$/i.test(await text('go-sub')), `and says what opened: ${await text('go-sub')}`);
+check(/^practice is open\.$/i.test(await text('go-sub')), `and says what opened: ${await text('go-sub')}`);
 await page.tap('#go-menu');
 await page.waitForTimeout(900);
 await shot('menu-after-3');
@@ -148,11 +145,15 @@ await page.waitForTimeout(900);
 await shot('play-after-3');
 check(await shown('play-menu'), 'PLAY is a menu now');
 check(await shown('menu-campaign') && await shown('menu-new') && await shown('menu-online'), 'with the level, Practice and Play online');
+const door = (id: string) => page.evaluate((x) => document.getElementById(x)!.getAttribute('aria-disabled') === 'true', id);
+check(!(await door('menu-new')) && await door('menu-online'), 'Practice is open, Play online still shut');
+await page.tap('#menu-online', { force: true }); await page.waitForTimeout(500);
+check(/finish level 10/i.test(await text('menu-online')), 'and its key says what opens it');
 check(!(await shown('menu-face-down')) && !(await shown('menu-experimental')), 'and nothing that has not opened yet');
-check(!(await shown('play-readout')) && !/planet|face down|ranked|opens/i.test(await text('play-actions')), 'and not a word about what comes later');
+check(!(await shown('play-readout')) && !/planet|face down|ranked/i.test(await text('play-actions')), 'and not a word about anything else that comes later');
 await page.reload(); await page.waitForFunction('window.__severgrow?.ready()');
 await page.tap('#menu-play'); await page.waitForTimeout(700);
-check(await shown('menu-online'), 'and it is all still there after a reload');
+check(await shown('menu-new') && !(await door('menu-new')) && await door('menu-online'), 'and it is all the same after a reload');
 assert.deepEqual(errors, [], 'no page errors');
 console.log(`short-course ${WEBKIT ? 'webkit' : 'chromium'}: ${n} checks pass`);
 await browser.close();

@@ -1,6 +1,6 @@
-// Where the real final board goes in the result card's window (win-scene/final-board.ts).
+// Where the real final board goes in the result card's window (final-board/mount.ts).
 import { describe, expect, it } from 'vitest';
-import { finalBoardArea } from '../src/win-scene/final-board.js';
+import { finalBoardArea } from '../src/final-board/mount.js';
 
 describe('the final board in its window', () => {
   const W = 330, H = 360; // about the classic board, in its own units

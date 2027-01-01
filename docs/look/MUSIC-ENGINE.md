@@ -220,11 +220,16 @@ it the score is what it was, sample for sample.
 | A tune to remember | Each sitting makes one theme of four or five notes. It returns plain, higher, upside down, backwards, slower or shortened, always inside the key of the moment. | `src/music/theme.ts` |
 | The record | Dust only. The pops and the scratch that came round every 1.8 s were a beat too. | `src/music/vinyl.ts` |
 
+**No holes** (owner, 2027-01-01: "Music sometimes stops for long time"). It did: where the walk stayed away or played only the
+bars, up to twelve seconds held next to nothing. Wherever no chord is held for a bar or more, the strings now hold two notes of
+the key, far back, each breath begun 0.7 s before the last one has gone (`AIR`, `src/music/band.ts`). Measured since: no
+near-silence of 1.5 s or longer in any section rendered (`tests/music/band.test.ts` keeps it), at the same cost to play.
+
 **It belongs to the game.**
 
 | What | How | Where |
 | --- | --- | --- |
-| It knows where you are | The menu sings, a match leaves room, Blitz moves, the Planet is wide and slow. Arriving somewhere starts a new chapter on the next beat, over 2.6 s, at most every 20 s. | `src/music/place.ts`, `to()` in `web/src/music/player.ts` |
+| It knows where you are | The menu sings, a match leaves room, Blitz moves, the Planet is wide and slow. Arriving somewhere starts a new chapter on the next beat: the new one is there in 0.9 s while the old one leaves over 2.2 s (2.6 s both until 2027-01-01), at most every 20 s. The old music plays on until the new section is written, however slow the phone. | `src/music/place.ts`, `to()` in `web/src/music/player.ts` |
 | Your taps are notes of it | The music visits three neighbouring keys; the game's taps move one semitone where they must, so a card landing is a note of the chord ringing. | `followSemis`, `follow` in `web/src/ui/recorded.ts` |
 | It answers | After a Bloom, a Bomb, a Blast, a Huge Cut or a new lead: three or four rising notes on the beat. When your tiles are cut, or the moment is the opponent's: falling. At most one in 14 s. | `answerOf`, `ANSWERS` in `web/src/ui/sound.ts` |
 | It ducks its head | A Bomb, a Blast or a Huge Cut closes the music to its lowest notes for a moment, then it opens again. | `swallow()` |

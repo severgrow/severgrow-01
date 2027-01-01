@@ -94,7 +94,6 @@ export type OnlineBootHooks = {
   readonly tearDownOnlineDuel: () => void;
   readonly theirsDim: { begin(): void; clear(): void; readonly active: boolean; };
   readonly theme: () => Theme;
-  readonly turnGuide: import('../player/turn-guide.js').TurnGuide | null;
   tutorialReplay: boolean;
 };
 
@@ -173,8 +172,6 @@ export function mountOnlineBoot(app: OnlineBootHooks) {
       openDuel: ({ matchId, token, view: player, liveJoin }) => {
         const api = duelApiUrl();
         if (!api) return;
-        // A fresh duel counts as one of the player's games for the guide (reopening one does not).
-        if (player.revision <= 2 && !player.events?.length) app.turnGuide?.reset();
         leaveOnline();
         // An online duel is never a training tier: its finish must not write a carry-over.
         app.gameDifficulty = null;

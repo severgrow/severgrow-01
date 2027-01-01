@@ -11,11 +11,10 @@ import type { Action, State } from '../../../src/engine/index.js';
 import type { Beat } from '../lessons/lessons.js';
 import type { Cut } from '../player/glass-surface.js';
 import { outlineOf, outlinePath } from '../player/outline.js';
-import { litTarget } from '../lessons/lesson-view.js';
 import { TIP, cardPicture, handPicture } from './dots.js';
 import { gestureFor, goesTo, handSize, handWait } from './plan.js';
 import type { Gesture } from './plan.js';
-import { mountSay, sayPlace } from './say.js';
+import { handAt, mountSay, sayPlace } from './say.js';
 import type { Words } from './words.js';
 
 export type FirstGamesHooks = {
@@ -31,6 +30,8 @@ export type FirstGamesHooks = {
 export type Light = 'mine' | 'settle' | 'theirs' | 'free' | 'hint';
 export type FirstGames = ReturnType<typeof mountFirstGames>;
 
+/** #hand's own place, px above its row (styles/24-symmetric-dock-and-menus.css). */
+const HAND_RESTS = 4;
 const SVG = 'http://www.w3.org/2000/svg';
 type P = { x: number; y: number };
 
@@ -261,22 +262,21 @@ export function mountFirstGames(h: FirstGamesHooks) {
     settled = window.setTimeout(() => { say.settle(); if (!lights!.hasAttribute('hidden')) halfLight(); }, 420);
   };
 
-  /** Tiles that are somebody's, and the ones the step is about: no line lies on them. */
-  let owned: readonly string[] = [], aimed: readonly string[] = [];
   const say = mountSay({
     game: h.game, lively: h.lively,
-    place: (now) => {
-      const box = (q: string): DOMRect | undefined => { const r = document.querySelector(q)?.getBoundingClientRect(); return r?.width ? r : undefined; };
-      const wrap = box('#board-wrap');
-      if (!wrap) return null;
-      const menu = box('#hud-menu'), brand = box('#hud-brand'), led = box('#smart-led'), deck = box('#deck'), pile = box('#discard');
-      const fan = [...document.querySelectorAll('#hand .card')].map((e) => e.getBoundingClientRect()), hand = fan.length ? { left: Math.min(...fan.map((r) => r.left)), right: Math.max(...fan.map((r) => r.right)), top: Math.min(...fan.map((r) => r.top)), bottom: Math.max(...fan.map((r) => r.bottom)) } : undefined;
-      const drawn = ['#board .hex-cell > path.hex', '#board .lm-volcano'].flatMap((q) => [...document.querySelectorAll(q)].map((e) => e.getBoundingClientRect()));
-      if (!drawn.length) return null;
-      const top = Math.min(...drawn.map((r) => r.top)), edge = Math.max(...drawn.map((r) => r.right));
-      const taken = [...owned.map((k) => `#board .hex-cell[data-key="${k}"] > path.hex`), ...half.map((q) => (q.startsWith('#board') ? `${q} > path.hex` : q)), ...aimed, '#board .lm-tree', '#board .lm-volcano']
-        .flatMap((q) => [...document.querySelectorAll(q)].map((e) => e.getBoundingClientRect())).filter((r) => r.width > 0);
-      return sayPlace({ screen: { w: innerWidth, h: innerHeight }, wrap, edge, menu, brand, led, deck, pile, hand, key: box('#smart-bloom-button'), top, taken, now });
+    moved: () => { if (aim) follow(); },
+    place: (height) => {
+      const boxes = (q: string): DOMRect[] => [...document.querySelectorAll(q)].map((e) => e.getBoundingClientRect()).filter((r) => r.width > 0), box = (q: string): DOMRect | undefined => boxes(q)[0];
+      const led = box('#smart-led'), tiles = boxes('#board .hex-cell > path.hex');
+      const row = document.getElementById('hand'), cards = [...document.querySelectorAll<HTMLElement>('#hand .card')];
+      if (!led || !row || !tiles.length || !cards.length) return null;
+      // the cards where they rest: without the step down they may be taking right now
+      const stepped = (parseFloat(getComputedStyle(row).translate.split(' ')[1] ?? '0') || 0) + HAND_RESTS, r = row.getBoundingClientRect();
+      const hand = handAt({ x: r.left, y: r.top - stepped, k: r.width / (row.offsetWidth || r.width) },
+        cards.map((c) => ({ left: c.offsetLeft, top: c.offsetTop, width: c.offsetWidth, height: c.offsetHeight, rot: parseFloat(c.style.getPropertyValue('--rot')) || 0 })));
+      const low = Math.max(...boxes('#deck .pile-count, #discard .pile-count, #futa04-actions button, #smart-led, #smart-bloom-button').map((r) => r.bottom).filter((y) => y < hand.bottom));
+      const edge = Math.max(...tiles.map((r) => r.right));
+      return sayPlace({ screen: { w: innerWidth, h: innerHeight }, edge, beside: led.left >= edge, hand, row: low, height });
     },
   });
 
@@ -290,8 +290,6 @@ export function mountFirstGames(h: FirstGamesHooks) {
       layer!.hidden = false;
       half = o.half ?? (o.beat ? goesTo(o.beat.lit, o.move) : []);
       homes = o.light !== 'hint';
-      owned = Object.entries(o.state.board).filter(([, t]) => t).map(([k]) => k);
-      aimed = o.beat ? litTarget(o.beat.lit, ['', '']).selectors.filter((q) => q.startsWith('#board')).map((q) => `${q} > path.hex`) : [];
       dim(o.light);
       const text = [o.say, o.beat?.say].filter(Boolean).join(' ');
       if (said!.textContent !== text) said!.textContent = text;

@@ -1,4 +1,4 @@
-/* The real board in the result card's window (win-scene/final-board.ts): one still picture over the
+/* The real board in the result card's window (final-board/mount.ts): one still picture over the
    diagram, which stays for screen readers. It arrives once, by opacity alone. */
 [data-land] { position: relative; }
 .go-boardview-board[data-land] { position: absolute; }
@@ -9,3 +9,8 @@
 @keyframes final-land-in { from { opacity: 0; } }
 html.reduce-motion .final-land { animation: none; }
 @media (prefers-reduced-motion: reduce) { .final-land { animation: none; } }
+/* On its way from the table into the card (settle.ts): over everything, hearing nothing. */
+.board-settles { position: fixed; inset: 0; z-index: 13; pointer-events: none; overflow: hidden; }
+.board-settles canvas { position: absolute; transform-origin: 0 0; will-change: transform; }
+/* There is one board: while the card holds it, the table is empty. */
+html[data-board-settles] #board-wrap { visibility: hidden; }

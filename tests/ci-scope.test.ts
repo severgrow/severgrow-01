@@ -199,7 +199,8 @@ describe('the workflows use it', () => {
     // 62 since 2026-12-24: the end of a match on a plane (owner's report), both engines.
     // 64 since 2026-12-27: Face Down against the computer, both engines.
     // 66 since 2026-12-27: the new player's three games, both engines.
-    // 72 since 2026-12-31: the smart bulb, both engines. 74 since 2027-01-01: the light fits its card, both engines.
+    // 72 since 2026-12-31: the smart bulb, both engines. 74 since 2027-01-01: the light fits its card, both engines;
+    // 73 the same day: `turn-guide` went with the round key's "?", which the bulb replaced (`bulb` covers it).
     // 70 since 2026-12-31: the first three games without words, both engines.
     // 68 since 2026-12-27: ranked, two real players, both engines.
     // 58 since 2026-12-24: wander joined (random walks over the whole game).
@@ -209,11 +210,11 @@ describe('the workflows use it', () => {
     // 55 since 2026-12-22: menu-family and menu-family-ios joined (one key column, one title size).
     // 53 since 2026-12-22: card-objects and card-objects-ios joined (solid cards, foil that follows a tilt).
     // 51 since 2026-12-22: descent and descent-ios joined (the globe lands on the board).
-    // 49 since 2026-12-22: win-scene and win-scene-ios joined (the winner's land over the whole screen).
+    // 49 since 2026-12-22: win-scene and win-scene-ios joined (win-finish since 2027-01-01: where a finished board goes).
     // 47 since 2026-12-22: depth-board and depth-board-ios joined (the board with depth, /test only).
     // 45 since 2026-12-20: doorways and doorways-ios joined (a surface grows out of the key that
     // opened it, measured in both engines).
-    expect(job(ci, 'browser').match(/- \{ suite: /g)?.length).toBe(74);
+    expect(job(ci, 'browser').match(/- \{ suite: /g)?.length).toBe(73);
     // 22 since 2026-12-05: tap-budget joined (redraws and page changes per tap, performance pass).
     // 23 since 2026-12-14: online-no-answer joined (no online key is silent when the server fails).
     expect(job(ci, 'browser-release').match(/- \{ suite: /g)?.length).toBe(23);

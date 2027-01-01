@@ -137,3 +137,7 @@ export const focusCell = (claims: readonly Claim[], me: string | null): string |
  * territory".
  */
 export const homeTile = (claims: readonly Claim[], me: string | null): string => focusCell(claims, me) ?? '0,0';
+
+/** The player's own tile, or null while nothing on the Planet is theirs: a finished board goes home only to land they have. */
+export const ownTile = (claims: readonly Claim[], me: string | null): string | null =>
+  me && claims.some((c) => c.ownerId === me) ? focusCell(claims, me) : null;

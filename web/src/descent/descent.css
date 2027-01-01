@@ -14,6 +14,8 @@
 
 /* On the way out: under the menu's words and keys, over the globe that rises. */
 .home-fold { position: fixed; inset: 0; z-index: 1; pointer-events: none; overflow: hidden; }
+/* ...or over the result card, into my land on the Planet there. */
+.home-fold.on-card { z-index: 13; }
 .home-fold > canvas { position: absolute; display: block; }
 .home-fold.is-leaving { opacity: 0; transition: opacity 180ms ease-out; }
 html[data-home-fold='folding'] :is(#menu #terrarium, #menu #logo, #menu .title, #menu-beta),

@@ -1355,8 +1355,6 @@ export const SETTINGS = Object.freeze({
   music: 'Music',
   vibration: 'Vibration',
   vibrationOff: 'Vibration (not available on this phone)',
-  /** iPhone only: it asks the phone for its motion sensor (web/src/card-objects/tilt-switch.ts). */
-  tilt: 'Tilt to light the cards',
   sfxVolume: 'Effects volume',
   soundVolume: 'Sound volume',
   musicVolume: 'Music volume',
@@ -2063,7 +2061,7 @@ export const FIRST_WORDS = Object.freeze({
   extra: 'A Bloom is extra, you can still grow',
   // game 3
   rock: 'Nothing grows on rock',
-  strong: 'A higher card makes your tile stronger',
+  strong: 'A higher card makes it stronger',
   pile: 'You can take the card they threw',
   row: '5, 6, 7 of one kind Bloom too',
   blast: 'Two Bombs make a Blast',

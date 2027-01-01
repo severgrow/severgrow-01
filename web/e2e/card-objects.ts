@@ -1,8 +1,8 @@
-// CARDS AS REAL OBJECTS, IN THE REAL GAME (owner, 2026-12-22: "They get thickness, bend and foil that
-// catches the light as you tilt the phone"): a card never turns see-through (my turn, a card
-// picked, the long wait, the opponent's turn); the foil lies on the ink and follows a tilt and a finger,
-// and rests when they do; a trembling hand and Reduce motion move nothing; an iPhone is
-// asked only from the switch in Settings.
+// CARDS AS REAL OBJECTS, IN THE REAL GAME (owner, 2026-12-22: "They get thickness, bend and foil"): a card
+// never turns see-through (my turn, a card picked, the long wait, the opponent's turn); the foil lies on the
+// ink, follows a mouse or a finger over the hand and goes back when they leave; Reduce motion moves nothing.
+// The motion sensor went on 2027-01-01 (owner: "silly - I'd say remove"): turning the phone does nothing,
+// nobody is asked for it, and Settings has no row for it.
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright-core';
 import { launchIphoneEngine } from './helpers/iphone-engine.js';
@@ -89,37 +89,40 @@ const solid = async (width: number, height: number) => {
   assert.deepEqual(errors, []);
   await context.close();
 };
+/** A pointer over the hand, at this share of its width (null: it leaves). */
+const over = (page: P, share: number | null) => page.evaluate((share) => new Promise<void>((done) => {
+  const hand = document.getElementById('hand')!, r = hand.getBoundingClientRect();
+  const say = (type: string, x: number) => hand.dispatchEvent(new PointerEvent(type, { clientX: x, clientY: r.top + r.height / 2, pointerType: 'mouse' }));
+  if (share === null) say('pointerleave', 0);
+  else { say('pointerenter', r.left + r.width * share); say('pointermove', r.left + r.width * share); }
+  requestAnimationFrame(() => requestAnimationFrame(() => done()));
+}), share);
 const light = async () => {
   const { context, page, errors } = await open('/');
   await play(page);
   const rest = await foil(page);
   assert.ok(rest.length >= 5 && rest.every((v, i) => i === 0 || v >= rest[i - 1]!) && rest.at(-1)! - rest[0]! > 30, `the light lies across the hand: ${rest}`);
   assert.ok(await page.evaluate(() => { const s = getComputedStyle(document.querySelector('#hand .card-foil')!); return /url\(/.test(s.maskImage || s.getPropertyValue('-webkit-mask-image')); }), 'on the ink only');
-  await turn(page, 2); await turn(page, 2.8, 4); await turn(page, 1.4, 4);
-  assert.deepEqual(await foil(page), rest, 'a trembling hand moves nothing');
-  await turn(page, 14);
-  const right = await foil(page);
-  assert.ok(right.reduce((a, b) => a + b) > rest.reduce((a, b) => a + b) + 60, `a tilt carries it: ${rest} -> ${right}`);
+  await over(page, .05);
+  const moved = await foil(page);
+  assert.notDeepEqual(moved, rest, `a pointer carries it: ${rest} -> ${moved}`);
   await page.evaluate(() => { const w = window as unknown as { __writes: number }; w.__writes = 0; new MutationObserver((r) => { w.__writes += r.length; }).observe(document.getElementById('hand')!, { subtree: true, attributes: true, attributeFilter: ['style'] }); });
   await page.waitForTimeout(1000);
-  assert.equal(await page.evaluate(() => (window as unknown as { __writes: number }).__writes), 0, 'and rests when the phone rests');
-  ok(`the foil follows a tilt (${rest[0]}..${rest.at(-1)} -> ${right[0]}..${right.at(-1)}) and rests with it`);
-  assert.equal(await page.evaluate(() => document.getElementById('card-tilt-row')), null, 'no switch where none is needed');
+  assert.equal(await page.evaluate(() => (window as unknown as { __writes: number }).__writes), 0, 'and rests when the pointer rests');
+  await over(page, null);
+  assert.deepEqual(await foil(page), rest, 'it goes back when the pointer leaves');
+  ok(`the foil follows a pointer (${rest[0]}..${rest.at(-1)} -> ${moved[0]}..${moved.at(-1)}), rests with it and goes back`);
   assert.deepEqual(errors, []);
   await context.close();
 };
-const iphone = async () => {
+const noSensor = async () => {
   const { context, page, errors } = await open('/', { asks: true });
-  assert.equal(await page.locator('#card-tilt').isChecked(), false);
+  assert.equal(await page.locator('#card-tilt, #card-tilt-row').count(), 0, 'no row in Settings');
   await play(page);
   const rest = await foil(page);
   await turn(page, 0, 3); await turn(page, 14);
   assert.deepEqual([await foil(page), await page.evaluate(() => (window as unknown as { __asked: number }).__asked)], [rest, 0], 'never asked, never read');
-  await page.evaluate(() => document.getElementById('card-tilt')!.click());
-  assert.equal(await page.evaluate(() => (window as unknown as { __asked: number }).__asked), 1, 'asked from the switch');
-  await turn(page, 0, 3); await turn(page, 14);
-  assert.notDeepEqual(await foil(page), rest);
-  ok('an iPhone is asked once, from the switch in Settings, and only then read');
+  ok('turning an iPhone does nothing, and it is never asked');
   assert.deepEqual(errors, []);
   await context.close();
 };
@@ -127,7 +130,7 @@ const none = async (what: string, route: string, still: boolean) => {
   const { context, page, errors } = await open(route, { still });
   await play(page);
   const rest = await foil(page);
-  await turn(page, 0, 3); await turn(page, 14);
+  await over(page, .05);
   assert.deepEqual(await foil(page), rest);
   ok(`${what}: nothing moves`);
   assert.deepEqual(errors, []);
@@ -135,7 +138,7 @@ const none = async (what: string, route: string, still: boolean) => {
 };
 try {
   await Promise.all([solid(390, 844), light()]);
-  await Promise.all([solid(1440, 900), iphone()]);
+  await Promise.all([solid(1440, 900), noSensor()]);
   await none('Reduce motion', '/', true);
   console.log(`card-objects (${WEBKIT ? 'WebKit' : 'Chromium'}): PASS`);
 } finally {

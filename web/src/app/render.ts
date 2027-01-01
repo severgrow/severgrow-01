@@ -94,7 +94,6 @@ export type RenderHooks = {
   readonly thumbLayout: Thumb | null;
   readonly timeScale: () => number;
   readonly bulb: import('../bulb/mount.js').Bulb | null;
-  readonly turnGuide: import('../player/turn-guide.js').TurnGuide | null;
   turnWasMine: boolean | null;
   readonly updateFuta04Help: () => void;
   readonly watching: { level: Level; pause: number } | null;
@@ -228,9 +227,6 @@ export function mountRender(app: RenderHooks) {
     const was = app.turnWasMine;
     app.turnWasMine = v.turnPlayer === HUMAN && !v.result;
     if (was === false && app.turnWasMine && app.session) app.surprises.turn(app.session.state);
-    if (was !== false || !app.turnWasMine || !IS_FUTA04 || isTeaching(lessonActive()) || app.coach.tutorial) return;
-    app.smartCockpit?.event({ message: 'YOUR TURN', priority: 20, duration: 1300, mode: 'green', pulse: true });
-
   }
 
   /** A Bloom's cards all lift as one: the height of a middle card. */
@@ -278,7 +274,6 @@ export function mountRender(app: RenderHooks) {
 
   function render() {
     syncTurnRim();
-    app.turnGuide?.update();
     app.bulb?.update();
     const t0 = performance.now();
     applyLayout();

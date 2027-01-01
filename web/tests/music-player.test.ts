@@ -376,17 +376,18 @@ describe('with the band, the music knows where the player is', () => {
     expect(asked.map((r) => r.line!.length)).toEqual([1, 2]);
     expect(asked[1]!.line![0]).toEqual({ mood: 'drift', cast: 0 });
   });
-  it('a match begins: the section written for the menu is let go, a new one begins on a beat, the old one leaves under it', () => {
+  it('a match begins: the section written for the menu waits until the new one is here, which begins on a beat and the old one leaves under it', () => {
     const { ctx, player, asked, arrive } = on();
     ctx.currentTime = 40.3;
     player.to('match');
     const [first, second] = ctx.sources;
-    expect(second!.stoppedAt).toBe(40.3); expect(second!.to).toEqual([]);
+    expect(second!.stoppedAt).toBeNull();
     expect(asked).toHaveLength(3);
     expect(asked[2]!.index).toBe(1); expect(asked[2]!.run).not.toBe(asked[1]!.run);
     expect(asked[2]!.line![1]!.mood).not.toBe('drift');
     ctx.currentTime = 41.9;
     arrive(asked[2]!);
+    expect(second!.stoppedAt).toBe(41.9); expect(second!.to).toEqual([]);
     const at = ctx.sources[2]!.startedAt!, beats = (at - first!.startedAt!) / 0.5;
     expect(beats).toBeCloseTo(Math.round(beats), 6); expect(at).toBeGreaterThan(41.9); expect(at).toBeLessThan(42.6);
     expect(first!.stoppedAt).toBeCloseTo(at + MUSIC.turnFade, 6);
@@ -415,6 +416,21 @@ describe('with the band, the music knows where the player is', () => {
     ctx.sources[0]!.onended!();
     expect(asked).toHaveLength(4);
     expect(asked[3]!.line!.at(-1)).not.toEqual(asked[2]!.line!.at(-1));
+  });
+  // Owner, 2027-01-01: "Music sometimes stops for long time". The menu's section ran out while a slow phone was still writing the match's.
+  it('THERE IS NO GAP while the new place is being written: the next section stays, plays, and leaves under the new one', () => {
+    const { ctx, player, asked, arrive } = on();
+    const [, second] = ctx.sources;
+    ctx.currentTime = 41; player.to('match');
+    ctx.currentTime = 46; arrive(asked[2]!); // (five seconds: the second section has begun meanwhile)
+    const at = ctx.sources[2]!.startedAt!;
+    expect(second!.stoppedAt).toBeCloseTo(at + MUSIC.turnFade, 6);
+    expect(at - 46).toBeLessThan(0.7);
+    expect(MUSIC.turnFade).toBeLessThanOrEqual(2.5); expect(MUSIC.turnIn).toBeLessThan(MUSIC.turnFade);
+    ctx.sources[0]!.onended!();
+    expect(asked.at(-1)!.index).toBe(2);
+    second!.onended!();
+    expect(asked.map((r) => r.index)).toEqual([0, 1, 1, 2]);
   });
   it('on a very slow phone the old section may end before the new one is written: it starts then, and the piece goes on', () => {
     const { ctx, player, asked, arrive } = on();

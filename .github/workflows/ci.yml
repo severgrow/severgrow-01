@@ -175,7 +175,6 @@ jobs:
           - { suite: live-leak, artifact: futa04 }
           - { suite: futa04-information, artifact: futa04 }
           - { suite: futa04-motion, artifact: futa04 }
-          - { suite: turn-guide, artifact: futa04 }
           - { suite: light-fit, artifact: futa05-sphere }
           - { suite: light-fit-ios, artifact: futa05-sphere }
           - { suite: course-robust, artifact: futa05-sphere }
@@ -237,8 +236,8 @@ jobs:
           # homes; every top exactly where the flat board has it, and no trace at the live address.
           - { suite: depth-board, artifact: futa05-sphere }
           - { suite: depth-board-ios, artifact: futa05-sphere }
-          - { suite: win-scene, artifact: futa05-sphere }
-          - { suite: win-scene-ios, artifact: futa05-sphere }
+          - { suite: win-finish, artifact: futa05-sphere }
+          - { suite: win-finish-ios, artifact: futa05-sphere }
           - { suite: descent, artifact: futa05-sphere }
           - { suite: descent-ios, artifact: futa05-sphere }
           - { suite: card-objects, artifact: futa05-sphere }

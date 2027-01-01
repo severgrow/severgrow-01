@@ -21,7 +21,8 @@ describe('the turn hand-off cue', () => {
     expect(fn).toMatch(/if \(busy\(\)\) return;/);
     // (`turnWasMine` and `coach` are main.ts's live state; code moved to web/src/app/ reads them as
     // `app.turnWasMine` / `app.coach`)
-    expect(fn).toMatch(/if \(was !== false \|\| !(?:app\.)?turnWasMine/);
+    expect(fn).toMatch(/was === false && (?:app\.)?turnWasMine/);
+    expect(cockpit).toContain("const begins = lastPhase === 'opp' && phase === 'draw' && !options.teaching?.();");
     // beginSession's first statement, read from its own source (one line after the opening brace, at
     // whatever indent the file it lives in gives its body)
     expect(functionSource('beginSession')).toMatch(/^function beginSession\([^)]*\) \{\n *(?:app\.)?turnWasMine = null;/);
@@ -33,15 +34,14 @@ describe('the turn hand-off cue', () => {
     expect(render).toContain(`syncFreePlayBulbNudge();\n${body}cueTurnHandOff(v);`);
   });
   it('stays out of lessons and the tutorial, and reduced motion keeps only the display word', () => {
-    expect(fn).toMatch(/isTeaching\(lessonActive\(\)\) \|\| (?:app\.)?coach\.tutorial\) return;/);
+    expect(read('../src/app/enhancements.ts')).toContain('teaching: () => isTeaching(lessonActive()) || !!app.coach.tutorial,');
     // Every one of the ten lessons teaches; from game 3 of the short course on it is the player's own match.
     expect(LESSONS.every(isTeaching)).toBe(true);
     expect(COURSE.map(isTeaching)).toEqual([true, true, ...Array(8).fill(false)]);
-    expect(fn).toContain("message: 'YOUR TURN'");
-    expect(fn).toContain('pulse: true');
+    expect(cockpit).toContain('if (begins) machine.turn();'); // (what it says and when it goes: display-machine.test.ts)
     expect(fn).not.toContain("createElement");
   });
-  it('uses the cockpit pulse without a second screen overlay',()=>{expect(fn).not.toContain("id = 'turn-cue'");expect(css).not.toContain('#turn-cue');});
+  it('uses the display without a second screen overlay',()=>{expect(fn).not.toContain("id = 'turn-cue'");expect(css).not.toContain('#turn-cue');});
 });
 
 describe('the display names the held move', () => {

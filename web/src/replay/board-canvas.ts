@@ -90,7 +90,7 @@ let source: BoardArt | null = null;
 export const warmBoardArt = (art: BoardArt | null = null): Promise<void> =>
   Promise.all([warmBoardPictures(art), ...[WORDMARK, ledFrameUrl(), cardArtUrl(BOMB_FACE)].filter((url): url is string => !!url).map(decode), loadSignatureFont(), warmReplayUI()]).then(() => undefined);
 
-/** The board's pictures alone (win-scene/final-board.ts paints a board and nothing round it). */
+/** The board's pictures alone (final-board/mount.ts paints a board and nothing round it). */
 export const warmBoardPictures = (art: BoardArt | null = null): Promise<void> => {
   if (art) source = art;
   const urls = [

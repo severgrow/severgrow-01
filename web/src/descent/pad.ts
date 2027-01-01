@@ -36,6 +36,12 @@ export const boardIsDown = async (): Promise<void> => {
 };
 /** The match is over: the next globe behind the menu rises from here, once. */
 export const leaveFrom = (at: Rise | null): void => { left = at; };
+/** THE CARD'S OWN PLANET (owner, 2027-01-01: "only when player has tiles on the planet and the animation shows his actual
+ *  tiles"): the window on the result card says where my land will stand in it, and the board of the match folds into
+ *  that tile. Null: there is no board to see going (Reduce motion, the board is on the card already, no picture). */
+let board: ((at: Berth) => Promise<Rise | null>) | null = null;
+export const offerBoard = (from: (at: Berth) => Promise<Rise | null>): void => { board = from; };
+export const boardToLand = async (at: Berth): Promise<Rise | null> => (await board?.(at).catch(() => null)) ?? null;
 /** Building a globe holds the page for a moment: it waits until nothing on screen is moving. No fold, no wait. */
 export const boardIsHome = async (): Promise<void> => { await left?.seated; };
 export const takeRise = (): Rise | null => { const at = left; left = null; return at; };

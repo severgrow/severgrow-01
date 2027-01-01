@@ -40,7 +40,7 @@ const SIGN_MESSAGES: readonly (readonly [text: string, source: string])[] = [
   // play facts
   ['+3', 'display-readout'], ['-3', 'display-readout'], ['CUT-6', 'display-readout'], ['CUT 6', 'display-readout'], ['CUT 12', 'display-readout'], ['BOOM 4', 'display-readout'], ['OPP +4', 'display-readout'],
   ['YOU LEAD', 'display-readout'], ['OPP LEADS', 'display-readout'], ['YOU WIN', 'display-readout'],
-  ['OPP WINS', 'display-readout'], ['DRAW GAME', 'display-readout'], ['YOUR TURN', 'main cueTurnHandOff'],
+  ['OPP WINS', 'display-readout'], ['DRAW GAME', 'display-readout'], ['YOUR TURN', 'display-machine turn'],
   ['TIME', 'main blitzTimeoutTurn'], ['FINAL TURN', 'main deckFinal'], ['FINAL TURNS', 'main deckFinal'],
   ['LAST TURN', 'main deckFinal'], ['NICE.', 'main'], ['点', 'main'],
   // answers to a tap that did nothing (src/strings.ts TAP_WHY)

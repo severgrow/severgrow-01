@@ -25,6 +25,7 @@ import type { WorldMapPayload } from '../../../server/src/protocol.js';
 import type { SeedWallet } from '../../../server/src/seeds/types.js';
 import { DESK, ONLINE, PLANET, RESULT } from '../../../src/strings.js';
 import { INTERFACE_MOTION, interfaceMotionAllowed, neverStranded } from '../ui/interface-motion.js';
+import { boardToLand, type Rise } from '../descent/pad.js';
 import { layoutBox } from '../player/big-ui.js';
 import { isPlanetCell, worldNeighbours } from '../../../server/src/world.js';
 import type { Planet, PlanetInput } from '../sphere/planet.js';
@@ -33,6 +34,7 @@ import { PLANET_PANE, PLANET_TEACH, SEEDS_WORD, paintSeedBalance } from './seed-
 import { isIdentityStorageEvent, subscribeIdentityChanges } from './identity.js';
 import { STORAGE_PREFIX } from '../channel.js';
 import { homeTile } from './world-planet.js';
+import { ownTile } from './world/home-tile.js';
 import { ownerLine, ownerSpokenLine } from './world-selection.js';
 import { signInFromPlanet } from '../accounts/ask-sign-in.js';
 import { forMouse, mouseFirst } from '../logic/mouse-words.js';
@@ -315,6 +317,8 @@ export const mountEndgamePlanet = (host: HTMLElement, deps: EndgamePlanetDeps): 
   let mounting = false;
   let readAt = 0;
   let openingReady = false;
+  /** The board of the match, folding into my land here (null: nothing comes; the world arrives by itself). */
+  let landing: Promise<Rise | null> = Promise.resolve(null);
   /** Opened at least once: a window shown again mounts its planet if the first show was too short. */
   let opened = false;
   const inMatch = deps.inMatch === true;
@@ -426,7 +430,10 @@ export const mountEndgamePlanet = (host: HTMLElement, deps: EndgamePlanetDeps): 
     mounting = true;
     try {
       const module = await import('../sphere/planet.js');
-      if (disposed) return;
+      const met = await landing;
+      // (building a globe holds the page for a moment: not while the board is on its way)
+      await met?.seated;
+      if (disposed) { met?.end(); return; }
       // Its own size, not the size it is shown at: the window opens at 99.6% and the globe, sized in that
       // moment, stayed 2px smaller than its window for good.
       const box = () => { const r = layoutBox(surface); return new DOMRect(r.left, r.top, r.width, r.height); };
@@ -446,6 +453,7 @@ export const mountEndgamePlanet = (host: HTMLElement, deps: EndgamePlanetDeps): 
         // its own close tile size; a tap that lands on a tile too small to hit still flies in AND
         // chooses it, so one tap is one gesture.
         pickTiny: true,
+        ...(met ? { met } : {}),
         // THE WHOLE PLANET IN THE DESK WINDOW (2026-12-18): the finish card opens close on your land
         // to grow a tile; the window above the cockpit is glanced at mid-match, so it opens on the
         // whole globe with your land turned to you. A tap still flies in and chooses (pickTiny).
@@ -636,6 +644,14 @@ export const mountEndgamePlanet = (host: HTMLElement, deps: EndgamePlanetDeps): 
       if (cached && !world) {
         world = cached;
         paintBar();
+        // MY OWN LAND IS KNOWN: the board goes there. A player with no tile sees the card open on the world, and that is all.
+        if (!inMatch) landing = deps.identity().then((id) => {
+          const r = surface.getBoundingClientRect(), q = r.width / (layoutBox(surface).width || r.width);
+          if (disposed || !id || !ownTile(cached.claims, id.playerId) || r.width < 40) return null;
+          me = id.playerId;
+          openingReady = true;
+          return boardToLand({ x: r.x + r.width / 2, y: r.y + r.height / 2, tilePx: paneTilePx(r.width / q, r.height / q) * q });
+        }).catch(() => null);
       }
       note.textContent = world ? '' : RESULT.planetLoading;
       note.hidden = !!world;

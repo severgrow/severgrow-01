@@ -28,8 +28,7 @@ const ICONS: Record<string, string> = {
   continue: '<path d="m8 5 8 7-8 7"/>',
   confirm: '<path d="m5 12 5 5L19 7"/>',
   neutral: '<circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/>',
-  // The turn guide's "?" (player/turn-guide.ts), drawn in the same stroke as every other key glyph.
-  guide: '<path d="M9.2 9.1a2.9 2.9 0 1 1 4 2.68c-.73.32-1.2.97-1.2 1.75v.6"/><circle cx="12" cy="17.6" r=".55" fill="currentColor"/>',
+
 };
 const svg = (kind: string) => `<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">${ICONS[kind] ?? ICONS.continue}</svg>`;
 const actionKind = (button: HTMLButtonElement) => button.matches('[data-kind],.bloom-toggle') ? 'bloom'
@@ -65,18 +64,6 @@ html.futa04-information #smart-led.led-alarm #smart-led-bloom { animation:smart-
 ` + cockpitCssAfterAlarm;
 
 /** `heldMove`: the display's word for a held move (GROW 1, BLOOM 3, BOMB), shown instead of CANCEL. */
-/** The turn guide as the cockpit sees it: a "?" the context key wears when no move needs the key. */
-export type CockpitGuide = { available(): boolean; on(): boolean; toggle(): void; label: string };
-
-/**
- * TRUE IN A BLITZ MATCH, and the turn guide is not offered there (owner, 2026-11-12: "i dont know why
- * its showing ? guide icon since guide should not be available in blitz"). Nothing in the repo ever
- * said the guide was part of Blitz: the "?" was simply wired for every turn (owner, 2026-11-11) and
- * nothing filtered it, so it rode into a timed mode that deliberately drops Undo, Match Intel and
- * Replay. Blitz's own rule is the page class: the one clock (`blitz/timer.ts`) marks the page
- * `blitz-match` for a practice Blitz AND a live Blitz duel, and the key-hiding CSS already reads it.
- */
-const blitzMatchOn = (): boolean => document.documentElement.classList.contains('blitz-match');
 
 /**
  * The sign's word for the CURRENT step, from the dataset the game publishes (main's
@@ -111,15 +98,11 @@ export const signPhaseWord = (data: { step?: string; futa04NoMove?: string; futa
 export const heldMoveHint = (step: string, held?: () => string | null): string =>
   step === 'grow' ? held?.() ?? 'CANCEL' : '';
 
-export function mountSmartCockpit(options: { heldMove?: () => string | null; guide?: CockpitGuide } = {}) {
+export function mountSmartCockpit(options: { heldMove?: () => string | null; /** A lesson is teaching: it has words of its own for the start of a turn. */ teaching?: () => boolean } = {}) {
   // ONE KEY, ONE ACTION (owner, 2026-12-22: "context button should always have 1 action and don't have
-  // submenu"). The key wears the first item of `collect()` and one press does it. "?" comes last, so it
-  // has the key whenever no move does (Draw, Throw); once pressed it lights the whole turn. What used to
-  // wait in the small menu has its own way in: a Bloom is reversed by tapping the card it should start
-  // with, the whole map by pinching out. A detached button is the source of "?", so it rides the same list.
-  const guideSource = document.createElement('button');
-  guideSource.type = 'button';
-  guideSource.addEventListener('click', () => options.guide?.toggle());
+  // submenu"). The key wears the first item of `collect()` and one press does it. What used to wait in
+  // the small menu has its own way in: a Bloom is reversed by tapping the card it should start with, the
+  // whole map by pinching out. With nothing to do there is no key; help is the bulb's (bulb/).
   const box = document.getElementById('futa04-box')!;
   const actions = document.getElementById('futa04-actions')!;
   const moves = document.getElementById('moves')!;
@@ -421,19 +404,16 @@ export function mountSmartCockpit(options: { heldMove?: () => string | null; gui
     }
     const camera = document.querySelector<HTMLButtonElement>('.cam-whole');
     if (camera && !camera.hidden) items.push(camera);
-    // Not in Blitz: the "?" is not part of a timed mode (see blitzMatchOn).
-    if (!blitzMatchOn() && options.guide?.available()) items.push(guideSource);
     if (document.getElementById('confirm')?.hidden === false) {
       items.push(document.getElementById('confirm-play') as HTMLButtonElement,document.getElementById('confirm-cancel') as HTMLButtonElement);
     }
     return items.filter(button => !button.closest('[hidden]') || button.closest('.bloom-options'))
       .map((button,index) => {
-        const kind = button === guideSource ? 'guide' : button.matches('.cam-whole') ? button.textContent?.trim() === 'Back to play' ? 'back' : 'whole'
+        const kind = button.matches('.cam-whole') ? button.textContent?.trim() === 'Back to play' ? 'back' : 'whole'
           : button.id === 'tool-skip' ? 'skip' : button.id === 'confirm-play' ? 'confirm' : button.id === 'confirm-cancel' ? 'cancel' : actionKind(button);
-        const label = button === guideSource ? options.guide!.label : button.getAttribute('aria-label') || button.title || button.textContent?.trim() || kind;
+        const label = button.getAttribute('aria-label') || button.title || button.textContent?.trim() || kind;
         const key = `${kind}:${button.dataset.kind ?? ''}:${label}`;
-        // "?" always comes last: any real move has the key first.
-        return { key,label,icon:kind,priority:(button === guideSource ? 99 : button.id === 'tool-skip' ? -2 : priority[kind] ?? 9)+index/100,source:button };
+        return { key,label,icon:kind,priority:(button.id === 'tool-skip' ? -2 : priority[kind] ?? 9)+index/100,source:button };
       }).sort((a,b)=>a.priority-b.priority);
   };
   context.addEventListener('click', () => { current?.source.click(); });
@@ -511,6 +491,8 @@ export function mountSmartCockpit(options: { heldMove?: () => string | null; gui
     // dim WAIT instead of a 1 s red flash followed by a blank face. It is a STATE, not an event:
     // an active action message still paints over it, and the Blitz clock is a separate display.
     paintWait();
+    // my turn begins, in the same frame as its first step (owner, 2027-01-01: "looks glitchy especially during your turn")
+    const begins = lastPhase === 'opp' && phase === 'draw' && !options.teaching?.();
     lastPhase = phase; lastAction = first?.key ?? '';
     // Drawn again only when the action is another one, so its glyph can arrive once (smart-cockpit.css).
     const icon = first?.icon ?? 'neutral';
@@ -518,12 +500,11 @@ export function mountSmartCockpit(options: { heldMove?: () => string | null; gui
     context.disabled = !first;
     // The slot's current action, so CSS can light a key that is the move (e.g. Skip).
     context.dataset.action = first?.icon ?? '';
-    // "?" on the key itself reads as pressed in while the guide lights this turn.
-    if (first?.icon === 'guide') context.setAttribute('aria-pressed', String(!!options.guide?.on())); else context.removeAttribute('aria-pressed');
     context.setAttribute('aria-label',first ? first.label : phase === 'opp' ? ONLINE.statusTheirTurn : 'No action available');
     context.title = context.getAttribute('aria-label') ?? '';
     for (const b of moves.querySelectorAll<HTMLButtonElement>('button')) b.tabIndex = -1;
     refreshMessage();
+    if (begins) machine.turn();
   }, flash, hint: (value:string) => machine.hint(value), event: (event:DisplayEvent) => machine.event(event),
     /**
      * The display is showing the OPPONENT's replayed turn: dim the glass so it reads as not

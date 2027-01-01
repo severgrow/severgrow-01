@@ -1,7 +1,7 @@
 # The short course and modes that open as you play (2026-12-27; live since 2026-12-29)
 
-> On `/test/` since 2026-12-31 the three games are staged and wordless, Practice opens after level 3 and Play online
-> after level 10: [FIRST-GAMES.md](FIRST-GAMES.md). This page is what the live address plays.
+> **Replaced on 2027-01-01.** The three games are staged now, with a few words instead of a box; Practice opens after level 3
+> and Play online after level 10: [FIRST-GAMES.md](FIRST-GAMES.md). This page is how it was from 2026-12-29 until then.
 
 Owner: "see if lessons from 1-10 levels could be contained in 3 games instead ... the tutorial feels long.
 Game should look very simple to start with, easy to learn and depth should be added as people go."

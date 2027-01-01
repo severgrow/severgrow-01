@@ -35,6 +35,14 @@ const STEP_WORDS = new Set(['DRAW', 'DRAW!', 'GROW', 'GROW!', 'THROW', 'THROW!',
 /** Step / skip cues that must never linger after the turn moves on (incl. hint "SKIP"). */
 const STEP_CUE = /^(DRAW|GROW|THROW|BLOOM|SKIP|PASS)\??!?$/;
 
+/**
+ * AN INSTRUCTION, NOT A RESULT (owner, 2027-01-01: "never show on display action that's been taken eg if shows throw and
+ * player throws the display changes the same second"). What the player is asked to do, or is about to do, is true only
+ * until it is done: it never holds the glass against what comes next, and it goes with its step. Only results hold.
+ */
+const CUE = /^(?:(?:DRAW|GROW|THROW|BLOOM|SKIP|PASS)\??!?|YOUR TURN|CANCEL|CLEAR|FLIP|(?:GROW|BLOOM|PICK|BOMB|BLAST|PLACE|MEGA)(?: .*)?)$/;
+export const isCue = (text: string): boolean => CUE.test(text);
+
 const normStep = (text: string) => text.replace(/[!?]+$/, '');
 
 /** True when `shown` is an old step cue that `next` should replace. */
@@ -101,7 +109,9 @@ export class DisplayMachine {
   private now() { return Date.now(); }
 
   private remainingDwell(): number {
-    if (this.shownAt === 0) return 0;
+    // (the score and WAIT are what the glass reads when nothing is said: they hold nothing up either)
+    const f = this.frame, resting = f.ambient || (f.mode === 'score' && !f.motif && !f.alarm);
+    if (this.shownAt === 0 || (!this.quiet && (resting || isCue(f.text)))) return 0;
     return Math.max(0, this.dwellMs() - (this.now() - this.shownAt));
   }
 
@@ -294,13 +304,39 @@ export class DisplayMachine {
       }
       return;
     }
-    if (text === this.instruction && !isObsoleteStepCue(this.frame.text, text)
+    if (text !== this.instruction) { this.stepMoved(text); return; }
+    if (!isObsoleteStepCue(this.frame.text, text)
       && !(this.active && isObsoleteStepCue(this.active.message, text))) {
       return;
     }
-    this.instruction = text;
-    if (STEP_WORDS.has(text) && text !== 'WAIT') this.supersedeStep(text);
+    if (STEP_WORDS.has(text)) this.supersedeStep(text);
     else this.interact();
+  }
+  /** The step is done: every word that asked for it goes in this same moment, off the glass and out of the queue. */
+  private stepMoved(text: string) {
+    this.instruction = text;
+    this.queue = this.queue.filter((frame) => !isCue(frame.text));
+    this.pendingStep = null;
+    if (STEP_WORDS.has(text)) {
+      if (this.active && isCue(this.active.message) && !this.held) { this.clearTimers(); this.active = null; }
+      this.supersedeStep(text);
+      return;
+    }
+    if (this.held || (this.active && !isCue(this.active.message))) return;
+    this.urgency = false;
+    this.clearUrgencyPaint();
+    this.clearTimers();
+    this.active = null;
+    if (!this.glance()) this.rest();
+    this.scheduleIdle();
+  }
+  /** My turn begins: WAIT gives way to YOUR TURN, and YOUR TURN to the first step. Nothing in between. */
+  turn() {
+    if (this.quiet || this.held || (this.active && !isCue(this.active.message))) return;
+    const step = this.instruction;
+    this.active = null;
+    this.event({ message: 'YOUR TURN', priority: 20, duration: 1300, mode: 'green' });
+    if (STEP_WORDS.has(step)) this.pendingStep = step;
   }
 
   /**
@@ -499,8 +535,6 @@ export class DisplayMachine {
     if (this.pendingStep) {
       const next = this.pendingStep;
       this.pendingStep = null;
-      // Play-fact → step: brief score beat. Step/skip → step: queue the new cue directly.
-      if (!STEP_CUE.test(this.frame.text)) this.rest();
       this.announceStep(next);
       return;
     }

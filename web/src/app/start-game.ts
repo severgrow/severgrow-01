@@ -110,7 +110,6 @@ export type StartGameHooks = {
   readonly TRAINING_REWARD_TICKET_KEY: string;
   trainingRewardDeal: { seed: number; botLevel: number } | null;
   trainingRewardTicketId: string | null;
-  readonly turnGuide: import('../player/turn-guide.js').TurnGuide | null;
   tutorialReplay: boolean;
   warmDiag: { cold: boolean; waitedMs: number } | null;
   watching: { level: Level; pause: number } | null;
@@ -270,9 +269,6 @@ export function mountStartGame(app: StartGameHooks) {
       else practiceStreaks().abandonOpen();
     }
     app.finishPayout = null;
-    // One of the player's games (the guide's HOW TO PLAY label shows in the first few). A watched game,
-    // a tutorial replay and a Blitz game are not the player's own learning games.
-    app.turnGuide?.reset();
     // (the deal's sound is played card by card in `dealIn`, as each card lands in the hand)
     // THE THREE THINGS THE DEAL NEEDS ARE FETCHED AT THE SAME TIME, NEVER ONE AFTER ANOTHER (owner,
     // 2026-11-15: "in practice match, pressing the level takes several seconds to start"). They have

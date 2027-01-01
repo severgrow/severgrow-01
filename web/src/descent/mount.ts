@@ -14,11 +14,11 @@ import { coordKey, homeCoord, type State } from '../../../src/engine/index.js';
 import { descentOnRoute } from '../switches.js';
 import { measureAtRest } from '../ui/at-rest.js';
 import type { TerritoryId } from '../ui/forestAsh.js';
-import { S, cornerPts } from '../ui/geom.js';
-import type { BoardPlace, FinalPosition } from '../win-scene/final-board.js';
+import type { BoardPlace, FinalPosition } from '../final-board/mount.js';
+import { boardOnScreen, tableIsEmpty } from '../final-board/settle.js';
 import { foldHome, warmFold, type Unit } from './fold.js';
 import { paintHomeTile, placeHome, type HomeTile } from './home-tile.js';
-import { comingDown, landInSight, leaveFrom, takePlanet, type Berth, type Craft } from './pad.js';
+import { comingDown, landInSight, leaveFrom, offerBoard, takePlanet, type Berth, type Craft } from './pad.js';
 import { boardPose, homeLight, homeTurn } from './ride.js';
 
 export const DESCENT = Object.freeze({ ms: 1050, boardAt: 0.86, landMs: 420, giveUpMs: 3200, lastFrameMs: 1500 });
@@ -47,6 +47,8 @@ export function mountDescent(hooks: DescentHooks): { flying: () => boolean } {
   let held: FinalPosition | null = null;
   /** Where the result card showed it when its way back to the menu was pressed (the card is gone before the menu shows). */
   let card: BoardPlace | null = null;
+  /** ...or it showed the Planet: then the way back is the Planet's own, and the board does not come up once more on the way. */
+  let planet = false;
   let folding: ReturnType<typeof foldHome> | null = null;
   let homes: { of: string; tiles: Map<TerritoryId, Promise<HomeTile | null>> } = { of: '', tiles: new Map() };
   /** The tile the board will fold into, once it is painted. */
@@ -62,15 +64,8 @@ export function mountDescent(hooks: DescentHooks): { flying: () => boolean } {
     return measureAtRest(wrap, () => {
       const r = hooks.svg().querySelector(`.hex-cell[data-key="${homeKey(state)}"] .hex`)?.getBoundingClientRect();
       if (!r || !(r.height > 8)) return null;
-      const s = hooks.svg().getBoundingClientRect(), v = hooks.svg().viewBox.baseVal;
-      const k = Math.min(s.width / v.width, s.height / v.height);
-      const unit = { k, x: s.x + (s.width - v.width * k) / 2 - v.x * k, y: s.y + (s.height - v.height * k) / 2 - v.y * k };
-      const pts = hooks.keys().flatMap((key) => cornerPts(key, S)), xs = pts.map((p) => p[0]), ys = pts.map((p) => p[1]);
-      const x = Math.min(...xs), y = Math.min(...ys);
-      return {
-        home: { x: r.x + r.width / 2, y: r.y + r.height / 2, tilePx: r.height }, unit,
-        board: { x: unit.x + x * k, y: unit.y + y * k, w: (Math.max(...xs) - x) * k, h: (Math.max(...ys) - y) * k },
-      };
+      const at = boardOnScreen(hooks.svg(), hooks.keys());
+      return at && { home: { x: r.x + r.width / 2, y: r.y + r.height / 2, tilePx: r.height }, ...at };
     });
   };
   const homeTile = (at: Berth, set: TerritoryId): Promise<HomeTile | null> => {
@@ -192,18 +187,32 @@ export function mountDescent(hooks: DescentHooks): { flying: () => boolean } {
   document.addEventListener('click', (event) => {
     if (!(event.target instanceof Element) || !event.target.closest('#go-menu') || !hooks.lively()) return;
     card = hooks.onCard();
-    window.setTimeout(() => { card = null; }, 0);
+    planet = document.getElementById('go-world')?.hidden === false;
+    window.setTimeout(() => { card = null; planet = false; }, 0);
   }, { capture: true });
   window.addEventListener('resize', () => { if (shown === 'game') window.setTimeout(() => { last = place() ?? last; }, 300); });
 
   const leave = (): void => {
     const to = landInSight(), tile = landTile, position = hooks.position() ?? held;
     held = null;
-    if (!last || !to || !tile || !hooks.lively()) return leaveFrom(null);
+    if (!last || !to || !tile || planet || !hooks.lively()) return leaveFrom(null);
     folding = foldHome({ ...(card ?? { board: last.board, unit: last.unit }), lit: !card, home: last.home, position, tile, to });
     card?.taken(); // (the card is still fading: there is one board, and it is the one that folds)
     leaveFrom(folding.rise);
   };
+
+  // The card of a win shows the Planet, and I have land there: the board folds into it, as it does on the way to the menu.
+  offerBoard(async (at) => {
+    const state = hooks.state(), go = document.getElementById('gameover'), onTable = () => hooks.lively() && shown === 'game' && go?.hidden === false && !('boardSettles' in document.documentElement.dataset);
+    if (!state || !onTable()) return null;
+    const [tile] = await Promise.all([paintHomeTile(hooks.planetSet(), homeKey(state), hooks.keys(), at.tilePx), warmFold()]);
+    const from = place() ?? last, position = hooks.position();
+    if (!tile || !from || !position || !onTable()) return null;
+    const fold = foldHome({ board: from.board, unit: from.unit, lit: true, home: { ...from.home, tilePx: at.tilePx }, position, tile, to: at, onCard: true });
+    folding = fold;
+    tableIsEmpty(() => fold.drop());
+    return fold.rise;
+  });
 
   window.addEventListener('futasaku:screen', (event) => {
     const name = (event as CustomEvent<string>).detail, from = shown;

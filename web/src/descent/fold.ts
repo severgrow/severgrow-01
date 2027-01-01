@@ -5,7 +5,7 @@
 import { SLAB } from '../ui/depth/data.js';
 import { SQ3 } from '../ui/geom.js';
 import { TILE_FLAT, boardOutline, foldEdge, foldPicture, type Fold, type Outline } from '../ui/board-fold.js';
-import type { FinalPosition } from '../win-scene/final-board.js';
+import type { FinalPosition } from '../final-board/mount.js';
 import { placeHome, type HomeTile } from './home-tile.js';
 import type { Berth, Rise } from './pad.js';
 import { FOLD, RIDE, foldAt, homeLift, homeSunk } from './ride.js';
@@ -47,7 +47,7 @@ const sheetOf = (p: FinalPosition, box: Box, unit: Unit): Sheet | null => {
 };
 
 /** `lit`: the light in the board's edge is on already (in a match); on the result card it comes on as the board gathers. */
-export type Leaving = { board: Box; unit: Unit; lit: boolean; home: Berth; position: FinalPosition | null; tile: HomeTile; to: { x: number; y: number } };
+export type Leaving = { board: Box; unit: Unit; lit: boolean; home: Berth; position: FinalPosition | null; tile: HomeTile; to: { x: number; y: number }; /** Over the result card, into the Planet on it. */ onCard?: boolean };
 
 /** Starts at once; what it returns is for the globe that will rise behind the menu. */
 export function foldHome(o: Leaving): { rise: Rise; drop: (soft?: boolean) => void } {
@@ -55,7 +55,7 @@ export function foldHome(o: Leaving): { rise: Rise; drop: (soft?: boolean) => vo
   const sheet = o.position ? sheetOf(o.position, o.board, o.unit) : null;
   const high = o.home.tilePx, at: Berth = { ...o.to, tilePx: high };
   const layer = document.createElement('div');
-  layer.className = 'home-fold';
+  layer.className = o.onCard ? 'home-fold on-card' : 'home-fold';
   layer.setAttribute('aria-hidden', 'true');
   tile.canvas.className = 'descent-home';
   const canvas = document.createElement('canvas'), dpr = DPR();

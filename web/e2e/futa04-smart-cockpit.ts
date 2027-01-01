@@ -52,20 +52,21 @@ const aligned = (r:Awaited<ReturnType<typeof rects>>,label:string) => {
   // and the portrait iPad keep the 44 px cockpit exactly.
   const quad = !(width > height && height <= 560) && width >= 1000 && height >= 650;
   const size = quad ? desktopInstrument({ w:width, h:height }).control : 44;
+  // Small phones since 2027-01-01 (owner: "I'd rather make the buttons, display and discard piles a bit smaller to fit the
+  // bloom icon in middle. but also margins on sides could be micro"): the keys close up; each keeps 44px to press.
+  const between = width <= 345 ? 0 : width <= 374 ? 2 : 4;
   check(near(r.led.y,r.context.y)&&near(r.undo.y,r.tips.y)&&near(r.tips.y,r.sort.y),`${label}: exactly two aligned rows`);
-  // The bottom row follows the tools' side (owner, 2026-11-11: replay on the outer edge), so the LED
-  // spans whichever two bottom keys sit under it: the bulb and its left neighbour.
-  const leftKey = [r.undo,r.sort].reduce((a,b)=>a.x<b.x?a:b);
-  check(near(r.led.width,leftKey.width+r.tips.width+(r.tips.x-leftKey.right))&&near(r.context.width,r.undo.width),`${label}: LED spans two buttons`);
-  check(near(r.led.width,2*size+4)&&near(r.led.height,size)&&near(r.context.width,size)&&near(r.context.height,size),`${label}: supplied shells fit their responsive coded footprints`);
+  // OWNER CHANGED THE ROW (2026-12-31 and 2027-01-01): the bulb on the outer edge, undo beside it, both under the display;
+  // the sorting key under the round key.
+  const [low,high] = [r.undo,r.tips].sort((a,b)=>a.x-b.x) as [DOMRect,DOMRect];
+  check(near(r.led.width,low.width+high.width+(high.x-low.right))&&near(r.context.width,r.undo.width),`${label}: LED spans two buttons`);
+  check(near(r.led.width,2*size+between)&&near(r.led.height,size)&&near(r.context.width,size)&&near(r.context.height,size),`${label}: supplied shells fit their responsive coded footprints`);
   check([r.context,r.undo,r.tips,r.sort].every(b=>b.width>=44&&b.height>=44),`${label}: four 44px targets`);
-  const rightKey = [r.undo,r.sort].reduce((a,b)=>a.x>b.x?a:b);
-  // Right hand (default): tools on the left, piles on the right, replay on the outer right.
-  // Left hand: the mirror (the pre-2026-11-11 arrangement).
+  // Right hand (default): tools on the left, piles on the right, the bulb on the outer left. Left hand: the mirror.
   const leftHand = / left\b/.test(label);
-  check(leftHand ? r.undo.x<r.sort.x && r.piles[1]!.pile.right<r.panel.left : r.undo.x>r.sort.x && r.piles[0]!.pile.x>r.panel.right,
-    `${label}: ${leftHand?'replay left, tools right':'piles right, tools left, replay outer right'}`);
-  check(near(r.context.x,rightKey.x)&&near(r.led.x,leftKey.x)&&near(r.led.right,r.tips.right),`${label}: fixed three-column grid`);
+  check(leftHand ? r.tips.x>r.undo.x && r.undo.x>r.sort.x && r.piles[1]!.pile.right<r.panel.left : r.tips.x<r.undo.x && r.undo.x<r.sort.x && r.piles[0]!.pile.x>r.panel.right,
+    `${label}: ${leftHand?'piles left, tools right, bulb outer right':'piles right, tools left, bulb outer left'}`);
+  check(near(r.context.x,r.sort.x)&&near(r.led.x,low.x)&&near(r.led.right,high.right),`${label}: fixed three-column grid`);
   check(r.piles.every(({card,count})=>near(card.x+card.width/2,count.x+count.width/2)),`${label}: meters centred under visible top cards`);
   check(r.panel.left>=r.box.left-1&&r.panel.right<=r.box.right+1,`${label}: panel remains inside cockpit`);
 };
@@ -101,8 +102,9 @@ try {
       const cols=style.gridTemplateColumns.split(' ').map(parseFloat);
       const gap=parseFloat(style.columnGap)||0;
       const pad=parseFloat(style.paddingLeft)||0;
-      const boxPiles=parseFloat(style.getPropertyValue('--box-piles'))||0;
-      const pile=parseFloat(style.getPropertyValue('--box-pile'))||0;
+      // (both are sums of other sizes now: read as the width they come to)
+      const px=(name:string)=>{const ruler=box.appendChild(document.createElement('i'));ruler.style.cssText=`position:absolute;visibility:hidden;width:var(${name})`;const w=ruler.getBoundingClientRect().width;ruler.remove();return w;};
+      const boxPiles=px('--box-piles'), pile=px('--box-pile');
       const frame=box.getBoundingClientRect();
       const piles=box.querySelector<HTMLElement>(':scope > .piles')!;
       const shift=parseFloat(getComputedStyle(piles).getPropertyValue('--futa04-draw-shift'))||0;
@@ -114,7 +116,7 @@ try {
       // hand, col 1 for the mirrored one), so the reservation is the gap on the piles' own side.
       const middleLeft=cols.length===3?frame.left+pad+cols[0]!+gap:null;
       const middleRight=cols.length===3?middleLeft!+cols[1]!:null;
-      return { faceW:first.width, faceH:first.height,
+      return { pile, faceW:first.width, faceH:first.height,
         // Both readings of the same reservation: the slot's own arithmetic, and the measured pile.
         slotClearance:boxPiles-pile-18+6-first.width,
         rectClearance:middleRight===null?null:Math.max(pilesLeft-middleRight,middleLeft!-pilesRight),
@@ -123,8 +125,11 @@ try {
           return document.elementFromPoint(r.left+r.width/2,r.top+r.height/2)?.closest('.pile')===el;
         }) };
     });
-    check(drawn.faceW>=62&&drawn.faceH>=88,`${name}: Draw swells each pile 8% bigger than the old 58x82 swell (${drawn.faceW.toFixed(2)}x${drawn.faceH.toFixed(2)})`);
-    check(drawn.slotClearance>=8&&(drawn.rectClearance??8)>=8,
+    // (a small phone's piles are smaller since 2027-01-01, see `between`: they swell by as much)
+    const swell = width < 375 ? { w:1.24*drawn.pile, h:1.24*1.42*drawn.pile } : { w:62, h:88 };
+    check(drawn.faceW>=swell.w&&drawn.faceH>=swell.h,`${name}: Draw swells each pile 8% bigger than the old 58x82 swell (${drawn.faceW.toFixed(2)}x${drawn.faceH.toFixed(2)})`);
+    // On a small phone the middle is given to the Bloom icon, which comes after the draw: the swell may lean into it while it is empty.
+    check((width<375||drawn.slotClearance>=8)&&(drawn.rectClearance??0)>=8,
       `${name}: the drawn pile keeps its 8px margin to the middle control column (${drawn.slotClearance.toFixed(2)}px reserved, ${drawn.rectClearance?.toFixed(2)}px measured)`);
     check(drawn.tappable,`${name}: each drawn pile owns its own centre as a tap target`);
     check(await page.locator('#smart-led-text').innerText()==='0:0',`${name}: score rests in the LED during Draw`);
@@ -135,8 +140,8 @@ try {
     check(await page.locator('#smart-led').evaluate(el=>getComputedStyle(el,'::before').backgroundSize)==='contain',`${name}: supplied display art keeps its proportions`);
     check(await page.locator('#deck-count').evaluate(el=>getComputedStyle(el,'::before').backgroundSize)==='contain',`${name}: supplied counter art keeps its proportions`);
     check(!await page.locator('#step-cue').isVisible(),`${name}: routine board prompt removed`);
-    // OWNER CHANGED THE RULE (2026-11-11): "?" lives in the context key every turn (was: neutral during Draw).
-    check(await contextKind(page)==='guide',`${name}: "?" alone in the context key during Draw`);
+    // OWNER CHANGED THE RULE (2026-12-31, "Build bulb and two keys"): with nothing to do the round key is not there (was: "?").
+    check(await contextKind(page)===''&&!await page.locator('#smart-context').isVisible(),`${name}: no round key during Draw`);
     check(await page.locator('#tool-undo').isDisabled(),`${name}: Undo visible but unavailable at start`);
     check(await page.locator('#discard.futa04-bloom-draw').count()===0,`${name}: ordinary discard has no combo cue`);
     check(await page.locator('#discard .gd-fx').evaluate(el=>getComputedStyle(el).display)==='none',`${name}: no extra discard draw rectangle`);
@@ -173,7 +178,9 @@ try {
       });
       const controlLeft=Math.min(grow.piles[0]!.pile.left,grow.piles[1]!.pile.left,grow.panel.left);
       const controlRight=Math.max(grow.piles[0]!.pile.right,grow.piles[1]!.pile.right,grow.panel.right);
-      check(Math.abs(map.left-controlLeft)<7&&Math.abs(map.right-controlRight)<7,`${name}: map and cockpit controls share outer margins (${JSON.stringify({map,controlLeft,controlRight})})`);
+      // (the controls of a small phone keep a 4px margin since 2027-01-01, two less than a board as tall as its room can reach)
+      const apart = width < 375 ? 9 : 7;
+      check(Math.abs(map.left-controlLeft)<apart&&Math.abs(map.right-controlRight)<apart,`${name}: map and cockpit controls share outer margins (${JSON.stringify({map,controlLeft,controlRight})})`);
       check(map.top>=-1&&map.bottom<=grow.panel.top+15,`${name}: enlarged map stays between header and controls`);
     }
     check(await page.locator('#deck-count,#discard-count').evaluateAll(nodes=>nodes.every(node=>{
@@ -271,7 +278,7 @@ try {
     const discardLight=await page.evaluate(()=>{const h=document.querySelector('#futa04-box #discard .gd-halo');return h?getComputedStyle(h).boxShadow:'';});
     check(!!discardLight&&discardLight!=='none',`${name}: the Throw pile is lit as the throw target`);
     check(hueDistance(hueOf(peakColour(discardLight)),hueOf(LIGHT))<=26,`${name}: the Throw pile keeps its near-white target light (peak ${JSON.stringify(peakColour(discardLight))})`);
-    check(await contextKind(page)==='guide',`${name}: only "?" in the context key when throwing`);
+    check(await contextKind(page)===''&&!await page.locator('#smart-context').isVisible(),`${name}: no round key when throwing`);
     await page.screenshot({path:`${dir}/${width}x${height}-${side}-throw.png`});
     check(errors.length===0,`${name}: no browser errors: ${errors.join(' | ')}`);
     await page.close();

@@ -1,12 +1,12 @@
-// Match Intel rework (owner, 2026-10-29): Tips are strategic reads of THIS match, not lesson
-// labels. This suite renders the real panel at four viewports and checks the information design:
-// the scope line (Tips = this match, Rules = the reference), the readout, the ranked tip cards,
-// no horizontal overflow, and a static reduce-motion path. Screenshots land in docs/screens/.
+// THE MATCH WINDOW (the bulb held; docs/game/BULB.md): Now is this match, Rules is the reference. Rendered at five sizes: what each
+// tab says, no sideways overflow, the keyboard, a still picture with Reduce motion, the finished match. Tips were a tab here until
+// 2026-12-31 (owner: "intel lowkey feels useless"); they are the bulb's answers on the board now (`bulb`, web/tests/bulb.test.ts).
 import assert from 'node:assert/strict';
 import { mkdirSync } from 'node:fs';
 import { chromium } from 'playwright-core';
 import type { Page } from 'playwright-core';
 import { servePreview } from './helpers/preview-port.js';
+import { holdBulb } from './helpers/bulb.js';
 import { assertDistChannel } from './helpers/dist-channel.js';
 import { resumeSavedGame } from './helpers/menu-nav.js';
 import { allNeighbors, coordKey, homeCoord, newGame, viewFor } from '../../src/engine/index.js';
@@ -21,7 +21,6 @@ const dir = process.env.SHOTS ?? '/tmp/v081-intel';
 mkdirSync(dir, { recursive: true });
 let checks = 0;
 const check = (value: unknown, label: string) => { assert(value, label); checks++; };
-const KINDS = ['DANGER', 'OPPORTUNITY', 'TEMPO', 'ENDGAME'];
 
 /** A deliberately loud position: both homes two sides from falling, and a four-card Draw pile. */
 const intentPosition = (seed: number): State => {
@@ -36,11 +35,10 @@ const intentPosition = (seed: number): State => {
 };
 
 const openIntel = async (page: Page) => {
-  await page.locator('#futa04-help-button').evaluate((el) => (el as HTMLButtonElement).click());
-  await page.waitForFunction(() => {const panel=document.querySelector<HTMLElement>('#futasaku-glass');return panel?.dataset.mode==='intel'&&!panel.hidden&&!panel.inert&&panel.dataset.ixState!=='closing';});
+  await holdBulb(page);
   await page.locator('#futasaku-glass .intel-tab').first().waitFor({ state: 'visible' });
 };
-const tab = async (page: Page, id: 'now' | 'tips' | 'rules') => {
+const tab = async (page: Page, id: 'now' | 'rules') => {
   await page.locator(`#futasaku-glass .intel-tab[data-intel-tab="${id}"]`).click();
   await page.waitForFunction((want) => document.querySelector(`#futasaku-glass .intel-tab[data-intel-tab="${want}"]`)?.getAttribute('aria-selected') === 'true', id);
   await page.evaluate(() => new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
@@ -65,32 +63,17 @@ try {
     const theirs = Object.values(view.board).filter((t) => t?.owner === 1).length;
 
     await openIntel(page);
-    await tab(page, 'tips');
-    const tips = await page.evaluate(() => {
+    check((await page.locator('#futasaku-glass .intel-tab').allInnerTexts()).map((t) => t.trim().toLowerCase()).join() === 'now,rules', `${width}: two tabs, Now and Rules`);
+    await tab(page, 'rules');
+    const rules = await page.evaluate(() => {
       const glass = document.querySelector('#futasaku-glass') as HTMLElement;
       const box = glass.getBoundingClientRect();
       const body = glass.querySelector('.intel-body') as HTMLElement;
-      const nodes = [...glass.querySelectorAll<HTMLElement>('*')];
       return {
         box: { left: box.left, right: box.right, top: box.top, bottom: box.bottom },
-        scope: glass.querySelector('[data-intel-scope="tips"] b')?.textContent,
-        stats: [...glass.querySelectorAll('.intel-stat')].map((n) => ({
-          key: n.getAttribute('data-key'), value: n.querySelector('.intel-stat-v')?.textContent,
-        })),
-        tips: [...glass.querySelectorAll<HTMLElement>('.intel-tip')].map((n) => ({
-          rank: Number(n.dataset.rank), kind: n.getAttribute('data-kind'), severity: n.getAttribute('data-severity'),
-          kindLabel: n.querySelector('.intel-kind')?.textContent?.replace(/[▲◆▸■]/g, '').trim(),
-          primary: n.classList.contains('intel-tip--primary'),
-          headline: n.querySelector('.intel-tip-headline')?.textContent,
-          detail: n.querySelector('.intel-tip-detail')?.textContent,
-          facts: [...n.querySelectorAll('.intel-fact b')].map((b) => b.textContent),
-          mark: n.querySelector('.intel-tip-mark')?.textContent,
-          text: n.textContent ?? '',
-        })),
-        observation: glass.querySelector('.intel-observation')?.textContent,
         bodyOverflow: body.scrollWidth > body.clientWidth + 1,
         pageOverflow: document.documentElement.scrollWidth > innerWidth + 1,
-        outside: nodes.filter((n) => {
+        outside: [...glass.querySelectorAll<HTMLElement>('*')].filter((n) => {
           const r = n.getBoundingClientRect();
           return r.width > 0 && (r.right > box.right + 1 || r.left < box.left - 1);
         }).length,
@@ -98,30 +81,13 @@ try {
         running: glass.getAnimations({ subtree: true }).length,
       };
     });
-    check(tips.scope === 'THIS MATCH', `${width}: Tips says which surface it is (${tips.scope})`);
-    check(tips.stats.length === 0, `${width}: Tips starts with the decision, without repeating Now's readouts`);
-    check(tips.tips.length >= 1 && tips.tips.length <= 3, `${width}: one to three ranked tips (${tips.tips.length})`);
-    check(tips.tips[0]!.primary, `${width}: the first tip is the primary line`);
-    check(tips.tips.every((t, i) => t.rank === i), `${width}: ranks are 0..n in order`);
-    check(tips.tips.every((t) => KINDS.includes(t.kindLabel ?? '')), `${width}: every tip carries a verdict word (${tips.tips.map((t) => t.kindLabel).join(', ')})`);
-    check(tips.tips.every((t) => !/LESSON\s*\d+/i.test(t.text)), `${width}: no lesson label anywhere in Tips`);
-    check(tips.tips.every((t) => t.headline && t.headline.length > 8 && t.detail && t.detail.length > 8), `${width}: every tip has a read and a decision`);
-    check(tips.tips.every((t) => t.facts.length >= 1), `${width}: every tip carries evidence`);
-    check(tips.tips.some((t) => t.severity === 'critical'), `${width}: the loudest read is marked critical`);
-    check(!tips.bodyOverflow && !tips.pageOverflow && tips.outside === 0, `${width}: nothing scrolls or bleeds sideways (${JSON.stringify({ body: tips.bodyOverflow, page: tips.pageOverflow, outside: tips.outside })})`);
-    check(tips.box.left >= 0 && tips.box.right <= width + 1 && tips.box.top >= 0 && tips.box.bottom <= height + 1, `${width}: the glass fits the viewport`);
-    check(tips.animation === 'none' && tips.running === 0, `${width}: reduce motion leaves the panel static`);
-    await checkVisual(page,`tips-${width}x${height}`,await page.screenshot({ path: `${dir}/tips-${width}x${height}.png` }));
-
-    // A tip opens the rule it rests on — the link is behind the verdict word, never a label.
-    await page.locator('#futasaku-glass .intel-tip').first().click();
-    check(await page.locator('#futasaku-glass [data-intel-scope="rules"] b').textContent() === 'HOW THE GAME WORKS',
-      `${width}: a tip hands over to the reference, clearly marked as rules`);
-    check(await page.locator('#futasaku-glass .intel-rule[aria-expanded="true"]').count() === 1,
-      `${width}: the tip opens exactly one lesson card`);
-    check(await page.evaluate(()=>document.activeElement?.matches('.intel-rule[aria-expanded="true"]')),`${width}: the tip hands keyboard focus to its rule`);
+    check(!rules.bodyOverflow && !rules.pageOverflow && rules.outside === 0, `${width}: nothing scrolls or bleeds sideways (${JSON.stringify(rules)})`);
+    check(rules.box.left >= 0 && rules.box.right <= width + 1 && rules.box.top >= 0 && rules.box.bottom <= height + 1, `${width}: the glass fits the viewport`);
+    check(rules.animation === 'none' && rules.running === 0, `${width}: reduce motion leaves the panel static`);
+    check(await page.locator('#futasaku-glass [data-intel-scope="rules"] b').textContent() === 'HOW THE GAME WORKS', `${width}: the reference is clearly marked as rules`);
+    check(await page.locator('#futasaku-glass .intel-rule[aria-expanded="true"]').count() === 1, `${width}: Rules opens at exactly one lesson card`);
     check(await page.locator('#futasaku-glass .intel-rule').count() === 10, `${width}: the reference keeps all ten lessons`);
-    check(await page.locator('#futasaku-glass .intel-tip').count() === 0, `${width}: Rules shows no tips — the tabs stay distinct`);
+    check(await page.locator('#futasaku-glass .intel-tip').count() === 0, `${width}: no tips in the window`);
     await checkVisual(page,`rules-${width}x${height}`,await page.screenshot({ path: `${dir}/rules-${width}x${height}.png` }));
 
     await tab(page, 'now');
@@ -151,7 +117,8 @@ try {
     await page.locator('#futasaku-glass .intel-record > summary').click();
     await page.locator('#futasaku-glass [data-intel-tab="now"]').focus();
     await page.keyboard.press('ArrowRight');
-    check(await page.locator('#futasaku-glass [data-intel-tab="tips"]').getAttribute('aria-selected')==='true',`${width}: arrow keys select the next tab`);
+    check(await page.locator('#futasaku-glass [data-intel-tab="rules"]').getAttribute('aria-selected')==='true',`${width}: arrow keys select the next tab`);
+    await page.keyboard.press('Home');
     await page.keyboard.press('End');
     check(await page.locator('#futasaku-glass [data-intel-tab="rules"]').getAttribute('aria-selected')==='true',`${width}: End selects Rules`);
     await page.keyboard.press('Home');
@@ -161,26 +128,6 @@ try {
     check(errors.length === 0, `${width}: no browser errors (${errors.join(' | ')})`);
     await page.close();
   }
-
-  // A quiet board still looks composed: the fallback is a read of the position, not an empty tab.
-  const quietPage = await browser.newPage({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
-  await quietPage.addInitScript((save) => {
-    localStorage.setItem('main2:severgrow.settings.v1', JSON.stringify({ sound: false, soundOn: false, soundChosenAt: 4102444800000, music: false, coach: false, autoSkip: false, reduceMotion: true, speed: 'fast' }));
-    localStorage.setItem('main2:severgrow.save.v7', save);
-  }, positionSave({ state: newGame(4) }));
-  await quietPage.goto(served.url);
-  await resumeSavedGame(quietPage);
-  await quietPage.waitForFunction(() => !(window as any).__severgrow.busy());
-  await openIntel(quietPage);
-  await tab(quietPage, 'tips');
-  const quiet = await quietPage.evaluate(() => ({
-    tips: document.querySelectorAll('#futasaku-glass .intel-tip').length,
-    text: document.querySelector('#futasaku-glass .intel-tips')?.textContent ?? document.querySelector('#futasaku-glass .intel-quiet')?.textContent ?? '',
-    stats: document.querySelectorAll('#futasaku-glass .intel-stat').length,
-  }));
-  check(quiet.tips >= 1 && quiet.text.trim().length > 20 && quiet.stats === 0, 'quiet board: useful strategic context without duplicated metrics');
-  await quietPage.screenshot({ path: `${dir}/quiet-390x844.png` });
-  await quietPage.close();
 
   // Reading the panel itself is a keyboard action too, not only focusing one of its keys.
   const reading = await browser.newPage({viewport:{width:390,height:844}});
@@ -208,11 +155,6 @@ try {
   await finished.goto(served.url);await resumeSavedGame(finished);
   const winningGrow=await finished.evaluate(key=>(window as any).__severgrow.legal().find((a:Action)=>a.t==='Sprout'&&`${a.coord.q},${a.coord.r}`===key),lastSide);
   check(winningGrow,'final-review fixture offers the real winning Grow');
-  await openIntel(finished);await tab(finished,'tips');
-  check(await finished.locator('.intel-tip').count()===1,'one verified finish stands alone without competing advice');
-  check((await finished.locator('.intel-tip-headline').textContent())?.includes('finish with a Grow'),'the winning advice names the actual available action');
-  await finished.screenshot({path:`${dir}/winning-tip-390x844.png`});
-  await finished.locator('.intel-close').click();await finished.locator('#futasaku-glass').waitFor({state:'hidden'});
   await finished.evaluate(a=>(window as any).__severgrow.playFor(a,0),winningGrow);
   await finished.waitForFunction(()=>!(window as any).__severgrow.busy());
   // Complete the normal first-win invitation before reviewing the final board.
@@ -222,8 +164,6 @@ try {
   check(await finished.locator('.intel-lead').textContent()==='You won','Now names the actual outcome after the match');
   check(await finished.locator('.intel-observation').count()===0,'the final position never carries future-turn advice');
   await finished.screenshot({path:`${dir}/finished-now-390x844.png`});
-  await tab(finished,'tips');
-  check(await finished.locator('.intel-tip').count()===0&&(await finished.locator('.intel-kind').textContent())?.replace('▸','').trim()==='MATCH COMPLETE','finished Tips never recommend another move');
   await finished.close();
 
   // Motion ON keeps the interface vocabulary: the body arrives with the shared token, not a new one.
@@ -236,19 +176,16 @@ try {
   await resumeSavedGame(motionPage);
   await motionPage.waitForFunction(() => !(window as any).__severgrow.busy());
   await openIntel(motionPage);
-  await tab(motionPage, 'tips');
+  await tab(motionPage, 'rules');
   const animation = await motionPage.locator('#futasaku-glass .intel-body').evaluate((el) => {
     const style = getComputedStyle(el);
     return { name: style.animationName, duration: style.animationDuration, easing: style.animationTimingFunction };
   });
   check(animation.name === 'intel-tab-in', 'motion on: the panel uses the intel arrival animation');
   check(animation.duration === '0.15s', `motion on: the arrival uses --ix-open (${animation.duration})`);
-  await motionPage.locator('#futasaku-glass .intel-tip').first().focus();
-  const focusedTip=await motionPage.locator('#futasaku-glass .intel-tip').first().getAttribute('data-tip');
   const draw=await motionPage.evaluate(()=>(window as any).__severgrow.legal().find((a:Action)=>a.t==='Draw'&&a.from==='deck'));
   check(draw,'live-refresh fixture has a real legal Draw');
   await motionPage.evaluate(a=>(window as any).__severgrow.playFor(a,0),draw);
-  check(await motionPage.evaluate(id=>(document.activeElement as HTMLElement)?.dataset.tip===id,focusedTip),'a live match update preserves focus on the same strategic tip');
   await motionPage.waitForFunction(()=>!(window as any).__severgrow.busy());
   await motionPage.locator('#hand [data-card]').first().evaluate(el=>(el as HTMLButtonElement).click());
   const picked=await motionPage.evaluate(()=>(window as any).__severgrow.sel().card);
@@ -261,7 +198,7 @@ try {
   check(await motionPage.evaluate(()=>(window as any).__severgrow.sel().card)===picked,'closing Intel with Escape never cancels the picked card underneath');
   await motionPage.close();
 
-  console.log(`${checks} Match Intel rework checks passed`);
+  console.log(`${checks} match window checks passed`);
 } finally {
   await browser.close();
   served.server.httpServer.close();

@@ -14,7 +14,7 @@ Switch: `NEW_START_LIVE` in `web/src/switches.ts` (live since 2027-01-01). Whoev
 2. **The hand.** A small hand, one smooth cream shape, does the move first: it taps the pile, carries a ghost
    of the card to its tile, pushes a card to the Throw pile. If the table is still moving when it arrives, it
    follows (`follow`, `first-games/mount.ts`). With Reduce motion it stands still on the thing to touch.
-3. **A few words.** One short line over the empty part of the screen, never a window, never over anything, never
+3. **A few words.** One short line directly above the cards, never a window, never over anything, never
    catching a tap (`first-games/say.ts`). It arrives and leaves word by word, in the logo's cream. One idea a line,
    once a game, no full stop.
 4. **The display does sums.** `8 > 3` when a card can take a tile, `3 < 6` when it cannot.
@@ -46,7 +46,7 @@ of the real engine. Only the lit move can be played; a held card may be put back
 | | 4 | Their 9 no card beats. The **Bomb** does; three 3s **Bloom** in the same turn. The pile runs out: a win on points | **Last card, most points wins** · A Bomb beats any tile · A Bloom is extra, you can still grow |
 | **3 Plan** (a rock wall, one gold gate) | 1 | Grow towards the gate | Nothing grows on rock |
 | | 2 | Take the gate, two points | none |
-| | 3 | A 9 on their own tile in the gate: nobody passes | **A higher card makes your tile stronger** |
+| | 3 | A 9 on their own tile in the gate: nobody passes | **A higher card makes it stronger** |
 | | 4 | They Bloom, then throw a 5. Take it: 5, 6, 7 **Bloom** | **You can take the card they threw** · **5, 6, 7 of one kind Bloom too** |
 | | 5 | Two Bombs, a **Blast**. Then three 8s round their home. **Knock-out** | **Two Bombs make a Blast** · Your move, finish it |
 
@@ -66,8 +66,11 @@ go down and the hand does it. A wrong tap brings the show at once.
 
 ## Where the words stand
 
-In the free space nearest the hand (`first-games/say.ts`): just above the cockpit on a computer, over the empty edge of
-the board on a phone. The board gives up no room for them.
+Directly above the cards, in one row, on every screen (`sayPlace`, `first-games/say.ts`; owner, 2027-01-01: a line at the top
+of a phone was "almost invisible"). There is hardly ever a free row between the piles and the cards, so the hand makes room: it
+steps down by exactly what the line needs and comes back up when the last word has gone. The gap above the cards grows with the
+cards, because the lit one stands up. The place is counted from where each card belongs (`handAt`), never from where it is: one
+still flying in from the pile would send the hand off the screen. The board gives up no room. The bulb's answers use the same line.
 
 ## Levels 4-10: the light keeps your pace
 
@@ -122,13 +125,12 @@ timer and no frame loop: the browser's own animations of opacity and place, and 
 Every tap a player can make in every phase, legal or not, gets an answer (a test walks them all). A card too
 small for a tile says so in numbers on the display, and comes back to the hand.
 
-## The win lands on a planet
+## Where a won board goes
 
-Switch `WIN_GLOBE_LIVE`. The land that fills the screen after a win curls into a small planet with the home on its
-shoulder (`win-scene/globe.ts`, pure; painted in `win-scene/mount.ts`). It hangs in the room above the result
-card and rests. When the card fills the screen (a full match on a phone) it goes down into the final board, which
-opens out of it. A player with tiles on the real Planet sees their own (`win-scene/my-land.ts`): theirs are lit,
-others show their owners' colours, the rest is night. A tap goes straight to the card; Reduce motion has no scene.
+Straight to what the card shows (owner, 2027-01-01). The card shows the board: the board flies into it. The card shows
+the Planet and you own tiles there: the board folds into your real tile and your real land comes up round it. You own
+none: the card simply opens. BACK TO MENU folds the board from the card into your tile on the menu's Planet. The planet
+made only for that moment (December 2026) is gone. `web/e2e/win-finish.ts` keeps all of it.
 
 ## Checks
 

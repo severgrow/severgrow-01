@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright-core';
 import { servePreview } from './helpers/preview-port.js';
+import { holdBulb } from './helpers/bulb.js';
 import { legalActions, viewFor } from '../../src/engine/index.js';
 import type { Action, State } from '../../src/engine/index.js';
 import { TUTORIAL_CHAPTER_COUNT, tutorialAccepts, tutorialLesson, tutorialLessons } from '../src/logic/tutorial-script.js';
@@ -205,18 +206,16 @@ try {
   await page.locator('#tool-undo').evaluate(element=>(element as HTMLElement).click());
   await page.waitForFunction(()=>!(window as any).__severgrow.busy(),undefined,{timeout:20000});
   assert.deepEqual(await state(),played,'Replay is visual only');
-  await page.locator('#futa04-help-button').evaluate(element=>(element as HTMLElement).click());
+  await holdBulb(page);
   assert.equal(await page.locator('#futasaku-glass[data-mode="intel"]').isVisible(),true);
   assert((await page.locator('#futasaku-glass .intel-card-wrap').count())>=1,'public discarded card art is visible');
   // Match Intel has three tabs (owner, 2026-10-24): Now (the match), Tips (this moment), Rules
   // (the ten lessons as cards, the full moves reference folded under them).
-  assert.equal(await page.locator('#futasaku-glass .intel-tab').count(),3,'Match Intel shows exactly three tab headings');
-  assert.deepEqual((await page.locator('#futasaku-glass .intel-tab').allInnerTexts()).map(t=>t.trim().toLowerCase()),['now','tips','rules'],'the tabs read Now, Tips, Rules');
+  // (tips are the bulb's own answers on the board since 2026-12-31: the window keeps the match and the rules)
+  assert.equal(await page.locator('#futasaku-glass .intel-tab').count(),2,'the window shows exactly two tab headings');
+  assert.deepEqual((await page.locator('#futasaku-glass .intel-tab').allInnerTexts()).map(t=>t.trim().toLowerCase()),['now','rules'],'the tabs read Now, Rules');
   assert.equal(await page.locator('#futasaku-glass .intel-tab[data-intel-tab="now"]').getAttribute('aria-selected'),'true','a first open starts on Now');
   assert.match(await page.locator('#futasaku-glass .intel-lead').innerText(),/lead|square/i,'Now says who leads');
-  await page.locator('#futasaku-glass .intel-tab[data-intel-tab="tips"]').click();
-  const tips=await page.locator('#futasaku-glass .intel-tip').count();
-  assert(tips>=1&&tips<=3,`Tips shows one to three tips (${tips})`);
   await page.locator('#futasaku-glass .intel-tab[data-intel-tab="rules"]').click();
   assert.equal(await page.locator('#futasaku-glass .intel-tab[data-intel-tab="rules"]').getAttribute('aria-selected'),'true','the Rules tab is selectable');
   assert.equal(await page.locator('#futasaku-glass .intel-rule').count(),10,'Rules lists the ten lessons');
@@ -229,7 +228,7 @@ try {
   assert.equal(await page.locator('#futasaku-glass .intel-card-wrap').count(),0,'the reference does not mix in the match log');
   // Match Intel remembers the tab: closed on Rules, it opens on Rules again.
   await page.locator('#futasaku-glass .intel-close').click();
-  await page.locator('#futa04-help-button').evaluate(element=>(element as HTMLElement).click());
+  await holdBulb(page);
   assert.equal(await page.locator('#futasaku-glass .intel-tab[data-intel-tab="rules"]').getAttribute('aria-selected'),'true','Match Intel opens on the tab used last');
   // The pause menu's How to play opens this same reference, not the old sheet.
   await page.locator('#futasaku-glass .intel-close').click();
@@ -265,7 +264,7 @@ try {
   assert.equal(await play(legalActions(viewFor(s,0)).find(a=>a.t==='Draw'&&a.from==='deck')!),true);
   await page.locator('#hand .card').first().evaluate(element=>(element as HTMLElement).click());
   assert.equal(await page.locator('#futa04-help-button').isEnabled(),true,'Match Intel stays reachable while choosing a card');
-  await page.locator('#futa04-help-button').evaluate(element=>(element as HTMLElement).click());
+  await holdBulb(page);
   assert.equal(await page.locator('#futasaku-glass[data-mode="intel"]').isVisible(),true);
   await page.locator('#futasaku-glass .intel-close').click();
   s=await state();
