@@ -43,6 +43,11 @@ let lit: { el: Element; breath: Animation } | null = null;
 /** The lit thing that breathes and holds `el`, and how big its breath makes it right now. */
 export const breathOf = (el: Element): { el: HTMLElement; size: number } | null =>
   only && only.el.contains(el) ? { el: only.el as HTMLElement, size: breathAt(Number(only.breath.currentTime ?? 0)) } : null;
+/** When the lit thing's breath began, on the page's own clock; null while nothing breathes alone. */
+export const lessonBreathFrom = (): number | null => {
+  const from = only?.breath.startTime;
+  return typeof from === 'number' ? from : null;
+};
 /** Gives the light `light` the breath of the one lit thing, about `at`; or takes it away. */
 export const breatheLight = (light: SVGElement | HTMLElement, at: { x: number; y: number } | null): void => {
   if (!at || !only) { lit?.breath.cancel(); lit = null; return; }

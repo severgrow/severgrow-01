@@ -13,7 +13,8 @@ import type { BeatCtx, Lesson } from '../src/lessons/lessons.js';
 import { lessonOpponentAction } from '../src/lessons/opponent.js';
 import { FLUENT_MS, IDLE_STEPS_MS, createIdleWatch, paceSteps, stagedSteps } from '../src/lessons/idle.js';
 import { gestureFor, goesTo, handWait, stagedTakes, stepOf, sumFor, supervise } from '../src/first-games/plan.js';
-import { handAt, mountSay, readMs, sayPlace, saysAt } from '../src/first-games/say.js';
+import { handAt, mountSay, PULSE, pulseFrom, readMs, sayPlace, saysAt } from '../src/first-games/say.js';
+import { breathAt, LESSON_BREATH } from '../src/player/lesson-breath.js';
 import { realWords, stagedWords } from '../src/first-games/words.js';
 import { FIRST_WORDS } from '../../src/strings.js';
 import { sum } from '../src/logic/tap-why.js';
@@ -351,6 +352,12 @@ describe('the words that pop up', () => {
     expect(saysAt({ top: 60, board: 80, height: 40 })).toBe(80);
   });
   // Found 2027-01-01: a card still flying in from the pile counted as the top of the hand, and the hand dropped off the screen.
+  // Owner, 2027-01-01: "the text with tips in lessons etc should be like 80% opacity imo".
+  it('the words stand at 80%, with Reduce motion too', () => {
+    const css = readFileSync(new URL('../src/first-games/first-games.css', import.meta.url), 'utf8');
+    expect(/\.first-words \{[^}]*opacity:\.8;/.test(css)).toBe(true);
+    expect(readFileSync(new URL('../src/first-games/say.ts', import.meta.url), 'utf8')).not.toMatch(/line\.animate\(\{ opacity: coming \? \[0, 1\]/);
+  });
   it('the hand is where its cards belong, turned and scaled as they are', () => {
     const c = { left: 100, top: 20, width: 50, height: 70, rot: 0 };
     expect(handAt({ x: 10, y: 400, k: 1 }, [c])).toEqual({ left: 110, right: 160, top: 420, bottom: 490 });
@@ -367,7 +374,7 @@ describe('the words that pop up', () => {
       [320, 568, 316, false, 444, 20, 461, 300, 557, 24], [360, 640, 356, false, 493, 20, 510, 340, 628, 26], [390, 670, 386, false, 520, 85, 526, 305, 655, 28],
       [390, 844, 386, false, 669, 20, 686, 370, 832, 28], [430, 932, 426, false, 752, 20, 769, 410, 919, 31], [820, 1180, 814, false, 1022, 200, 1049, 620, 1170, 32],
       [844, 390, 421, true, 205, 595, 238, 748, 305, 28], [1440, 900, 760, true, 424, 935, 435, 1270, 607, 32], [1920, 1000, 990, true, 690, 1120, 740, 1660, 960, 32]] as const) {
-      const at = sayPlace({ screen: { w, h }, edge, beside, hand: { left, top, right, bottom }, row, height: line }), name = `${w}x${h}`;
+      const at = sayPlace({ screen: { w, h }, edge, beside, cockpit: { top: row - 124, pile: 103, roof: row - 130 }, hand: { left, top, right, bottom }, row, height: line }), name = `${w}x${h}`;
       const middle = saysAt({ top: at.top, board: at.board, height: line });
       expect(at.x, name).toBe(beside ? (left + right) / 2 : w / 2);
       expect(at.x - at.width / 2, `${name}: beside the board`).toBeGreaterThanOrEqual(beside ? edge + 11 : 11);
@@ -377,7 +384,44 @@ describe('the words that pop up', () => {
       expect(top + at.sink - (middle + line / 2), `${name}: and close to them, by the cards' own size (the lit one stands up)`).toBeLessThan(Math.max(11, (bottom - top) * .12));
       expect((bottom + at.sink - h) / (bottom - top), `${name}: most of every card stays on the screen`).toBeLessThan(0.25);
     }
-    expect(sayPlace({ screen: { w: 820, h: 1180 }, edge: 800, beside: false, hand: { left: 200, top: 1060, right: 620, bottom: 1170 }, row: 990, height: 30 }).sink, 'room enough: the hand stays').toBe(0);
+    expect(sayPlace({ screen: { w: 820, h: 1180 }, edge: 800, beside: false, cockpit: { top: 870, pile: 75, roof: 0 }, hand: { left: 200, top: 1060, right: 620, bottom: 1170 }, row: 990, height: 30 }).sink, 'room enough: the hand stays').toBe(0);
+  });
+});
+
+// Owner, 2027-01-01: "on dekstop it should be above the cockpit imo rather than inside it -- just directly above it"; "the text should
+// have a slow fade in and fade out pulse".
+describe('the words on a computer, and their breath', () => {
+  it('stand directly above the cockpit, in the middle of it, and no card moves', () => {
+    for (const [w, h, edge, led, pile, roof, left, right, top, bottom, line] of [[1440, 900, 760, 294, 103, 100, 820, 1386, 435, 607, 32], [1024, 768, 610, 264, 79, 100, 634, 994, 390, 520, 30],
+      [1280, 720, 640, 219, 91, 100, 655, 1234, 340, 480, 30], [1920, 1080, 950, 334, 142, 119, 979, 1855, 500, 740, 32], [2560, 1440, 1400, 506, 148, 149, 1445, 2361, 690, 960, 32]] as const) {
+      const name = `${w}x${h}`, at = sayPlace({ screen: { w, h }, edge, beside: true, cockpit: { top: led, pile, roof }, hand: { left, right, top, bottom }, row: led + 130, height: line });
+      const middle = saysAt({ top: at.top, board: at.board, height: line }), gap = led - (middle + line / 2);
+      expect(at.sink, `${name}: the hand stays`).toBe(0);
+      expect(at.x, name).toBe((left + right) / 2);
+      expect(gap, `${name}: over the display and the drawn pile, which stands up`).toBeGreaterThanOrEqual(pile * .2532 * 1.03 + 10);
+      expect(gap, `${name}: and close to them`).toBeLessThan(pile * .46);
+      expect(middle - line / 2, `${name}: under the header`).toBeGreaterThanOrEqual(roof + 12);
+    }
+  });
+
+  it('a window open over the cockpit, or no room there: above the hand, as on a phone', () => {
+    const o = { screen: { w: 1440, h: 900 }, edge: 760, beside: true, hand: { left: 820, right: 1386, top: 435, bottom: 607 }, row: 424, height: 32 };
+    expect(sayPlace({ ...o, cockpit: { top: 294, pile: 103, roof: 286 } }).board).toBeGreaterThan(424);
+    expect(sayPlace({ ...o, beside: false, cockpit: { top: 294, pile: 103, roof: 100 } }).board).toBeGreaterThan(424);
+  });
+
+  it('breathe slowly, turn with the card, come back to their own strength and rest', () => {
+    expect(PULSE.ms).toBeGreaterThanOrEqual(3000);
+    expect(PULSE.ms % LESSON_BREATH.ms).toBe(0);
+    expect(PULSE.low).toBeGreaterThanOrEqual(.4);
+    expect(PULSE.times, 'nothing runs for ever').toBeLessThanOrEqual(10);
+    expect(pulseFrom(5000, null)).toBe(5000);
+    for (const card of [0, 130, 4990, 6000]) {
+      const from = pulseFrom(5000, card);
+      expect(from).toBeGreaterThanOrEqual(5000);
+      expect(from).toBeLessThan(5000 + LESSON_BREATH.ms);
+      expect(breathAt(from - card), 'the card is at its biggest').toBeCloseTo(LESSON_BREATH.scale, 4);
+    }
   });
 });
 

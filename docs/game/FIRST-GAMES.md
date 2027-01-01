@@ -14,9 +14,10 @@ Switch: `NEW_START_LIVE` in `web/src/switches.ts` (live since 2027-01-01). Whoev
 2. **The hand.** A small hand, one smooth cream shape, does the move first: it taps the pile, carries a ghost
    of the card to its tile, pushes a card to the Throw pile. If the table is still moving when it arrives, it
    follows (`follow`, `first-games/mount.ts`). With Reduce motion it stands still on the thing to touch.
-3. **A few words.** One short line directly above the cards, never a window, never over anything, never
-   catching a tap (`first-games/say.ts`). It arrives and leaves word by word, in the logo's cream. One idea a line,
-   once a game, no full stop.
+3. **A few words.** One short line, never a window, never over anything, never catching a tap
+   (`first-games/say.ts`): directly above the cards on a phone, directly above the cockpit on a computer. It arrives
+   and leaves word by word, in the logo's cream at 80%, and once it has been read it breathes slowly, in time with
+   the lit card. One idea a line, once a game, no full stop.
 4. **The display does sums.** `8 > 3` when a card can take a tile, `3 < 6` when it cannot.
 5. **No is a shake of the head.** A wrong tap shakes what was touched, with a dull knock, and the hand shows the
    right thing again.
@@ -66,11 +67,22 @@ go down and the hand does it. A wrong tap brings the show at once.
 
 ## Where the words stand
 
-Directly above the cards, in one row, on every screen (`sayPlace`, `first-games/say.ts`; owner, 2027-01-01: a line at the top
-of a phone was "almost invisible"). There is hardly ever a free row between the piles and the cards, so the hand makes room: it
+In one row, on every screen (`sayPlace`, `first-games/say.ts`).
+
+**Cockpit beside the board (a computer, a tablet or phone on its side):** directly above the cockpit (owner, 2027-01-01: "on
+desktop it should be above the cockpit ... rather than inside it, just directly above it"). Nothing moves for it. It clears the
+Draw pile at its tallest, and the header above it.
+
+**Cockpit under the board, or a window open over the cockpit:** directly above the cards (owner, 2027-01-01: a line at the top of a
+phone was "almost invisible"). There is hardly ever a free row between the piles and the cards, so the hand makes room: it
 steps down by exactly what the line needs and comes back up when the last word has gone. The gap above the cards grows with the
 cards, because the lit one stands up. The place is counted from where each card belongs (`handAt`), never from where it is: one
-still flying in from the pile would send the hand off the screen. The board gives up no room. The bulb's answers use the same line.
+still flying in from the pile would send the hand off the screen, and an iPhone asked halfway through the step gives two answers.
+The board gives up no room. The bulb's answers use the same line.
+
+**The breath** (`PULSE`): the words stand at 80%, sink to half of that and come back, 3.6 s a breath, two of the lit card's to one of theirs,
+turning when the card is at its biggest. Opacity only, so the page itself does nothing. It starts once the line has been read,
+rests after eight breaths, and stays still with Reduce motion.
 
 ## Levels 4-10: the light keeps your pace
 

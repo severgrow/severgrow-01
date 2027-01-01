@@ -270,13 +270,17 @@ export function mountFirstGames(h: FirstGamesHooks) {
       const led = box('#smart-led'), tiles = boxes('#board .hex-cell > path.hex');
       const row = document.getElementById('hand'), cards = [...document.querySelectorAll<HTMLElement>('#hand .card')];
       if (!led || !row || !tiles.length || !cards.length) return null;
-      // the cards where they rest: without the step down they may be taking right now
-      const stepped = (parseFloat(getComputedStyle(row).translate.split(' ')[1] ?? '0') || 0) + HAND_RESTS, r = row.getBoundingClientRect();
-      const hand = handAt({ x: r.left, y: r.top - stepped, k: r.width / (row.offsetWidth || r.width) },
+      // the cards where they rest: the row's own place, whatever step it may be taking right now (an iPhone tells the step and the place
+      // from two different moments, and the hand once came back up under the words)
+      const at = row.offsetParent as HTMLElement | null, r = at?.getBoundingClientRect();
+      if (!at || !r) return null;
+      const k = r.width / (at.offsetWidth || r.width);
+      const hand = handAt({ x: r.left + (at.clientLeft + row.offsetLeft) * k, y: r.top + (at.clientTop + row.offsetTop) * k - HAND_RESTS, k },
         cards.map((c) => ({ left: c.offsetLeft, top: c.offsetTop, width: c.offsetWidth, height: c.offsetHeight, rot: parseFloat(c.style.getPropertyValue('--rot')) || 0 })));
       const low = Math.max(...boxes('#deck .pile-count, #discard .pile-count, #futa04-actions button, #smart-led, #smart-bloom-button').map((r) => r.bottom).filter((y) => y < hand.bottom));
       const edge = Math.max(...tiles.map((r) => r.right));
-      return sayPlace({ screen: { w: innerWidth, h: innerHeight }, edge, beside: led.left >= edge, hand, row: low, height });
+      const roof = Math.max(0, ...boxes('#hud-brand, #hud-rail, #duel-hud, #desk-window').filter((r) => r.right > led.left && r.top < led.top).map((r) => r.bottom));
+      return sayPlace({ screen: { w: innerWidth, h: innerHeight }, edge, beside: led.left >= edge, cockpit: { top: led.top, pile: document.querySelector<HTMLElement>('#deck .pile-card')?.offsetHeight ?? led.height * 1.7, roof }, hand, row: low, height });
     },
   });
 

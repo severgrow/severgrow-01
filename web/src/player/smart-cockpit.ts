@@ -67,7 +67,7 @@ html.futa04-information #smart-led.led-alarm #smart-led-bloom { animation:smart-
 
 /**
  * The sign's word for the CURRENT step, from the dataset the game publishes (main's
- * `updateFuta04MoveActive` + the turn guide's `step`).
+ * `updateFuta04MoveActive` + the step the cockpit is in).
  *
  * `PASS` is the Grow step that has nothing to play (the moves row shows "Nothing to play" and
  * Continue): the sign used to invite `GROW!` at a moment when no Grow exists, which is the one

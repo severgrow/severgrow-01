@@ -178,6 +178,9 @@ await page.addInitScript(({ save, prefixes }) => {
     localStorage.setItem(prefix + 'severgrow.save.v7', save);
     localStorage.setItem(prefix + 'severgrow.install-prompt.v1', JSON.stringify({ games: 0, shown: true, never: true }));
     localStorage.setItem(prefix + 'severgrow.duel.identity.v1', JSON.stringify({ token: 'local-planet-token', playerId: 'stub', displayName: 'Cedar', kind: 'guest' }));
+    // What a whole game has read by its last turns (app/play.ts, prefetchFinishBalance): the card is settled before the last scene
+    // (owner, 2027-01-01), from what is known by then, and this game starts one move from its end.
+    localStorage.setItem(prefix + 'severgrow.seeds.balance.v1', '150');
   }
 }, { save: positionSave({ state: winningPosition(), coach: { step: 99, taught: [], known: [], choice: 0, summaryDone: true } }), prefixes: [...SETTINGS_PREFIXES] });
 

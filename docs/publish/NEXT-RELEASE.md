@@ -12,6 +12,7 @@ bundle is byte for byte the same.** So it can go live, and back, on its own.
 |---|---|
 | New for everybody | the guided first games and the keys that open as you play (`NEW_START_LIVE`), the bulb that answers on the board (`BULB_LIVE`), the new music (`BAND_LIVE`) |
 | Comes with the version | the one-lamp room, one win card (board beside the words on a wide screen), the big-screen table, lights that fit the card, the shorter wait before the win card, one skin for Planet and game, sorted hand, a cockpit with room for the Bloom, "Your move" on PLAY, how a duel ended under its score |
+| Asked for on the day | lesson words in clear sight (above the cards, or above the cockpit on a computer) that breathe slowly; a display that drops an instruction the moment it is done; music without long gaps; the sorting key back; the board going straight to what the result card shows, and onto your own tiles when it shows the Planet; no "tilt to light the cards", no made-up green planet, no "?" key (the bulb answers) |
 | Fixed | a tap on the wrong pile, a lost Google trip, a double click in Practice, SIGN IN vanishing without a connection, Escape in Report a problem |
 | Stays hidden (owner, 2026-12-29) | `FACE_DOWN_LIVE`, `RANKED_LIVE`, the readable-moves trial, the Experimental modes |
 

@@ -114,6 +114,8 @@ const anywhere = async (): Promise<void> => {
     const kind = await p.evaluate(([x, y, lit]) => {
       const e = document.elementFromPoint(x as number, y as number);
       if (!e || e.closest('#hud, #hud-menu, .sheet, #scrim, #gameover, .panel')) return '';
+      // (the hand on its way back up from under the words, 0.4 s: a finger aims at a card that stands still)
+      if (e.closest('#hand') && document.getElementById('hand')!.getAnimations().some((m) => m instanceof CSSTransition && m.playState === 'running')) return '';
       const thing = (q: Element | null) => q?.closest('[data-key], [data-card], #deck, #discard');
       if ([[6, 0], [-6, 0], [0, 6], [0, -6]].some(([dx, dy]) => thing(document.elementFromPoint((x as number) + dx!, (y as number) + dy!)) !== thing(e))) return ''; // (on the hairline between two things)
       const what = e.closest('#hand [data-card]') ? 'card' : e.closest('#deck') ? 'deck' : e.closest('#discard') ? 'discard' : e.closest('#board [data-key]') ? 'hex' : '';
