@@ -18,7 +18,7 @@ const check = (name: string, ok: boolean, detail: unknown = '') => {
   checks++; if (!ok) failures.push(name);
   console.log(`${ok ? 'PASS' : 'FAIL'} ${name}${detail === '' ? '' : ` — ${JSON.stringify(detail)}`}`);
 };
-type Look = { title: { text: string; size: number; middle: number; centre: number } | null; keys: { left: number; right: number; height: number; size: number }[]; tiles: { left: number; right: number; top: number }[] };
+type Look = { title: { text: string; size: number; middle: number; centre: number } | null; keys: { top: number; left: number; right: number; height: number; size: number }[]; tiles: { left: number; right: number; top: number }[] };
 const SCREENS: Record<string, { root: string; taps: string[] }> = {
   menu: { root: '#menu', taps: [] },
   play: { root: '#play-menu', taps: ['#menu-play'] },
@@ -73,8 +73,8 @@ try {
         const pane = (h?.closest('.levels-inner, .online-inner, .sheet') ?? at).getBoundingClientRect();
         return {
           title: h && w ? { text: h.textContent!, size: px(parseFloat(getComputedStyle(h).fontSize)), middle: px(w.left + w.width / 2), centre: px(pane.left + pane.width / 2) } : null,
-          keys: [...at.querySelectorAll<HTMLElement>('.menu-buttons .btn, .difficulty-tile')].filter(shown).filter((b) => b.offsetWidth > 150).map((b) => {
-            const r = b.getBoundingClientRect(); return { left: px(r.left), right: px(r.right), height: px(r.height), size: px(parseFloat(getComputedStyle(b).fontSize)) };
+          keys: [...at.querySelectorAll<HTMLElement>('.menu-buttons .btn, .difficulty-tile')].filter(shown).filter((b) => b.offsetWidth > 120).map((b) => {
+            const r = b.getBoundingClientRect(); return { top: px(r.top), left: px(r.left), right: px(r.right), height: px(r.height), size: px(parseFloat(getComputedStyle(b).fontSize)) };
           }),
           tiles: [...at.querySelectorAll('#tutorial-levels > *')].filter(shown).map((b) => { const r = b.getBoundingClientRect(); return { left: px(r.left), right: px(r.right), top: px(r.top) }; }),
         };
@@ -84,7 +84,10 @@ try {
     const model = seen.menu!.keys[0]!;
     for (const [name, look] of Object.entries(seen)) {
       if (look.keys.length) check(`${tag} ${name}: every key is the main menu's key (edges, height, letters)`,
-        look.keys.every((k) => Math.abs(k.left - model.left) <= 0.6 && Math.abs(k.right - model.right) <= 0.6 && k.height === model.height && k.size === model.size), look.keys[0]);
+        // By the row: SIGN IN and SETTINGS share one, and together they run from edge to edge like every other key.
+        look.keys.every((k) => k.height === model.height && k.size === model.size)
+          && [...new Set(look.keys.map((k) => k.top))].map((top) => look.keys.filter((k) => k.top === top))
+            .every((row) => Math.abs(Math.min(...row.map((k) => k.left)) - model.left) <= 0.6 && Math.abs(Math.max(...row.map((k) => k.right)) - model.right) <= 0.6), look.keys[0]);
       if (name !== 'menu') {
         check(`${tag} ${name}: "${look.title?.text}" sits on its window's centre line`, !!look.title && Math.abs(look.title.middle - look.title.centre) <= 1, look.title);
         check(`${tag} ${name}: the title is the one window-title size, in normal case`, look.title?.size === seen.play!.title!.size && look.title.text !== look.title.text.toUpperCase(), look.title?.size);

@@ -218,7 +218,9 @@ const sheet = (id: string, label: string, onClose?: () => void) => {
     // and a sheet that grew out of a key folds back into it. A reopen mid-fade keeps both.
     exitSurface(scrim, { travel: 0, scale: 1, onDone: () => { if (!shown) scrim.hidden = true; } });
     leaveToKey(panel, { onDone: () => { if (!shown) panel.hidden = true; } });
-    if (opener?.getClientRects().length) opener.focus({ preventScroll: true });
+    // The key that opened it may have gone with the pause menu: then the key that opened the menu.
+    const back = [opener, document.getElementById('hud-menu'), document.getElementById('menu-settings')].find((e) => e?.getClientRects().length && e !== document.body);
+    back?.focus({ preventScroll: true });
     opener = null;
     onClose?.();
   };

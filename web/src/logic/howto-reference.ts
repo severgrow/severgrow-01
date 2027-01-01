@@ -4,10 +4,15 @@
 // BLAST / HOME) — this file only arranges them, so the words never drift from the real rules.
 import type { RulesConfig } from '../../../src/engine/index.js';
 import { BLAST, BLOOM, FRUIT, HOME, OPP, SPROUT } from '../../../src/strings.js';
-import { TIPS } from './tips.js';
+import { TIPS, type TipId } from './tips.js';
 
-/** The reference body as HTML. Pure: it reads only the rules config, never game state. */
-export const howToReferenceHtml = (config?: RulesConfig): string => {
+/**
+ * The reference body as HTML. Pure: it reads only the rules config, never game state.
+ * `tipKeys`: the old 0.4 game's "Show tip" keys. Each closes the rules to say the same sentence again in another
+ * window, so the live game has none.
+ */
+export const howToReferenceHtml = (config?: RulesConfig, tipKeys = false): string => {
+  const tip = (id: TipId): string => (tipKeys ? ` <button type="button" class="link" data-tip="${id}">Show tip</button>` : '');
   const sprout = (config?.sproutsPerTurn ?? 1) > 0;
   const words = SPROUT;
   const limit = config && config.maxTurnsPerPlayer > 0 ? ` or after ${config.maxTurnsPerPlayer} turns each` : '';
@@ -15,14 +20,14 @@ export const howToReferenceHtml = (config?: RulesConfig): string => {
     `<p><b>Goal:</b> surround ${OPP.theirs} home, or have more points when the Draw pile runs out. Each tile scores 1 point, or 2 on a gold hex.</p>`,
     '<p><b>Your turn:</b> draw a card, play cards to grow tiles, then throw one card.</p>',
     `<p><b>Grow:</b>${BLOOM.howto}${sprout ? words.howto : ''}</p>`,
-    `<p><b>Painting a bloom:</b> ${TIPS.draw.text} For numbers in a row, the lowest goes on the first hex you paint; “Reverse” flips it. <button type="button" class="link" data-tip="draw">Show tip</button></p>`,
+    `<p><b>Painting a bloom:</b> ${TIPS.draw.text} For numbers in a row, the lowest goes on the first hex you paint; “Reverse” flips it.${tip('draw')}</p>`,
     // Taking their tile is only described where the rule is on (level 1 withholds it until level 2).
     `<p><b>Strength:</b> a tile is as strong as its card.${(config?.allowOvergrow ?? true) ? ` A stronger tile can overgrow a weaker ${OPP.noun} tile.` : ''}</p>`,
     ...(config?.allowStrengthen ?? true
-      ? [`<p><b>Strengthen:</b> a higher card can strengthen your own tile. No extra points, but harder to take. It uses your ${words.name}. A cut or a Bomb still works on it. ${words.strengthenExample} <button type="button" class="link" data-tip="strengthen">Show tip</button></p>`]
+      ? [`<p><b>Strengthen:</b> a higher card can strengthen your own tile. No extra points, but harder to take. It uses your ${words.name}. A cut or a Bomb still works on it. ${words.strengthenExample}${tip('strengthen')}</p>`]
       : []),
     ...((config?.fruitCardCount ?? 4) > 0
-      ? [`<p>${FRUIT.howto.trim()} <i>Example: an ${OPP.noun} 9 blocks your way; play a Bomb on it and the 9 is gone, with everything that hung on it.</i> <button type="button" class="link" data-tip="fruit">Show tip</button></p>`]
+      ? [`<p>${FRUIT.howto.trim()} <i>Example: an ${OPP.noun} 9 blocks your way; play a Bomb on it and the 9 is gone, with everything that hung on it.</i>${tip('fruit')}</p>`]
       : []),
     `<p>${BLAST.howto.trim()}</p>`,
     '<p><b>Stay joined:</b> every tile must link back to your home (your tree). Lose a link and everything past it is cut off: tiles cut off from your home wither.</p>',

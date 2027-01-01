@@ -101,6 +101,14 @@ try {
     check(`${label}: the pause menu offers Report a problem`, await waitFor(() => page.locator('#gm-report').isVisible()));
     await page.locator('#gm-report').click();
     check(`${label}: the report dialog opens over the game`, await waitFor(() => page.locator('#fb-report').isVisible()));
+    // It keeps the keyboard once the pause menu has left (the menu used to take it back): Escape closes it.
+    await page.waitForTimeout(700);
+    check(`${label}: the report's line keeps the keyboard`, await page.evaluate(() => document.activeElement?.matches('#fb-report textarea') === true));
+    await page.keyboard.press('Escape');
+    check(`${label}: Escape closes it, and the menu key has the keyboard`, await waitFor(() => page.evaluate(() => document.querySelector<HTMLElement>('#fb-report')!.hidden && document.activeElement?.id === 'hud-menu')));
+    await page.evaluate(() => document.getElementById('hud-menu')?.click());
+    await page.locator('#gm-report').click();
+    await waitFor(() => page.locator('#fb-report').isVisible());
     const before = rows().length;
     await page.locator('#fb-report [data-fb="send"]').click();
     check(`${label}: an empty report is not sent`, (await page.locator('#fb-report .fb-status').innerText()).length > 0 && rows().length === before);

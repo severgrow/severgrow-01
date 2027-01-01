@@ -8,7 +8,7 @@
 //   the menu's keys that are not open yet are there, dimmed, and a tap names the level to finish.
 // SIZE=844x390 plays all three at one size.
 //     FUTA_DIST=… node --import tsx web/e2e/first-games.ts        (PW_ENGINE=webkit for the iPhone engine)
-import { lastWord } from './helpers/iphone-engine.js';
+import { gameAgain, lastWord } from './helpers/iphone-engine.js';
 import assert from 'node:assert/strict';
 import { chromium, webkit, type Page } from 'playwright-core';
 import { CAMPAIGN_LEVELS } from '../../src/campaign/levels.js';
@@ -223,12 +223,14 @@ const mouse = async () => {
   await context.close();
 };
 
+const game: typeof play = (...a) => gameAgain(`first-games, game ${a[0]}`, () => play(...a));
+
 try {
   const [w, h] = (process.env.SIZE ?? '').split('x').map(Number);
-  if (w && h) await Promise.all([play(1, ['sky'], { width: w, height: h }), play(2, ['hum', 'slip'], { width: w, height: h }), play(3, ['slip'], { width: w, height: h })]);
+  if (w && h) await Promise.all([game(1, ['sky'], { width: w, height: h }), game(2, ['hum', 'slip'], { width: w, height: h }), game(3, ['slip'], { width: w, height: h })]);
   else {
-    await Promise.all([play(1, ['sky']), play(3, ['slip'])]);
-    await Promise.all([play(2, ['hum', 'slip']), play(1, ['sky'], { width: 320, height: 568 }), shut(), planet()]);
+    await Promise.all([game(1, ['sky']), game(3, ['slip'])]);
+    await Promise.all([game(2, ['hum', 'slip']), game(1, ['sky'], { width: 320, height: 568 }), shut(), planet()]);
     await mouse();
   }
   console.log(`first-games (${WEBKIT ? 'WebKit' : 'Chromium'}): PASS`);

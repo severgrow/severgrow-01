@@ -182,4 +182,5 @@ That makes the menu, a match, the Planet, a late game and a win at Apple's 6.9" 
 and iPad 13" (2064 × 2752) sizes and Google's phone size (1080 × 1920); no win on the iPad. The app runs on iPads, so
 Apple asks for that set too. Take them again whenever the look changes: they must show the version that is sent in.
 The pictures show the look on /test/ (`ROUTE=/` takes the live one), so the matching version has to be live before
-the apps are built. Also needed, made once: the 512 × 512 Play icon, and the 1024 × 500 Play feature graphic.
+the apps are built. Also needed: the 512 × 512 Play icon (made once), and the 1024 × 500 Play feature graphic (the same
+script makes it with `SIZES=play`).

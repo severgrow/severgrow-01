@@ -126,6 +126,27 @@ const SHOTS: Record<string, (size: readonly [number, number, number]) => Promise
     return p;
   },
 };
+// Google Play's banner (1024 × 500): the same Planet, close, on the right; the two marks on the left. No words.
+if (wantSize('play-feature-graphic-1024x500')) {
+  const p = await SHOTS['3-planet']!([1032, 1376, 2]);
+  const planet = (await p.locator('#online-world-grid canvas').first().screenshot()).toString('base64');
+  // The menu's own two marks, lifted off the menu with nothing behind them.
+  const menu = await open([1032, 1376, 2], {});
+  await menu.addStyleTag({ content: '*{visibility:hidden!important;}html,body{background:none!important}#logo,#logo *,.title{visibility:visible!important}' });
+  await menu.waitForTimeout(600);
+  const mark = async (at: string) => (await menu.locator(at).screenshot({ omitBackground: true })).toString('base64');
+  const [kanji, word] = [await mark('#logo'), await mark('h1.title')];
+  const b = await (await browser.newContext({ viewport: { width: 1024, height: 500 } })).newPage();
+  await b.setContent(`<style>body{margin:0;width:1024px;height:500px;overflow:hidden;background:#0b0d0d;position:relative}
+    #land{position:absolute;width:1080px;left:236px;top:-505px;-webkit-mask-image:radial-gradient(circle at 50% 50%,#000 38%,transparent 60%)}
+    #dark{position:absolute;inset:0;background:linear-gradient(90deg,#0b0d0d 24%,rgb(11 13 13 / .82) 42%,transparent 66%)}
+    .m{position:absolute;left:64px;width:400px}</style><img id="land" src="data:image/png;base64,${planet}"><div id="dark"></div>
+    <img class="m" style="top:128px" src="data:image/png;base64,${kanji}"><img class="m" style="top:292px" src="data:image/png;base64,${word}">`);
+  await b.waitForTimeout(500);
+  const path = join(out, 'play-feature-graphic-1024x500.png');
+  await b.screenshot({ path });
+  console.log(path);
+}
 for (const [size, box] of Object.entries(SIZES)) {
   if (!wantSize(size)) continue;
   for (const [shot, take] of Object.entries(SHOTS)) {

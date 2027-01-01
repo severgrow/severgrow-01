@@ -11,6 +11,7 @@ import assert from 'node:assert/strict';
 import { chromium, webkit, type Page } from 'playwright-core';
 import { newGame, type State } from '../../src/engine/index.js';
 import { productFixture } from './helpers/product-fixture.js';
+import { lastWord } from './helpers/iphone-engine.js';
 import { playedBefore } from './helpers/played-before.js';
 import { resumeSavedGame } from './helpers/menu-nav.js';
 import { answerOwnedSkins } from './helpers/owned-skins.js';
@@ -75,7 +76,8 @@ const win = async (page: Page) => assert.ok(await page.evaluate(() => {
   const h = window.__severgrow, a = h.legal().find((x) => x.t === 'Sprout' && x.coord?.q === 1 && x.coord.r === -1);
   return a ? h.playFor(a, 0) : false;
 }), 'the winning move is accepted');
-const card = (page: Page) => page.waitForSelector('#gameover:not([hidden])', { timeout: 40_000 });
+const card = (page: Page) => page.waitForSelector('#gameover:not([hidden])', { timeout: 40_000 })
+  .catch(async (cause: unknown) => { throw new Error(`the result card did not come: ${await lastWord(page)}`, { cause }); });
 const scenes = (page: Page) => page.evaluate(() => window.__scenes.length);
 
 const untouched = async (width: number, height: number) => {

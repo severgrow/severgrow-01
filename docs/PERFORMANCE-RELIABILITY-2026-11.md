@@ -4341,3 +4341,16 @@ Zero frames and zero uploads at rest, as before. The one high window on the boar
 `motion-cost`, two runs of two, main thread in ms for the whole moment: Bomb 1265 to 1470 before, 1311 to 1390 after; Huge Cut 1543 to 1675, 1502 to
 1682; Bloom 587 to 748, 659 to 780; finish 3806 to 3989, 3839 to 4077. **Blast 1127 to 1341, 1478 to 1504 on purpose**: the owner asked for a wait and a drop, so
 it lasts 2.85 s and not 2.2 s, and costs less per second than before (its first run read 2665 while a type check ran beside it).
+
+### Three on GitHub (9770be8d, 2027-01-01), none of them the page
+
+- `menu-family`, all four runs: SIGN IN now stays on the menu with no server to ask, and shares its row with SETTINGS. The suite measured every key as if it
+  had a row of its own; it measures by the row now.
+- `win-scene-ios`, one of two runs: a match was won and its card never came. 112 wins here on a loaded machine, two at a time, all brought it, and Apple's own
+  engine passed its long sitting on the same commit. It is the silence `first-games-ios` had (above), so the suite asks the page for its last word now: a dead
+  engine is named and played again once; a page that answers fails at once and says where the game stood.
+- `bulb-ios`, one of two runs: "covers nothing", read while a slow machine was still sliding the board into its place, as in `first-games-ios` (64420c6f). It reads
+  once the board and the line both stand still.
+- `first-games-ios`, here: two deaths over four plays (about one win in twelve), at 56c8169 and 56c79c9 of libWPEWebKit 1.7.0, the two addresses above, with
+  no page error. The suite plays six wins, and one death played all six again, so it could go red by chance alone. Only the game that died is played
+  again now, once, and the suite as a whole no longer is (`gameAgain`). A failed check, a silent page or a second death still fails at once.

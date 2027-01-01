@@ -8,7 +8,7 @@ import type { CampaignLevel, CampaignProgress } from '../../../src/campaign/inde
 import { CAMPAIGN, HELP, MENU, PAUSE, PLANET, TUTORIAL } from '../../../src/strings.js';
 import { accountsConfiguredInThisBuild, paintEarlyAccountKey } from '../accounts/menu-key.js';
 import type { BlitzPractice } from '../blitz/practice.js';
-import { FEATURES, IS_FUTA04, IS_TEST } from '../channel.js';
+import { CHANNEL, FEATURES, IS_FUTA04, IS_TEST } from '../channel.js';
 import { paintBetaLine } from '../feedback/beta-line.js';
 import { paintBuildTag } from '../feedback/build-tag.js';
 import { teachingLessons } from '../lessons/lessons.js';
@@ -547,6 +547,9 @@ export function mountScreens(app: ScreensHooks) {
     // painted counts: the install prompt keeps a `.sheet` inside itself while it is hidden.
     const chained = [...document.querySelectorAll<HTMLElement>('.sheet')].some((el) => !el.hidden && !!el.getClientRects().length);
     if (chained || app.glassSurface?.isOpen()) return;
+    // A window of another family (Report a problem) opened from this sheet and already holds the keyboard.
+    const held = document.activeElement?.closest<HTMLElement>('[aria-modal="true"]');
+    if (held && held !== app.closingSheet && held.getClientRects().length && !held.hidden && !held.classList.contains('sheet')) return;
     // The opener may have gone with the screen it lived on (a campaign sheet, a new game): then
     // there is nothing honest to focus and the page keeps whatever focus it has.
     if (target?.isConnected && target.getClientRects().length) target.focus();
@@ -746,7 +749,7 @@ export function mountScreens(app: ScreensHooks) {
 
   /** Legacy channels (no glass surface) still show the reference in the old sheet. */
   function renderHowTo() {
-    $('howto-body').innerHTML = sayHtml(howToReferenceHtml(app.session?.state.config));
+    $('howto-body').innerHTML = sayHtml(howToReferenceHtml(app.session?.state.config, CHANNEL !== 'futa05'));
   }
 
   /** New matches choose one of five named tiers; the tier's map and bot level go in with the match. */

@@ -13,6 +13,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import type { AddressInfo } from 'node:net';
 import { chromium } from 'playwright-core';
 import type { Page } from 'playwright-core';
+import { playedBefore } from './helpers/played-before.js';
 import { servePreview } from './helpers/preview-port.js';
 import { createHttpServer } from '../../server/src/http.js';
 import { MatchService } from '../../server/src/service.js';
@@ -125,6 +126,7 @@ type Run = (page: Page) => Promise<void>;
 
 const fresh = async (v: { w: number; h: number; tag: string }, run: Run) => {
   const ctx = await browser.newContext({ viewport: { width: v.w, height: v.h }, isMobile: v.w < 800, hasTouch: v.w < 800 });
+  await playedBefore(ctx); // every door open: a new player's menu has no Practice and no Online yet
   const page = await ctx.newPage();
   page.on('pageerror', (e) => errors.push(`${v.tag}: ${e.message}`));
   await page.addInitScript(() => {

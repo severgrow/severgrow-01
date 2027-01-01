@@ -68,6 +68,14 @@ const line = (page: Page) => page.evaluate(() => [...document.querySelectorAll<H
 const said = async (page: Page, not: string | null = null): Promise<string> => {
   await page.waitForFunction((was) => { const t = [...document.querySelectorAll('.first-words')].at(-1)?.textContent; return !!t && t !== was; }, not, { timeout: 8_000 });
   await page.waitForTimeout(900);
+  // (a slow machine may still be flying the board into its place, and the line with it: read once both stand still)
+  await page.evaluate(() => new Promise<void>((done) => {
+    const look = (was: string, looks: number): void => {
+      const at = (q: string) => [...document.querySelectorAll(q)].at(-1)?.getBoundingClientRect(), b = at('#board .hex-cell > path.hex'), now = `${b?.x} ${b?.y} ${at('.first-words')?.y}`;
+      if (now === was || !looks) done(); else setTimeout(look, 550, now, looks - 1);
+    };
+    look('', 12);
+  }));
   return (await line(page))!;
 };
 const up = (page: Page) => page.evaluate((k) => document.querySelector(k)!.getAttribute('aria-pressed') === 'true', BULB);
@@ -146,6 +154,51 @@ try {
       }
       await done();
     }
+  }
+
+  // THE RULES IN A LEVEL THAT STILL TEACHES (found 1 Jan: the lesson's next repaint shut the window it shares the glass
+  // with): opened from the pause menu or by a hold, they stay until they are closed, with nothing lit under them, and then
+  // the lesson goes on. `/` is the live route.
+  for (const [route, finished] of [['/test/', 0], ['/test/', 3], ['/test/', 6], ['/', 0], ['/', 6]] as const) {
+    const context = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, ...(WEBKIT ? {} : { isMobile: true }) });
+    const page = await context.newPage(), what = `${route} level ${finished + 1}`;
+    await page.addInitScript((n) => {
+      (window as any).__name = (x: unknown) => x;
+      for (const x of ['futa05:', 'futa05-test:']) {
+        localStorage.setItem(`${x}severgrow.install-prompt.v1`, '{"never":true}');
+        localStorage.setItem(`${x}severgrow.settings.v1`, JSON.stringify({ soundOn: false, sound: false, soundChosenAt: 4102444800000, music: false }));
+        localStorage.setItem(`${x}severgrow.campaign.progress.v3`, JSON.stringify({ version: 1, unlocked: n + 1, completed: Array.from({ length: n }, (_, i) => `c1-${String(i + 1).padStart(2, '0')}`), best: {} }));
+      }
+    }, finished);
+    await page.goto(f.origin + route);
+    await page.waitForFunction('window.__severgrow?.ready()');
+    await page.click('#menu-play');
+    await page.waitForTimeout(600);
+    if (await page.locator('#menu-campaign').isVisible()) await page.click('#menu-campaign');
+    await page.waitForFunction('window.__severgrow.state() && !window.__severgrow.busy() && window.__severgrow.state().actor === 0');
+    await page.waitForTimeout(2500);
+    const rules = () => page.evaluate(() => { const g = document.querySelector<HTMLElement>('#futasaku-glass'); return { open: !!g?.getClientRects().length && !!g.querySelector('.intel-howto'), lit: [...document.querySelectorAll('#tutorial-focus, #first-show')].filter((e) => e.getClientRects().length).length, words: [...document.querySelectorAll<HTMLElement>('.first-words')].filter((e) => !e.dataset.leaving).length }; });
+    const stay = async (how: string) => {
+      await page.waitForTimeout(3000); // longer than the lesson waits before it shows the move
+      assert.deepEqual(await rules(), { open: true, lit: 0, words: 0 }, `${what}: the rules stay open ${how}, and nothing is lit or said under them`);
+      await page.keyboard.press('Escape');
+      await page.waitForTimeout(700);
+      assert.equal((await rules()).open, false, `${what}: and close`);
+    };
+    await page.click('#hud-menu');
+    await page.click('#gm-howto');
+    await stay('from the pause menu');
+    if (route === '/test/' && finished) {
+      const box = (await page.locator(BULB).boundingBox())!;
+      await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+      await page.mouse.down(); await page.waitForTimeout(650); await page.mouse.up();
+      await page.locator('#futasaku-glass [data-intel-tab="rules"]').click();
+      await stay('after a hold');
+    }
+    // the lesson was only resting
+    if (route === '/test/') await page.waitForFunction(() => [...document.querySelectorAll('#tutorial-focus, #first-show, .first-words')].some((e) => e.getClientRects().length), undefined, { timeout: 15_000 });
+    await context.close();
+    ok(`${what}: the rules stay open until they are closed, then the lesson goes on`);
   }
 
   const { page, done } = await open(spots.get('bloom')!, { width: 390, height: 844 }, '/');

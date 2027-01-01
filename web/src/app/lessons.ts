@@ -9,7 +9,7 @@ import { coordKey } from '../../../src/engine/index.js';
 import type { Action, Card, Player, State, View } from '../../../src/engine/index.js';
 import type { Advice } from '../../../src/playtest/coach.js';
 import { CAMPAIGN, HELP, LESSON, OPP } from '../../../src/strings.js';
-import { FEATURES, IS_FUTA04 } from '../channel.js';
+import { CHANNEL, FEATURES, IS_FUTA04 } from '../channel.js';
 import { tapAnswer } from '../lessons/answer.js';
 import { SMALL_HOMES } from '../lessons/authored.js';
 import { IDLE_STEPS_MS, createIdleWatch, paceSteps, stagedSteps } from '../lessons/idle.js';
@@ -1046,15 +1046,19 @@ export function mountLessons(app: LessonsHooks) {
    * A STAGED GAME (levels 1-3 of the new start): no words, no box. The light says where, the hand of dots shows
    * how, the display does the sum or holds the score (docs/game/FIRST-GAMES.md).
    */
+  /** The player reads the rules. They stand in the same glass the lesson lights with, so the lesson rests until they close. */
+  const reading = (st: State): boolean => app.glassSurface?.mode() === 'intel' && !app.openSheet && !app.pregameHold && st.phase !== 'GAME_OVER';
+
   function renderStagedGame(lesson: Lesson, st: State): void {
     const glass = app.glassSurface!;
     hideLessonPlate();
     if (!firstGames) return void fetchFirstGames();
     const waiting = !app.handSettled || lessonStageActive();
-    if (app.pregameHold || app.openSheet || st.phase === 'GAME_OVER' || waiting) {
+    const read = reading(st);
+    if (app.pregameHold || app.openSheet || st.phase === 'GAME_OVER' || waiting || read) {
       publishLessonBeat(null);
       app.lessonBreath?.clear();
-      glass.hide();
+      if (!read) glass.hide();
       firstGames.clear();
       if (!waiting && !app.pregameHold) firstGames.hush();
       app.lessonShownKey = '';
@@ -1150,7 +1154,8 @@ export function mountLessons(app: LessonsHooks) {
     // `pregameHold`: the Who-starts ceremony owns the screen. A lesson (level 10 onwards, the only
     // levels that have both) must not paint its window or its light over the cards — the send-off
     // comes after the ceremony, when the hold is released and this function is repainted.
-    if (app.pregameHold || guidanceOff() || app.openSheet || st.phase === 'GAME_OVER') {
+    const read = reading(st);
+    if (app.pregameHold || guidanceOff() || app.openSheet || st.phase === 'GAME_OVER' || read) {
       publishLessonBeat(null);
       app.lessonBreath?.clear();
       hideLessonPlate();
@@ -1160,7 +1165,7 @@ export function mountLessons(app: LessonsHooks) {
       if (!app.pregameHold) firstGames?.hush();
       if (app.lessonShownKey) {
         app.lessonShownKey = '';
-        app.glassSurface.hide();
+        if (!read) app.glassSurface.hide();
       }
       return;
     }
@@ -1446,7 +1451,7 @@ export function mountLessons(app: LessonsHooks) {
   function openIntel(tab: IntelTabId, fullRules = false): void {
     if (!app.glassSurface || !app.session) return;
     const model = intelModel()!;
-    app.glassSurface.intel(model.data, { tab, labels: INTEL_TABS, ...(app.bulb ? { tabs: ['now', 'rules'] as const } : {}), howToHtml: sayHtml(howToReferenceHtml(app.session.state.config)), guide: model.guide, fullRules,
+    app.glassSurface.intel(model.data, { tab, labels: INTEL_TABS, ...(app.bulb ? { tabs: ['now', 'rules'] as const } : {}), howToHtml: sayHtml(howToReferenceHtml(app.session.state.config, CHANNEL !== 'futa05')), guide: model.guide, fullRules,
       onTab: (next) => store.set(INTEL_TAB_KEY, next) });
     app.intelState=app.session.state;
     $('futa04-help-button').setAttribute('aria-expanded','true');

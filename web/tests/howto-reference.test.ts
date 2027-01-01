@@ -33,6 +33,11 @@ describe('moves reference (How to)', () => {
     expect(a).not.toMatch(/opponent's hand|their hand|deck order/i);
   });
 
+  it('has no key that only says its own sentence again; the old 0.4 game keeps its three', () => {
+    expect(howToReferenceHtml()).not.toContain('<button');
+    expect(howToReferenceHtml(undefined, true).match(/<button[^>]*data-tip/g)).toHaveLength(3);
+  });
+
   it('follows the rules config: no Strengthen / Bomb sections when they are off', () => {
     const config = { ...newGame(1).config, allowStrengthen: false, fruitCardCount: 0 };
     const ref = howToReferenceHtml(config);

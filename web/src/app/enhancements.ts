@@ -217,6 +217,7 @@ export function mountEnhancements(app: EnhancementsHooks) {
       app.glassSurface = glass.mountGlassSurface(() => {
         $('futa04-help-button').setAttribute('aria-expanded','false');
         $('futa04-help-button').focus();
+        if (app.session && lessonActive()) render(); // the lesson rested under the window (app/lessons.ts reading): it goes on
       });
       app.tutorialGate = mountTutorialGate({
         onBlocked: onTutorialBlocked,

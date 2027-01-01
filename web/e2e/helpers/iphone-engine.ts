@@ -16,6 +16,19 @@ export const ENGINE_DIED = /(?:Target|Page) crashed|the engine's page process di
 export const playAgain = (code: number, log: string, platform: string, round: number): boolean =>
   code !== 0 && round === 1 && platform === 'linux' && ENGINE_DIED.test(log);
 
+/**
+ * The same rule for one game of a suite that plays many wins: every win is a chance for the engine to die, so a whole
+ * suite played again meets as many chances again (1 Jan: two deaths over four plays of first-games). Here only the game
+ * that died is played again, once. Such a suite is not played again as a whole: `onIphoneEngine(suite, false)`.
+ */
+export const gameAgain = async (name: string, game: () => Promise<void>, platform: string = process.platform): Promise<void> => {
+  try { await game(); } catch (e) {
+    if (!playAgain(1, String(e), platform, 1)) throw e;
+    console.log(`::notice title=${name}::the Linux build of the iPhone engine died while drawing (not the page); this game is played again once`);
+    await game();
+  }
+};
+
 /** The engine's own page processes and what the system says of each: its state, and whether it is being written to a crash file. */
 const engineProcesses = (): string[] => {
   try {
@@ -33,7 +46,10 @@ const engineProcesses = (): string[] => {
  * the system takes to write its crash file (GitHub's machines write one, 31 Dec): that is a dead page, not a slow one.
  */
 export const lastWord = async (page: Page): Promise<string> => {
-  const answer = await Promise.race([page.evaluate(() => JSON.stringify({ classes: document.documentElement.className })), new Promise<null>((said) => setTimeout(() => said(null), 5000))]).catch((e: unknown) => String(e));
+  const answer = await Promise.race([page.evaluate(() => {
+    const h = (window as unknown as { __severgrow?: { busy(): boolean; state(): { phase: string; result?: unknown } | null } }).__severgrow, s = h?.state();
+    return JSON.stringify({ classes: document.documentElement.className, hidden: document.hidden, busy: h?.busy(), phase: s?.phase, result: s?.result });
+  }), new Promise<null>((said) => setTimeout(() => said(null), 5000))]).catch((e: unknown) => String(e));
   if (answer !== null) return answer;
   const now = engineProcesses();
   if (now.some((p) => /dumping 1/.test(p))) return `Page crashed: its process is being written to a crash file (${now.join('; ')})`;
@@ -49,10 +65,10 @@ const play = (file: string): Promise<{ code: number; log: string }> => new Promi
   child.on('close', (code) => done({ code: code ?? 1, log }));
 });
 
-export const onIphoneEngine = async (suite: string): Promise<void> => {
+export const onIphoneEngine = async (suite: string, whole = true): Promise<void> => {
   const file = fileURLToPath(new URL(`../${suite}.ts`, import.meta.url));
   let round = 1, end = await play(file);
-  if (playAgain(end.code, end.log, process.platform, round)) {
+  if (whole && playAgain(end.code, end.log, process.platform, round)) {
     console.log(`::notice title=${suite}::the Linux build of the iPhone engine died while drawing (not the page); played again once`);
     round++; end = await play(file);
   }
