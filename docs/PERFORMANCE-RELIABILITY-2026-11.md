@@ -4443,3 +4443,8 @@ Every range overlaps. Nineteen frames in twenty stay within the same 17, 33 or 5
 Checks whose cause was found on the way: `rotation-tablet-ios` set the desk window's size and the game, measuring its own window again on a slow machine,
 put its own size back; the suite now sets it with a style the page cannot overwrite. `endgame-planet` needs a connection: in a private network the browser
 says it is offline and the card shows the board, as it should.
+
+Two more on GitHub's first run of it, neither the page. `bulb-ios` counted frames for one 1.5 s window while an answer rested and got 9: every one was asked for by
+the dot display changing its message (two changes in 20 s, about twenty frames each, then still). It now takes up to four windows and needs one that is quiet; anything
+that keeps asking fills them all. `offline-finish-ios` listened once after a loss and met a rest in the music (0.00048 against 0.0005); it listens until it hears
+it, for at most 8 s, as its other check does. Both bars are unchanged.

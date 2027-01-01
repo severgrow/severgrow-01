@@ -148,7 +148,9 @@ try {
     const c = await card(p); await picture(p, `${shots}/loss.png`);
     check('[a loss, no connection] the result stays: the page is not loaded again', c.card && loads.length === 0, { ...c, loads });
     if (ROUTE === '/test/') check('[a loss, no connection] its board is the painted one', c.board && c.painted, c);
-    const h = await heard(p); check('[a loss, no connection] the sound engine still plays', h.on && h.loud > 0.0005, h);
+    // The music has rests: listen until it is heard, for at most 8 s (as below); the bar is the same.
+    let h = await heard(p); for (let i = 0; i < 16 && !(h.on && h.loud > 0.0005); i++) { await p.waitForTimeout(500); h = await heard(p); }
+    check('[a loss, no connection] the sound engine still plays', h.on && h.loud > 0.0005, h);
     await p.locator('#go-replay').tap(); const replay = await p.waitForSelector('#replay:not([hidden])', { timeout: 10_000 }).then(() => true, () => false);
     await p.waitForTimeout(1000); await picture(p, `${shots}/replay.png`);
     check('[a loss, no connection] WATCH REPLAY opens', replay && loads.length === 0, loads);

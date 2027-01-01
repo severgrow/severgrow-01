@@ -133,12 +133,19 @@ try {
       }
       if (kind === 'throw') {
         await page.waitForTimeout(6000);
-        const frames = await page.evaluate(async () => {
-          let n = 0; const real = window.requestAnimationFrame; window.requestAnimationFrame = (cb) => { n++; return real(cb); };
-          await new Promise((r) => setTimeout(r, 1500)); window.requestAnimationFrame = real; return n;
+        // The dot display may change its message meanwhile (some twenty frames, then still; named on the iPhone engine,
+        // 2027-01-01), so one window can land on that. Anything that keeps asking fills all four; the bar is the same.
+        const windows = await page.evaluate(async () => {
+          const real = window.requestAnimationFrame, all: number[] = [];
+          for (let i = 0; i < 4 && !(all.at(-1)! <= 3); i++) {
+            let n = 0; window.requestAnimationFrame = (cb) => { n++; return real(cb); };
+            await new Promise((r) => setTimeout(r, 1500)); all.push(n);
+          }
+          window.requestAnimationFrame = real; return all;
         });
-        assert.ok(frames <= 3, `at rest the answer asks for no frames (${frames})`);
-        ok(`the answer at rest asks for no frames (${frames})`);
+        const frames = Math.min(...windows);
+        assert.ok(frames <= 3, `at rest the answer asks for no frames (${windows.join(', ')})`);
+        ok(`the answer at rest asks for no frames (${windows.join(', ')})`);
       }
       if (kind === 'home') {
         if (await up(page)) { await page.keyboard.press('Escape'); assert.equal(await up(page), false, 'Escape puts it away'); }
