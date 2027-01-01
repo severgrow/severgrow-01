@@ -26,7 +26,8 @@ export const homeLight = (t: number): number => smooth((t - RIDE.overFrom) / (RI
  *  until the camera is moving, and is gone before the ground leans away. */
 export const homeSunk = (rest: number, t: number, mine: boolean, shown = Infinity): number =>
   // (`shown`: how long the ground has been coming up. A slow phone skips frames: the tile never thins out over ground still dark.)
-  (mine ? Math.min(smooth(1 - rest / FOLD.sinkMs), smooth((shown - FOLD.groundMs) / 160)) : smooth(t / .3));
+  // (...and a phone too slow for even that has the camera leave first: then the ground turns away, and no tile may ride over it.)
+  (mine ? Math.max(Math.min(smooth(1 - rest / FOLD.sinkMs), smooth((shown - FOLD.groundMs) / 160)), smooth(t / .1)) : smooth(t / .3));
 /** ...and how much larger it is until then: it lifts a little as the ground comes up, and is laid down. */
 export const homeLift = (rest: number, sunk: number): number => 1 + FOLD.over * smooth((FOLD.restMs - rest) / (FOLD.restMs - FOLD.sinkMs)) * (1 - sunk);
 /** How far my land's own set has turned into the one worn in the match. */

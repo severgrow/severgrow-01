@@ -4466,3 +4466,41 @@ asks the page for its last word like the suites that play to a win, and is playe
 
 The fifth run: `online-turn-gate` draws a new match until the right seat starts, and eight tries miss once in 256, in each of its scenarios: it has forty now. `first-games-ios` looked once,
 0.7 s after the hand was ready, for the light on the lit card: it may take up to 6 s on a slow machine now, and must then stay there. Same distances as before.
+
+### The release of 2027-01-01 measured (328cdaef against the live 806edd83, route `/`)
+
+`performance-lifecycle`, 390x844 at 3x, 4x slower processor, the two builds turn about, two runs each, ms of work per second:
+
+| | live | release |
+|---|---|---|
+| Menu, the Planet turning | 884 to 945 | 919 to 957 |
+| Menu asleep | 2, 2 | 2, 2 |
+| Planet at rest | 2 to 8 | 2 to 8 |
+| Planet, drag and zoom | 825, 829 | 823, 826 |
+| 3,000 tiles owned, drag | 644, 659 | 650, 670 |
+| Ten trips between menu and match | 991, 994 | 996, 997 |
+| Board at rest, four windows each (the dot display's new order of messages included) | 33 7 2 16, 34 6 2 16 | 33 3 6 15, 36 2 6 15 |
+| Page left | 2, 3 | 2, 3 |
+
+Level everywhere. Music: the longest near-silence measured was 12 s and is under 1.5 s (`music`, `music-ios`); it is composed by the same worker in the same pieces.
+
+**The first lesson never went to sleep, and now does.** The first three games are played at `/` for the first time in this release, so `tap-budget` met them there for the
+first time: 288 frames asked for and 856 style passes in the 12 s in which a new player reads (budgets 6 and 110). Three causes, all the page's:
+
+- the light round the Draw pile was scaled about a point 10 px off (the pile itself stands lower in its step), so it crept a third of a pixel with every breath
+  (`pivotAt` in `web/src/player/outline.ts`);
+- an edge at 658.65 was written 658.6 and 658.7 in turn, and never counted as still (`sameReading` in `web/src/player/focus-rest.ts`);
+- the lesson's breath was ADDED to the pile's own, and its light, a drawing, breathed by `scale`. Chromium gives neither to the graphics chip: each was 20 style passes a second,
+  71 with the hand's. The pile's own breath is now put away while the lesson's stands on its size, and the light breathes by `transform`: one a second.
+
+Now 0 frames and 27 style passes in the same 12 s.
+
+GitHub's first run of it stopped at four more:
+
+- `descent`: on a machine too slow to light the ground before the camera left, the match's tile was still laid over a Planet that was already turning away. However slow the
+  phone, it is gone by a tenth of the ride now (`homeSunk` in `web/src/descent/ride.ts`).
+- `rotation-tablet-ios`: turned with a lesson's words up, a tablet had its cockpit 14 px too high for up to a second: it was placed by a hand that had stepped down 24 px to make
+  room for the words. It is placed by where the hand lies (`web/src/app/layout.ts`).
+- `finish-fit` on 320x568: the board's window had 48% of the card once "what's next" stood there as well. Two small lines are closer together; it has its half again.
+- `endgame-planet` opened a saved game one move from its end and looked for the Planet on the card, which is settled before the last scene from the balance read in a match's last
+  turns. The suite seeds that balance now, as a whole game would.

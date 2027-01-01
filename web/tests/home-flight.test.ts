@@ -28,6 +28,8 @@ describe('one tile, lying on the ground', () => {
   it('never thins out over ground that is still dark, however few frames the phone offers', () => {
     expect(homeSunk(0, 0, true, FOLD.groundMs)).toBe(0);
     expect(homeSunk(0, .1, true, FOLD.groundMs + 160)).toBe(1);
+    // (GitHub, 2027-01-01: the camera left while the ground was still coming up, and there were two tiles)
+    expect(homeSunk(0, .1, true, 0)).toBe(1);
     expect(readFileSync(new URL('../src/descent/descent.css', import.meta.url), 'utf8')).toContain(`.world-grid { transition: opacity ${FOLD.groundMs}ms ease-out; }`);
   });
   it('is lifted a little as the ground comes up, and laid down at exactly its land\'s size', () => {

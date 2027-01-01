@@ -1,7 +1,7 @@
 // The light goes round the thing exactly: its turn, its size right now, its thickness, the cards under it (player/outline.ts).
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { CUT_EDGE, corners, glowScale, posed, roundedPath, without } from '../src/player/outline.js';
+import { CUT_EDGE, corners, glowScale, pivotAt, posed, roundedPath, without } from '../src/player/outline.js';
 
 /** What a browser reports for a card `w` by `h`, scaled and turned about its middle. */
 const reported = (w: number, h: number, deg: number, k: number, x = 100, y = 200) => {
@@ -11,6 +11,22 @@ const reported = (w: number, h: number, deg: number, k: number, x = 100, y = 200
 const side = (a: { x: number; y: number }, b: { x: number; y: number }) => Math.hypot(a.x - b.x, a.y - b.y);
 
 describe('the outline of a lit thing', () => {
+  it('a thing that stands 10 px lower by its own transform breathes about one point, and its light stands still (the Draw pile in its turn)', () => {
+    // as the browser draws it: about (ox, oy) of the page's own place, first the breath, then the move and the size
+    const w = 50, h = 70, at = { x: 100, y: 500 }, origin = { x: 25, y: 70 }, moved = { x: 0, y: 10 }, grown = 1.2532;
+    const drawn = (breath: number) => {
+      const p = (x: number, y: number) => ({ x: at.x + origin.x + breath * (moved.x + grown * (x - origin.x)), y: at.y + origin.y + breath * (moved.y + grown * (y - origin.y)) });
+      const a = p(0, 0), c = p(w, h);
+      return corners({ box: { left: a.x, top: a.y, width: c.x - a.x, height: c.y - a.y }, w, h, deg: 0 });
+    };
+    for (const breath of [1, 1.0123, 1.03]) {
+      const pts = drawn(breath), about = pivotAt(pts, { w, h, x: origin.x, y: origin.y, moved, grown, deg: 0 });
+      expect(about.x).toBeCloseTo(125, 6);
+      expect(about.y).toBeCloseTo(570, 6);
+      const still = without({ pts, r: 4, under: [] }, about, breath).pts;
+      still.forEach((q, i) => { expect(q.x).toBeCloseTo(drawn(1)[i]!.x, 6); expect(q.y).toBeCloseTo(drawn(1)[i]!.y, 6); });
+    }
+  });
   for (const [deg, k] of [[0, 1], [5.6, 1], [-5.25, 1.055], [3, 0.72], [-12, 1.25]] as const) {
     it(`a card turned ${deg} degrees at ${k} of its size: its own corners`, () => {
       const p = corners({ box: reported(49, 68, deg, k), w: 49, h: 68, deg });

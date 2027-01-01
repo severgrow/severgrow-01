@@ -30,7 +30,11 @@ export const breathAt = (ms: number): number => {
   const at = (((ms % LESSON_BREATH.ms) + LESSON_BREATH.ms) % LESSON_BREATH.ms) / LESSON_BREATH.ms * STEPS, i = Math.floor(at);
   return sizeAt(i / STEPS) + (sizeAt((i + 1) / STEPS) - sizeAt(i / STEPS)) * (at - i);
 };
-const FRAMES = Array.from({ length: STEPS + 1 }, (_, i) => ({ scale: sizeAt(i / STEPS).toFixed(5) }));
+/** The breath on top of a thing that already stands at `base` of its size. */
+const framesAt = (base: number) => Array.from({ length: STEPS + 1 }, (_, i) => ({ scale: (base * sizeAt(i / STEPS)).toFixed(5) }));
+const FRAMES = framesAt(1);
+/** The same for its light: a drawing only breathes on the graphics chip by `transform`; by `scale` the page drew it, 20 times a second. */
+const LIGHT_FRAMES = Array.from({ length: STEPS + 1 }, (_, i) => ({ transform: `scale(${sizeAt(i / STEPS).toFixed(5)})` }));
 
 /**
  * THE LIGHT BREATHES WITH THE THING (2027-01-01). The card grows by 3% and back; a light that stands still is then off it, and
@@ -55,7 +59,7 @@ export const breatheLight = (light: SVGElement | HTMLElement, at: { x: number; y
   if (light.style.transformOrigin !== origin) light.style.transformOrigin = origin;
   if (lit?.el === light && lit.breath.playState === only.breath.playState) return;
   lit?.breath.cancel();
-  const breath = light.animate(FRAMES, { duration: LESSON_BREATH.ms, iterations: Infinity });
+  const breath = light.animate(LIGHT_FRAMES, { duration: LESSON_BREATH.ms, iterations: Infinity });
   breath.id = LESSON_BREATH_ID;
   lit = { el: light, breath };
   keepTime();
@@ -84,7 +88,8 @@ const LIGHTS_ITSELF = /#smart-led\b/;
  * If the pile's own rule is not running at all, the lesson's breath fills in and the pile is never
  * left still.
  */
-const OWN_BREATH = new Set(['futa04-draw-pile-breathe', 'futa04-draw-pile-glow']);
+const OWN_SIZE = 'futa04-draw-pile-breathe';
+const OWN_BREATH = new Set([OWN_SIZE, 'futa04-draw-pile-glow']);
 const ownBreathOf = (el: Element): Animation[] => {
   if (typeof el.getAnimations !== 'function') return [];
   // The pile's glow breathes on its card's ::after (smart-cockpit.ts), so look inside the pile too.
@@ -104,12 +109,19 @@ export type LessonBreath = {
 export const mountLessonBreath = (): LessonBreath => {
   let nodes: Element[] = [];
   let animations: Animation[] = [];
-  /** A surface's own breathe, frozen while the lesson's breath is the one pulse. */
-  let ownHeld: Animation[] = [];
+  /** A surface's own pulses, held while the lesson's breath is the one pulse. `at`: where a breath that was taken over was. */
+  let ownHeld: { own: Animation; el: Element; at: number | null }[] = [];
   let still = false;
 
   const releaseOwn = () => {
-    for (const animation of ownHeld) animation.play();
+    for (const { own, at, el } of ownHeld) {
+      if (at !== null) {
+        // (a beat that is over may have taken the rule with it: a breath nobody asks for any more stays away)
+        if (!getComputedStyle(el).animationName.includes((own as CSSAnimation).animationName)) continue;
+        own.currentTime = at;
+      }
+      own.play();
+    }
     ownHeld = [];
   };
 
@@ -146,17 +158,25 @@ export const mountLessonBreath = (): LessonBreath => {
     nodes = targets;
     for (const el of targets) {
       if (typeof el.animate !== 'function') continue;
+      // A surface that breathes by itself (the Draw pile) is taken over where it is: its own breath goes away and the
+      // lesson's stands on the size it had. Two animations of one thing's size, or one that adds to another, are drawn by
+      // the page on every step; one alone is left to the graphics chip (2027-01-01: 47 style passes a second while a new player read).
+      let base = 0;
       for (const own of ownBreathOf(el)) {
+        const takes = (own as CSSAnimation).animationName === OWN_SIZE;
+        ownHeld.push({ own, el, at: takes ? Number(own.currentTime ?? 0) : null });
         own.pause();
-        ownHeld.push(own);
+        if (!takes) continue;
+        base = parseFloat(getComputedStyle(el).scale) || 1;
+        own.cancel();
       }
       // `composite: 'add'` makes the breath ADD to whatever scale the element already has (a
       // `scale` addition multiplies), so the lifted card keeps its 1.055, the Draw pile keeps its
       // own size, and the lesson only adds the 3% breath on top. A replace animation would shrink
       // the lifted card back to 1 at the bottom of its breath.
       const animation = el.animate(
-        FRAMES,
-        { duration: LESSON_BREATH.ms, iterations: Infinity, composite: 'add' },
+        base ? framesAt(base) : FRAMES,
+        { duration: LESSON_BREATH.ms, iterations: Infinity, composite: base ? 'replace' : 'add' },
       );
       animation.id = LESSON_BREATH_ID;
       animations.push(animation);

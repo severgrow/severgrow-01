@@ -294,13 +294,16 @@
   }
   #gameover[data-anatomy='planet'] .go-card {
     --go-gutter: 13px;
-    padding: 11px var(--go-gutter) 10px;
+    padding: 10px var(--go-gutter) 9px;
   }
   /* The rhythm is the same value, tightened once for the short plate: no tier regains a margin of
      its own here, so A->B, B->C and C->D stay equal at 320x568 and 360x640. */
   #gameover[data-anatomy='planet'] .go-card { --go-tier-gap: 10px; }
   #gameover[data-anatomy='planet'] .go-title { font-size: clamp(1.45rem, 7vw, 1.85rem); }
   #gameover[data-anatomy='planet'] .go-score { font-size: 1.4rem; }
+  /* The two small lines are as tall as their letters: with the line that says what is next, the window keeps half the plate at 320x568. */
+  #gameover[data-anatomy='planet'] .go-context,
+  #gameover[data-anatomy='planet'] .go-note .go-sub { line-height: 1; }
   #gameover[data-anatomy='planet'] .go-buttons { gap: 6px; }
   #gameover[data-anatomy='planet'] .go-key-row { gap: 6px; }
   #gameover[data-anatomy='planet'] .go-buttons .btn,

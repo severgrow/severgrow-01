@@ -29,7 +29,7 @@ const WATCH = () => {
   const read = () => {
     const light = document.getElementById('tutorial-focus'), cs = light && getComputedStyle(light);
     if (!light || !cs || cs.display === 'none' || Number(cs.opacity) < 0.05) { who = ''; return; }
-    const size = parseFloat(cs.scale) || 1, [ox, oy] = cs.transformOrigin.split(' ').map(parseFloat) as [number, number];
+    const size = (parseFloat(cs.scale) || 1) * (cs.transform === 'none' ? 1 : new DOMMatrix(cs.transform).a), [ox, oy] = cs.transformOrigin.split(' ').map(parseFloat) as [number, number];
     const names = (light.dataset.who ?? '').split(' ').filter(Boolean), paths = [...light.querySelectorAll('path.focus-glow')];
     if (names.length !== 1 || paths.length !== 1) return;
     const name = names[0]!;

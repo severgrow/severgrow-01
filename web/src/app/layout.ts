@@ -278,7 +278,10 @@ export function mountLayout(app: LayoutHooks) {
     const shiftX = Math.min(wantX - ((seenLeft + seenRight) / 2 - sx), innerWidth - air - (dock.right - sx));
     // From the dock's top to the hand's bottom line (kept for a hand that is empty for a moment: nothing may jump).
     const restTop = dock.top - sy;
-    if (cards.length) handReach = Math.max(...cards.map((r) => r.bottom)) - dock.top;
+    // (Where the hand lies, not where it has stepped to: it makes room for a lesson's words (first-games/say.ts). Turned with
+    // words up, a tablet had its cockpit 14 px too high until the hand had come back.)
+    const hand = document.getElementById('hand'), stepped = hand ? parseFloat(getComputedStyle(hand).translate.split(' ')[1] ?? '') || 0 : 0;
+    if (cards.length) handReach = Math.max(...cards.map((r) => r.bottom)) - stepped - dock.top;
     const reach = handReach || dock.height, lowest = innerHeight - 12 - dock.height;
     root.style.setProperty('--side-dock-shift', `${Math.round(shiftX)}px`);
     root.style.setProperty('--side-dock-shift-y', `${Math.round(Math.max(8, Math.min(innerHeight / 2 - reach / 2, lowest)) - restTop)}px`);

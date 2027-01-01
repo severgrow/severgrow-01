@@ -10,7 +10,7 @@ import { BACK_CLOSES } from '../platform/back-closes-sheet.js';
 import { belowTheMark } from './clear-of-mark.js';
 import { say } from '../logic/mouse-words.js';
 import { READING_LIFT, readingBox } from './reading-box.js';
-import { createGlances, createStillness, focusSignature, glideShare, wakesFocus } from './focus-rest.js';
+import { createGlances, createStillness, focusSignature, glideShare, sameReading, wakesFocus } from './focus-rest.js';
 import { LESSON_BREATH, breathOf, breatheLight } from './lesson-breath.js';
 import { glowScale, outlineOf, outlinePath, pivotOf, without } from './outline.js';
 import type { Pt } from './outline.js';
@@ -519,7 +519,7 @@ export const mountGlassSurface = (onClose: () => void) => {
   const glance = () => {
     glanceTimer = 0;
     if (!resting || mode !== 'tutorial' || lightOff || document.hidden) return;
-    if (focusSignature(measureTarget(targetSelector, targetShape, lessonFocus), smooth, false) !== restReading) startLoop();
+    if (!sameReading(focusSignature(measureTarget(targetSelector, targetShape, lessonFocus), smooth, false), restReading)) startLoop();
     else planGlance();
   };
   const unrest = () => {

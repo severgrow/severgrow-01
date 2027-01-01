@@ -307,7 +307,7 @@ const playToCard = async (vp: { width: number; height: number }, scenario: Scena
   page.on('pageerror', (e) => errors.push(e.message));
   await seedSettings(page, { sound: false, soundOn: false, soundChosenAt: 4102444800000, music: false, coach: false, speed: 'skip', reduceMotion: at.reduceMotion ?? true, autoSkip: false, confirmPolicy: 'always' });
   await stub(page, scenario, delayMs);
-  await page.addInitScript(({save,prefixes}) => { (window as any).__name=(f:unknown)=>f; for(const prefix of prefixes){localStorage.setItem(prefix+'severgrow.save.v7',save);localStorage.setItem(prefix+'severgrow.install-prompt.v1',JSON.stringify({games:0,shown:true,never:true}));} },{save:positionSave({state:winningPosition(),coach:{step:99,taught:[],known:[],choice:0,summaryDone:true}}),prefixes:[...SETTINGS_PREFIXES]});
+  await page.addInitScript(({save,prefixes}) => { (window as any).__name=(f:unknown)=>f; for(const prefix of prefixes){localStorage.setItem(prefix+'severgrow.save.v7',save);localStorage.setItem(prefix+'severgrow.seeds.balance.v1','150');/* read by a whole game's last turns (play.ts), and the card is settled from it */localStorage.setItem(prefix+'severgrow.install-prompt.v1',JSON.stringify({games:0,shown:true,never:true}));} },{save:positionSave({state:winningPosition(),coach:{step:99,taught:[],known:[],choice:0,summaryDone:true}}),prefixes:[...SETTINGS_PREFIXES]});
   await page.goto(origin + (at.path ?? ''), { waitUntil: 'load' });
   await resumeSavedGame(page);
   await page.waitForFunction('(() => { const h = window.__severgrow; return !!h && !!h.state(); })()', undefined, { timeout: 40_000 });

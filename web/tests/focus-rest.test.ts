@@ -46,6 +46,13 @@ describe('stillness', () => {
     expect([still.seen('a', 0), still.seen('a', 16), still.seen('a', 33), still.seen('b', 50), still.seen('b', 66), still.seen('b', 75), still.seen('b', 83)])
       .toEqual([false, false, true, false, false, false, true]);
   });
+  it('an edge that is written 658.6 and 658.7 in turn stands still; one that creeps on does not', () => {
+    const at = (left: number) => focusSignature(box(left), box(left), false);
+    const flips = createStillness(60);
+    expect([0, 16, 33, 50, 66].map((t, i) => flips.seen(at(i % 2 ? 658.651 : 658.649), t))).toEqual([false, false, false, false, true]);
+    const creeps = createStillness(60);
+    expect([0, 16, 33, 50, 66, 83, 100, 116].some((t, i) => creeps.seen(at(100 + i * 0.1), t))).toBe(false);
+  });
   it('waking forgets what was seen, so the same reading must hold again', () => {
     const still = createStillness(20);
     still.seen('a', 0); still.seen('a', 10);

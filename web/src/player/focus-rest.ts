@@ -43,6 +43,19 @@ export const focusSignature = (measured: Box | null, drawn: Box | null, holding:
   return `${measured ? boxKey(measured) : '-'}>${drawn ? boxKey(drawn) : '-'}`;
 };
 
+const NUMBER = /-?\d+(?:\.\d+)?/g;
+/**
+ * The same place? Readings are written to a tenth of a pixel, and a thing that stands still while it breathes is measured a
+ * hundredth off now and then: an edge at 658.65 is written 658.6 and 658.7 in turn, for ever. One step of the last figure is
+ * the same place; anything further, or anything else about the reading, is not.
+ */
+export const sameReading = (a: string | null, b: string | null): boolean => {
+  if (a === b) return true;
+  if (a === null || b === null || a.replace(NUMBER, '#') !== b.replace(NUMBER, '#')) return false;
+  const was = a.match(NUMBER) ?? [], is = b.match(NUMBER) ?? [];
+  return was.every((v, i) => Math.abs(Number(v) - Number(is[i])) < 0.15);
+};
+
 /** Watches the readings. `seen` (with the frame's time) answers true when the loop may rest. */
 export const createStillness = (ms = STILL_MS, minFrames = STILL_MIN_FRAMES) => {
   let last: string | null = null;
@@ -50,7 +63,7 @@ export const createStillness = (ms = STILL_MS, minFrames = STILL_MIN_FRAMES) => 
   let frames = 0;
   return {
     seen(signature: string | null, now: number): boolean {
-      if (signature === null || signature !== last) { last = signature; since = now; frames = signature === null ? 0 : 1; return false; }
+      if (signature === null || !sameReading(signature, last)) { last = signature; since = now; frames = signature === null ? 0 : 1; return false; }
       frames += 1;
       return frames >= minFrames && now - since >= ms;
     },

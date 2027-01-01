@@ -59,11 +59,25 @@ const turnOf = (cs: CSSStyleDeclaration): number => {
   return (m ? (Math.atan2(m.b, m.a) * 180) / Math.PI : 0) + (cs.rotate && cs.rotate !== 'none' ? num(cs.rotate) : 0);
 };
 
-/** The point of the screen a thing grows and turns about. */
+/**
+ * The point of the screen a thing's `scale` grows it about. Its corners say where its origin is DRAWN; what its own `transform`
+ * moves it by comes after the scale, so the point it grows about is that much further back (the Draw pile stands 10 px lower
+ * in its turn: its light drifted a third of a pixel with every breath, and a light that drifts never rests).
+ */
+export const pivotAt = (pts: readonly Pt[], o: { w: number; h: number; x: number; y: number; moved: Pt; grown: number; deg: number }): Pt => {
+  const [a, b, , d] = pts as [Pt, Pt, Pt, Pt], x = o.x / o.w, y = o.y / o.h;
+  const k = Math.hypot(b.x - a.x, b.y - a.y) / o.w / (o.grown || 1), t = (o.deg * Math.PI) / 180, cos = Math.cos(t), sin = Math.sin(t);
+  return {
+    x: a.x + (b.x - a.x) * x + (d.x - a.x) * y - k * (o.moved.x * cos - o.moved.y * sin),
+    y: a.y + (b.y - a.y) * x + (d.y - a.y) * y - k * (o.moved.x * sin + o.moved.y * cos),
+  };
+};
 export const pivotOf = (el: HTMLElement): Pt => {
   const cs = getComputedStyle(el), w = el.offsetWidth || 1, h = el.offsetHeight || 1, [ox = '', oy = ''] = cs.transformOrigin.split(' ');
-  const [a, b, , d] = corners({ box: el.getBoundingClientRect(), w, h, deg: turnOf(cs) }) as [Pt, Pt, Pt, Pt], x = num(ox) / w, y = num(oy) / h;
-  return { x: a.x + (b.x - a.x) * x + (d.x - a.x) * y, y: a.y + (b.y - a.y) * x + (d.y - a.y) * y };
+  const m = cs.transform && cs.transform !== 'none' ? new DOMMatrixReadOnly(cs.transform) : null;
+  return pivotAt(corners({ box: el.getBoundingClientRect(), w, h, deg: turnOf(cs) }), {
+    w, h, x: num(ox), y: num(oy), moved: { x: m?.e ?? 0, y: m?.f ?? 0 }, grown: m ? Math.hypot(m.a, m.b) : 1, deg: cs.rotate && cs.rotate !== 'none' ? num(cs.rotate) : 0,
+  });
 };
 /** The same outline as it is `size` times smaller about a point: a breathing thing without its breath. */
 export const without = (o: Outline, at: Pt, size: number): Outline => {
