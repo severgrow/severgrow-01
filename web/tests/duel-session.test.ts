@@ -19,6 +19,7 @@ import { DuelClient } from '../../server/src/client.js';
 import type { FetchLike, KeyValue } from '../../server/src/client.js';
 import { fromEngineResult } from '../../server/src/protocol.js';
 import type { MatchViewPayload } from '../../server/src/protocol.js';
+import { finishSub } from '../src/online/duel-session.js';
 import {
   OnlineSession,
   createOnlineDriver,
@@ -364,6 +365,20 @@ describe('OnlineSession turn flow', () => {
     expect(info?.title).toBe('You lost');
     // Same sentence offline renders for the same result (perspective-aware, one source).
     expect(info?.reason).toBe('You resigned.');
+    // The score cannot say why this ended, so the card's one line does (2027-01-01: "You won 1 - 1" explained nothing).
+    expect(info?.sub).toBe('You resigned');
+  });
+});
+
+describe('the one line under the score of a duel', () => {
+  it('names the opponent, unless the game ended away from the board', () => {
+    expect(finishSub('Moss', 'deck_exhaustion', true)).toBe('vs Moss');
+    expect(finishSub(null, 'strangle', false)).toBe('Online duel');
+    expect(finishSub('Moss', 'resigned', true)).toBe('Moss resigned');
+    expect(finishSub(null, 'resigned', true)).toBe('The opponent resigned');
+    expect(finishSub('Moss', 'timeout', true)).toBe('Moss ran out of time');
+    expect(finishSub('Moss', 'resigned', false)).toBe('You resigned');
+    expect(finishSub('Moss', 'timeout', false)).toBe('You ran out of time');
   });
 });
 
@@ -563,6 +578,7 @@ describe('a Grow that ENDS the game is committed at once (the owner\'s KO win)',
     expect(os.finished).toBe(true);
     const info = os.finishInfo();
     expect(info?.title).toBe('You won');
+    expect(info?.sub).toMatch(/^(vs |Online duel$)/); // the board says why: the line stays the opponent's
     expect(info?.reason).toContain('surrounded');
     // The strip reads the decided match (never "Your turn" on a finished duel).
     expect(duelUiFromSnapshot(driver.snapshot(), false, false).turn).toBe('finished');

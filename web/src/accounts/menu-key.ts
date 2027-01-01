@@ -8,7 +8,6 @@
 // Kept tiny on purpose: it rides in the main bundle, so it imports no network client.
 import type { KeyValue } from '../../../server/src/client.js';
 import { MENU, PROFILE } from '../../../src/strings.js';
-import { taggedName } from '../../../src/player-tag.js';
 import { readAccount } from './core.js';
 import { duelApiUrl } from '../online/config.js';
 
@@ -28,14 +27,14 @@ export const accountsConfiguredInThisBuild = (): boolean => {
   return accountsConfigured({ supabaseUrl: env.VITE_SUPABASE_URL?.trim().replace(/\/+$/, ''), duelApi: !!duelApiUrl(), flag: env.VITE_ACCOUNTS });
 };
 
-/** The signed-in player's shown name, or null for a guest / nobody. */
+/** The signed-in player's nickname, as Profile shows it (the #tag stays in Settings), or null for a guest / nobody. */
 const signedInName = (kv: KeyValue | null): string | null => {
   try {
     const raw = kv?.get(IDENTITY_KEY);
     const id = raw ? (JSON.parse(raw) as { playerId?: unknown; kind?: unknown; displayName?: unknown }) : null;
     if (!id || typeof id.playerId !== 'string' || id.kind !== 'account' || typeof id.displayName !== 'string' || !id.displayName) return null;
     if (readAccount(kv)?.playerId !== id.playerId) return null;
-    return taggedName(id.displayName, id.playerId);
+    return id.displayName;
   } catch {
     return null;
   }

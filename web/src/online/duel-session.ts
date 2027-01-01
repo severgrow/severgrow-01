@@ -1,7 +1,7 @@
 // Phase 5 — OnlineSession: Draw commits, mid-turn draft + Undo, Throw batches; display via perspective.
 import { viewFor } from '../../../src/engine/index.js';
 import type { Action, Event, Player, State, View } from '../../../src/engine/index.js';
-import type { MatchViewPayload } from '../../../server/src/protocol.js';
+import type { MatchViewPayload, OnlineEndReason } from '../../../server/src/protocol.js';
 import { buildSteps } from '../logic/anim.js';
 import type { Step } from '../logic/anim.js';
 import type { Played } from '../logic/session.js';
@@ -12,7 +12,7 @@ import { harvestFigure } from '../logic/harvest.js';
 import type { HarvestFigure } from '../logic/harvest.js';
 import { resultReason, resultTitle } from '../logic/log.js';
 import type { Highlight } from '../logic/highlights.js';
-import { ONLINE, RESULT } from '../../../src/strings.js';
+import { ONLINE, OPP, RESULT } from '../../../src/strings.js';
 import type { OnlineDriver } from './driver.js';
 import { boardSignature, buildOpponentTurnReplay, openingBoard } from './opponent-turn-replay.js';
 import type { OpponentTurnReplay, ReplayReason } from './opponent-turn-replay.js';
@@ -511,7 +511,7 @@ export class OnlineSession {
     const snap = this.driver.snapshot();
     if (!this.finished) return null;
     const scores: [number, number] = [snap.view.score, snap.view.opponentScore];
-    const sub = snap.opponentName ? ONLINE.finishSubOpponent(snap.opponentName) : ONLINE.finishSubFallback;
+    const sub = finishSub(snap.opponentName, snap.result?.reason, snap.result?.winner === snap.seat);
     const breakdown = RESULT.breakdown(breakdownPart(this.state, 0), breakdownPart(this.state, 1));
     const r = snap.result;
     if (!r) return { title: ONLINE.finishedFallback, reason: '', sub, opponentName: snap.opponentName, scores, breakdown, highlights: [], tip: null, harvest: null };
@@ -551,6 +551,13 @@ export class OnlineSession {
     return JSON.parse(JSON.stringify(s)) as State;
   }
 }
+
+/** The one line under a duel's score: the opponent, or how the game ended when neither the board nor the score shows it. */
+export const finishSub = (name: string | null, reason: OnlineEndReason | undefined, won: boolean): string => {
+  if (reason !== 'resigned' && reason !== 'timeout') return name ? ONLINE.finishSubOpponent(name) : ONLINE.finishSubFallback;
+  const sentence = resultReason({ winner: won ? 0 : 1, reason, scores: [0, 0] }, 0).replace(/\.$/, '');
+  return won && name ? sentence.replace(OPP.The, name) : sentence;
+};
 
 const mapStepDisplay = (step: Step, driver: OnlineDriver): Step => {
   const p = driver.perspective();

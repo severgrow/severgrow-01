@@ -186,7 +186,7 @@ export const mountAccounts = async (): Promise<void> => {
   const menuLogin = document.getElementById('menu-login') as HTMLButtonElement | null;
   const idleMenuKey = () => {
     delete document.documentElement.dataset.googleReturn;
-    if (menuLogin) paintAccountKey(menuLogin, shownName(signedIn()?.identity ?? null));
+    if (menuLogin) paintAccountKey(menuLogin, signedIn()?.identity.displayName ?? null);
   };
   const recovery = sheet('acct-google-return', ACCOUNT.signInTitle);
   const recoveryText = el('p', 'acct-small');
@@ -762,7 +762,7 @@ export const mountAccounts = async (): Promise<void> => {
     // with no sign-in never shows a dead key. `shownName` is the same name Settings and the lobby use.
     if (menuLogin) {
       const s = signedIn();
-      const name = s ? shownName(s.identity) : null;
+      const name = s?.identity.displayName ?? null;
       // This branch only runs once Google is known to be on, so the key is live in both states:
       // SIGN IN for a guest, the player's name when signed in. (Channels/builds where the Google
       // branch never runs keep the markup's hidden key, so no dead key is ever shown.) The menu's

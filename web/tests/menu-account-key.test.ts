@@ -9,7 +9,6 @@ import { describe, expect, it } from 'vitest';
 import { accountKeyNow, accountsConfigured, EMAIL_ON_KEY, GOOGLE_ON_KEY, IDENTITY_KEY, paintAccountKey } from '../src/accounts/menu-key.js';
 import { IDENTITY_STORAGE_KEY } from '../src/online/identity.js';
 import { ACCOUNT_KEY } from '../src/accounts/core.js';
-import { taggedName } from '../../src/player-tag.js';
 import { MENU, PROFILE } from '../../src/strings.js';
 import { mainSource } from './helpers/main-source.js';
 
@@ -42,10 +41,10 @@ describe('the account key knows what to say before any network', () => {
   it('shows SIGN IN for a guest, the name for a signed-in player, and nothing once Google is known off', () => {
     expect(accountKeyNow(store(), true)).toEqual({ show: true, name: null });
     expect(accountKeyNow(store({ [GOOGLE_ON_KEY]: '1' }), true)).toEqual({ show: true, name: null });
-    expect(accountKeyNow(signedInStore({ [GOOGLE_ON_KEY]: '1' }), true)).toEqual({ show: true, name: taggedName('MapleFox', PLAYER) });
+    expect(accountKeyNow(signedInStore({ [GOOGLE_ON_KEY]: '1' }), true)).toEqual({ show: true, name: 'MapleFox' });
     expect(accountKeyNow(store({ [GOOGLE_ON_KEY]: '0' }), true)).toEqual({ show: false, name: null });
     expect(accountKeyNow(store({ [GOOGLE_ON_KEY]: '0', [EMAIL_ON_KEY]: '1' }), true)).toEqual({ show: true, name: null });
-    expect(accountKeyNow(signedInStore({ [GOOGLE_ON_KEY]: '0', [EMAIL_ON_KEY]: '0' }), true)).toEqual({ show: true, name: taggedName('MapleFox', PLAYER) });
+    expect(accountKeyNow(signedInStore({ [GOOGLE_ON_KEY]: '0', [EMAIL_ON_KEY]: '0' }), true)).toEqual({ show: true, name: 'MapleFox' });
     expect(accountKeyNow(signedInStore(), false)).toEqual({ show: false, name: null });
     // A guest identity, or an account record for someone else, is not "signed in".
     const guest = store({ [IDENTITY_KEY]: JSON.stringify({ token: 't'.repeat(20), playerId: PLAYER, kind: 'guest', displayName: 'Guest' }) });

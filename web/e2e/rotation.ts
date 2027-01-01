@@ -278,7 +278,8 @@ const globeInTheWindow = async (size: Size) => {
     await p.waitForFunction(() => document.querySelector<HTMLElement>('#desk-window .planet-canvas')?.dataset.planetReady === 'true', undefined, { timeout: 20_000, polling: 30 });
     const box = () => p.evaluate(() => ['.planet-canvas', '.go-world-surface'].map((s) => Math.round(document.querySelector(`#desk-window ${s}`)!.getBoundingClientRect().height)));
     const before = await box();
-    await p.evaluate(() => { const w = document.getElementById('desk-window')!; w.style.setProperty('--dw-height', `${w.getBoundingClientRect().height - 80}px`); });
+    // A rule, not the window's own variable: the game measures its window again when the table settles, and wrote over it.
+    await p.addStyleTag({ content: `#desk-window { height: ${await p.evaluate(() => document.getElementById('desk-window')!.getBoundingClientRect().height - 80)}px !important; }` });
     await p.waitForTimeout(4000);
     const [globe, window_] = await box() as [number, number];
     check(`${name}: a window that changes size while the globe flies in keeps a globe of its own size`, window_ < before[1]! - 60 && Math.abs(globe - window_) <= 1, `globe ${globe}, window ${window_}, before ${before.join('/')}`);
