@@ -4326,7 +4326,8 @@ one 4 s window by chance of timing, so **read four windows, never one**. After i
 
 ### The bulb, two keys, games from an empty board, the Blast that waits, the tile that lands (2026-12-31, /test only)
 
-e32a6dba against 648afa2e, turn about, 390x844@3, processor slowed four times, two runs of four windows each; main thread in ms per second:
+e32a6dba against 648afa2e, turn about, 390x844@3, processor slowed four times, two runs of four windows each; main thread in ms per window of four seconds
+(this line said "per second" until 2027-01-01; the numbers were always per window):
 
 | `performance-lifecycle` | Before | After |
 | --- | --- | --- |
@@ -4386,3 +4387,20 @@ On the same version one sound reading failed on one of GitHub's two runs (`offli
 back": on, 0.0008 against a bar of 0.002). It listened once, 2.5 s after the return, and the music without drums has rests.
 It now listens until it hears the music, for at most 8 s; the bar is the same. `wander` also reloaded twice in a row, so the
 second reload cut off the first page's parts ("Importing a module script failed"): it reloads once.
+
+### The last round of fixes measured (c2099419 against 9770be8d, 2027-01-01, `/test/`)
+
+`performance-lifecycle`, 390x844@3, processor slowed four times, turn about, two runs each; main thread in ms per **second**:
+
+| | 9770be8d | c2099419 |
+| --- | --- | --- |
+| Menu, globe turning (8 windows) | 225 to 238 | 228 to 238 |
+| Planet at rest (8) | 1 to 8 | 1 to 2 |
+| Planet, 3,000 tiles of mine, at rest (8) | 1 to 12 | 1 to 15 |
+| Planet dragged / with 3,000 tiles | 97, 99 / 183, 187 | 92, 99 / 181, 185 |
+| Ten trips between menu and Planet | 41, 42 | 41, 41 |
+| Menu asleep / page hidden | 1 / 12 | 1 / 7 to 13 |
+| Board at rest, four windows in a row | 2 2 1 4 and 10 1 2 4 | 10 2 3 5 and 9 2 1 4 |
+
+Level. Zero draws at rest on the Planet, the sleeping menu, the hidden page and the board, in both. No moment, sound loop, timer or socket changed, so
+`motion-cost` and the soaks were not run again.
