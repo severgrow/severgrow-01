@@ -4425,6 +4425,9 @@ Level. Zero draws at rest on the Planet, the sleeping menu, the hidden page and 
 These are the script's own figures (the globe is drawn by the processor here, so a turning globe fills it; on a phone the graphics chip does that work).
 Level. Zero draws at rest on the Planet, the sleeping menu and the board, in both.
 
+On a wide screen (1440x900@2, one run each, the new table against the old): board at rest 11, 11 against 12, 7 with no frames in either; menu asleep 3
+against 2; page hidden 35 against 35. The Planet's row at this size is still its opening seconds on this machine, as recorded before, and level.
+
 `motion-cost`, 390x844, processor slowed four times, `/test/`, turn about, four plays each; the older build is from between 3b7066bf and 4c3ae0fd:
 
 | | Longest frame, before | now | Longest task, before | now |
