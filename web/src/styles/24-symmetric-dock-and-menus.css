@@ -473,22 +473,20 @@ html.futa04-branding[data-layout='side'] .dock {
   margin-block: 0;
   translate: var(--side-dock-shift, 0px) 0;
 }
-/* DESKTOP QUARTERS (owner, 2026-11-08): two equal halves; the board centred in the left one, the
-   cockpit + hand moved by main.ts centreSideDock onto the bottom-right quarter's middle. */
+/* THE TABLE ON A WIDE SCREEN (owner, 2027-01-01; logic/layout.ts quadLayout). The board's column ends where the board
+   does (--q-edge) and starts where it starts (--q-left); the cockpit and the hand stand beside it on the same middle line
+   (app/layout.ts placeDesktopQuarters). */
 html[data-layout='side'][data-quad='1'] .play {
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  grid-template-columns: var(--q-edge, 50%) minmax(0, 1fr);
 }
 html[data-layout='side'][data-quad='1'] .board-wrap {
-  /* main.ts centreSideDock: right edge on the screen's middle, equal space above and below */
   position: relative;
   left: var(--quad-board-x, 0px);
   top: var(--quad-board-y, 0px);
-  /* THE BOARD'S AIR (2026-12-16): the camera frames the map in this box, so the box keeps the
-     instrument's even air on the left, above and below (logic/layout.ts desktopInstrument). Filling
-     the half edge to edge ran the map off the screen's left side on laptops. The top rises into the
-     header band like every wide board: the menu key and wordmark sit in corners the hexagon leaves
-     empty. The right side stays 0: the board's right edge meets the middle (owner, 2026-11-08). */
-  margin: var(--q-air, 24px) 0 var(--q-air, 24px) var(--q-air, 24px);
+  /* THE BOARD'S AIR (2026-12-16): the camera frames the map in this box, so the box keeps the even air above and below.
+     The top rises into the header band like every wide board: the menu key and wordmark sit in corners the hexagon
+     leaves empty. */
+  margin: var(--q-air, 24px) 0 var(--q-air, 24px) var(--q-left, 24px);
   margin-top: calc(var(--q-air, 24px) - var(--hud-h, 44px));
 }
 html[data-layout='side'][data-quad='1'] .dock {
@@ -499,6 +497,9 @@ html.futa04-branding[data-layout='side'][data-quad='1'] .dock,
 html.v075.futa04-branding[data-layout='side'][data-quad='1'] .dock {
   translate: var(--side-dock-shift, 0px) var(--side-dock-shift-y, 0px);
 }
+/* The desk window is open above it (app/desk-window.ts): it makes room, and comes back when the window shuts. */
+html.futa04-branding[data-layout='side'][data-quad='1'] #dock[data-low] { translate: var(--side-dock-shift, 0px) var(--side-dock-low, 0px); }
+html[data-quad='1']:not(.reduce-motion) #dock[data-glide] { transition: translate 320ms cubic-bezier(.22, 1, .36, 1); }
 
 /* ---------- levels 1-10 (lessons) ---------- */
 /* A tap's only mark on the map: a small ring where it landed (the words are in the glass / LED). */

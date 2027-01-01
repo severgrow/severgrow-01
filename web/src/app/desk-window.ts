@@ -30,6 +30,7 @@
 import { CAMPAIGN, DESK, PAUSE } from '../../../src/strings.js';
 import { deskIcon } from '../ui/desk-icons.js';
 import { hudRail } from '../ui/hud-rail.js';
+import { measureStillWithin } from '../ui/at-rest.js';
 import { enterSurface } from '../ui/interface-motion.js';
 import { browserStorage } from '../../../server/src/client.js';
 import {
@@ -143,9 +144,24 @@ export const mountDeskWindow = (hooks: DeskWindowHooks): DeskWindow => {
     mark.setAttribute('aria-expanded', String(open));
     mark.toggleAttribute('data-news', !open && slots.some((s) => news.has(s.id)));
   };
+  /** The cockpit rests on the board's middle line; an open window sends it to the board's foot, and a shut one back. */
+  const dockEl = document.getElementById('dock');
+  let glide = 0;
+  const makeRoom = (slow = false) => {
+    const low = open && onDesk();
+    if (!dockEl || low === (dockEl.dataset.low !== undefined)) return;
+    clearTimeout(glide);
+    if (slow) {
+      dockEl.dataset.glide = '';
+      glide = window.setTimeout(() => { delete dockEl.dataset.glide; window.dispatchEvent(new Event('futasaku:cockpit-moved')); }, 360);
+    } else delete dockEl.dataset.glide;
+    if (low) dockEl.dataset.low = '';
+    else delete dockEl.dataset.low;
+  };
   const setOpen = (on: boolean) => {
     if (on === open) return;
     open = on;
+    makeRoom(true);
     // the player's hand was in the window: it goes back to the mark that opens it
     if (!on && win.contains(document.activeElement)) mark?.focus({ preventScroll: true });
     place();
@@ -306,6 +322,7 @@ export const mountDeskWindow = (hooks: DeskWindowHooks): DeskWindow => {
     teardown();
     chose = false;
     open = false;
+    makeRoom();
     offerPanes();
   };
 
@@ -326,7 +343,8 @@ export const mountDeskWindow = (hooks: DeskWindowHooks): DeskWindow => {
   let placing = 0;
   /** The menu's globe is still coming down onto the board (descent/): the window opens once it has landed. */
   const landing = (): boolean => !!game?.dataset.arrival && game.dataset.arrival !== 'landed';
-  const place = () => { settle(); paintMark(); };
+  // (read where the cockpit will stand, not where its glide has got to)
+  const place = () => { measureStillWithin(dockEl, settle); paintMark(); };
   const settle = () => {
     placing = 0;
     hand?.ready(inHand());
@@ -366,6 +384,8 @@ export const mountDeskWindow = (hooks: DeskWindowHooks): DeskWindow => {
       const c = el.getBoundingClientRect();
       if (c.height > 0 && c.width > 0 && c.bottom <= r.top + 1) bottom = Math.min(bottom, c.top);
     }
+    // Shut, the cockpit stands higher: the window is measured for where it will be once it has made room.
+    if (dockEl && dockEl.dataset.low === undefined) bottom += (parseFloat(root.style.getPropertyValue('--side-dock-low')) || 0) - (parseFloat(root.style.getPropertyValue('--side-dock-shift-y')) || 0);
     // The cockpit's own inner edges: the LED's left and the throw pile's right.
     const cs = getComputedStyle(box);
     const left = r.left + (parseFloat(cs.paddingLeft) || 0);

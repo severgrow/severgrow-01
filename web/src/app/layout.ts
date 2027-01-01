@@ -204,7 +204,7 @@ export function mountLayout(app: LayoutHooks) {
   });
   /** The cockpit's placement, as the CSS reads it. Panels anchored to the cockpit (the match chat)
    *  re-measure when it changes: a translate does not trigger their ResizeObserver. */
-  const cockpitPlacement = (): string => ['--side-dock-shift', '--side-dock-shift-y', '--quad-board-x', '--quad-board-y']
+  const cockpitPlacement = (): string => ['--side-dock-shift', '--side-dock-shift-y', '--side-dock-low', '--quad-board-x', '--quad-board-y']
     .map((n) => document.documentElement.style.getPropertyValue(n)).join('|');
   function centreSideDock(): void {
     const before = cockpitPlacement();
@@ -216,6 +216,7 @@ export function mountLayout(app: LayoutHooks) {
     if (root.dataset.layout !== 'side') {
       root.style.removeProperty('--side-dock-shift');
       root.style.removeProperty('--side-dock-shift-y');
+      root.style.removeProperty('--side-dock-low');
       root.style.removeProperty('--quad-board-x');
       root.style.removeProperty('--quad-board-y');
       app.sideDockStale = false;
@@ -233,6 +234,7 @@ export function mountLayout(app: LayoutHooks) {
       return;
     }
     root.style.removeProperty('--side-dock-shift-y');
+    root.style.removeProperty('--side-dock-low');
     root.style.removeProperty('--quad-board-x');
     root.style.removeProperty('--quad-board-y');
     const current = parseFloat(root.style.getPropertyValue('--side-dock-shift')) || 0;
@@ -244,60 +246,43 @@ export function mountLayout(app: LayoutHooks) {
     const shift = Math.min(0, Math.max(want, edge + 24) - left);
     root.style.setProperty('--side-dock-shift', `${Math.round(shift)}px`);
   }
-  /** Desktop quarters: the board's right edge on the middle, equal space above and below; the cockpit
-   *  + hand on the bottom-right quarter's middle (75%, 75%), never off the bottom. */
+  /**
+   * The table on a wide screen (logic/layout.ts quadLayout): the board where the layout put it, the same space above and
+   * below it; the cockpit and the hand beside it, their middle on the board's. Two heights are published: the one it
+   * rests at, and the one it stands at while the desk window is open above it (`#dock[data-low]`), the hand's bottom
+   * line on the board's (owner, 2026-11-11).
+   */
+  let handReach = 0;
   function placeDesktopQuarters(root: HTMLElement): void {
-    {
-      const tiles = document.querySelector('#board-wrap .l-base')?.getBoundingClientRect();
-      if (!tiles || tiles.width === 0) return;
-      // DESKTOP QUARTERS (owner, 2026-11-08): the cockpit + hand centred on the bottom-right quarter's
-      // middle (75% across, 75% down), never off the bottom of the screen and never over the board.
-      // The board: its right edge on the screen's middle, the same space above and below it (owner,
-      // 2026-11-08). A relative offset, not translate: the board's entrance animation owns translate.
-      const bx = parseFloat(root.style.getPropertyValue('--quad-board-x')) || 0;
-      const by = parseFloat(root.style.getPropertyValue('--quad-board-y')) || 0;
-      const restRight = tiles.right - bx;
-      const restMidY = tiles.top - by + tiles.height / 2;
-      // The grid already gives the board a visible left-hand slot. If measurements are taken before
-      // the game finishes framing its opening, a left shift can leave that whole slot off-screen.
-      const boardX = Math.max(0, Math.round(innerWidth / 2 - restRight));
-      const boardY = Math.round(innerHeight / 2 - restMidY);
-      root.style.setProperty('--quad-board-x', `${boardX}px`);
-      root.style.setProperty('--quad-board-y', `${boardY}px`);
-      const boardRight = restRight + boardX;
-      const dock = document.querySelector<HTMLElement>('#game .dock')?.getBoundingClientRect();
-      if (!dock || dock.width === 0) return;
-      const sx = parseFloat(root.style.getPropertyValue('--side-dock-shift')) || 0;
-      const sy = parseFloat(root.style.getPropertyValue('--side-dock-shift-y')) || 0;
-      // Centre what the player SEES (owner, 2026-11-09: "move the hand and cockpit ... so it's actually in
-      // the middle of the right half - right now too hugged to the right side"). On wide screens the
-      // dock's box is wider than its content, which sits at its right: centring the box pushed the
-      // cockpit and hand up to 180 px right of the quarter's middle (measured at 1920 wide).
-      const seen = [...document.querySelectorAll<HTMLElement>('#game .dock .pile-card, #smart-panel, #hand .card')]
-        .map((el) => el.getBoundingClientRect()).filter((r) => r.width > 0);
-      const seenLeft = seen.length ? Math.min(...seen.map((r) => r.left)) : dock.left;
-      const seenRight = seen.length ? Math.max(...seen.map((r) => r.right)) : dock.right;
-      const restX = (seenLeft + seenRight) / 2 - sx; // the visible group's centre with no shift
-      const restTop = dock.top - sy;
-      const wantX = Math.max(innerWidth * 0.75, boardRight + 24 + (seenRight - seenLeft) / 2);
-      // THE HAND'S BOTTOM LINE ON THE BOARD'S (owner, 2026-11-11: "on desktop, make the bottom line of hand
-      // be in line with bottom line of the board"): the lowest card edge sits level with the board's lowest
-      // tile edge, never off the bottom of the screen and never above the top.
-      const cards = [...document.querySelectorAll<HTMLElement>('#hand .card')].map((el) => el.getBoundingClientRect()).filter((r) => r.height > 0);
-      const boardBottom = tiles.top - by + boardY + tiles.height;
-      const handBottomRest = cards.length ? Math.max(...cards.map((r) => r.bottom)) - sy : dock.bottom - sy;
-      const handGap = handBottomRest - restTop; // dock top to the hand's bottom line
-      const wantTop = cards.length
-        ? Math.min(boardBottom - handGap, innerHeight - 12 - dock.height)
-        : Math.min(innerHeight * 0.75 - dock.height / 2, innerHeight - 12 - dock.height);
-      // The instrument's box never leaves the screen (Final-20: with the desktop instrument it fills
-      // the right half less its air, and centring what is seen could push the box, and the lesson
-      // glass that shares its column, 17 px past a 1440 laptop's right edge, under the full-screen key).
-      const air = parseFloat(root.style.getPropertyValue('--q-air')) || 24;
-      const shiftX = Math.min(wantX - restX, innerWidth - air - (dock.right - sx));
-      root.style.setProperty('--side-dock-shift', `${Math.round(shiftX)}px`);
-      root.style.setProperty('--side-dock-shift-y', `${Math.round(Math.max(wantTop, 8) - restTop)}px`);
-    }
+    const tiles = document.querySelector('#board-wrap .l-base')?.getBoundingClientRect();
+    if (!tiles || tiles.width === 0) return;
+    const now = (name: string): number => parseFloat(root.style.getPropertyValue(name)) || 0;
+    // A relative offset, not translate: the board's entrance animation owns translate.
+    const bx = now('--quad-board-x'), by = now('--quad-board-y');
+    const restRight = tiles.right - bx, restMidY = tiles.top - by + tiles.height / 2;
+    const edge = now('--q-edge') || innerWidth / 2, air = now('--q-air') || 24;
+    // If measurements are taken before the game finishes framing its opening, a left shift can leave the slot off-screen.
+    const boardX = Math.max(0, Math.round(edge - restRight)), boardY = Math.round(innerHeight / 2 - restMidY);
+    root.style.setProperty('--quad-board-x', `${boardX}px`);
+    root.style.setProperty('--quad-board-y', `${boardY}px`);
+    const boardRight = restRight + boardX, boardBottom = tiles.top - by + boardY + tiles.height;
+    const el = document.querySelector<HTMLElement>('#game .dock'), dock = el?.getBoundingClientRect();
+    if (!el || !dock || dock.width === 0) return;
+    const sx = now('--side-dock-shift'), sy = now(el.dataset.low !== undefined ? '--side-dock-low' : '--side-dock-shift-y');
+    // Centre what the player SEES (owner, 2026-11-09: "so it's actually in the middle ... right now too hugged to the
+    // right side"): the dock's box is wider than its content.
+    const cards = [...document.querySelectorAll<HTMLElement>('#hand .card')].map((c) => c.getBoundingClientRect()).filter((r) => r.height > 0);
+    const seen = [...[...document.querySelectorAll<HTMLElement>('#game .dock .pile-card, #smart-panel')].map((c) => c.getBoundingClientRect()).filter((r) => r.width > 0), ...cards];
+    const seenLeft = seen.length ? Math.min(...seen.map((r) => r.left)) : dock.left, seenRight = seen.length ? Math.max(...seen.map((r) => r.right)) : dock.right;
+    const wantX = boardRight + air + Math.max((seenRight - seenLeft) / 2, now('--dock-w') / 2);
+    const shiftX = Math.min(wantX - ((seenLeft + seenRight) / 2 - sx), innerWidth - air - (dock.right - sx));
+    // From the dock's top to the hand's bottom line (kept for a hand that is empty for a moment: nothing may jump).
+    const restTop = dock.top - sy;
+    if (cards.length) handReach = Math.max(...cards.map((r) => r.bottom)) - dock.top;
+    const reach = handReach || dock.height, lowest = innerHeight - 12 - dock.height;
+    root.style.setProperty('--side-dock-shift', `${Math.round(shiftX)}px`);
+    root.style.setProperty('--side-dock-shift-y', `${Math.round(Math.max(8, Math.min(innerHeight / 2 - reach / 2, lowest)) - restTop)}px`);
+    root.style.setProperty('--side-dock-low', `${Math.round(Math.max(8, Math.min(boardBottom - reach, lowest)) - restTop)}px`);
   }
   /**
    * The opponent's seat: a real, invisible anchor at the top-right of the map band (their side of
@@ -459,9 +444,11 @@ export function mountLayout(app: LayoutHooks) {
     else delete document.documentElement.dataset.quad;
     // THE DESKTOP INSTRUMENT (2026-12-16): the board's air and the cockpit's sizes, one scale with the
     // screen (logic/layout.ts desktopInstrument). Only the quarters read them; elsewhere they are gone.
-    const instrument = l.quad ? desktopInstrument({ w, h, ...safeArea() }) : null;
+    const instrument = l.quad ? desktopInstrument({ w, h, ...safeArea() }, radius) : null;
     for (const [name, value] of [
       ['--q-air', instrument && px(instrument.air)],
+      ['--q-left', instrument && px(l.board.x)],
+      ['--q-edge', instrument && px(l.board.x + l.board.w)],
       ['--q-control', instrument && px(instrument.control)],
       ['--q-pile', instrument && px(instrument.pile)],
       ['--q-piles-draw', instrument && px(instrument.pilesDraw)],

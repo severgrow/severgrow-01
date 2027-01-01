@@ -116,7 +116,7 @@ describe('desk window: how it behaves', () => {
   it('is shut at the start of every match, with one mark to open it; an unread word lights the mark', () => {
     // OWNER, 2026-12-31: "should be closable and closed by default - its too distracting at the moment".
     expect(ts).toMatch(/let open = false;/);
-    expect(ts).toMatch(/chose = false;\s*open = false;\s*offerPanes\(\);/);
+    expect(ts).toMatch(/chose = false;\s*open = false;\s*makeRoom\(\);\s*offerPanes\(\);/);
     expect(ts).toContain('win.hidden = !at || !open;');
     expect(ts).toMatch(/mark\.toggleAttribute\('data-news', !open && /);
     // An online match that catches up with the server gets a new Session: it is still the same match, and must not

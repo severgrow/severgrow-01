@@ -71,7 +71,8 @@ describe('three fixed zones, nothing overlaps', () => {
     it(`${v.w}x${v.h}: header, board zone and dock never overlap; all on screen; margins kept`, () => {
       const l = computeLayout(v);
       expect(overlaps(l.board, l.dock)).toBe(false);
-      expect(overlaps(l.header, l.board)).toBe(false);
+      // (on a wide screen the board's top tile rises between the header's two corner marks: owner, 2026-10-15)
+      if (!l.quad) expect(overlaps(l.header, l.board)).toBe(false);
       expect(overlaps(l.header, l.dock)).toBe(false);
       for (const b of [l.header, l.board, l.dock]) {
         expect(b.x).toBeGreaterThanOrEqual(-0.01);
@@ -85,7 +86,8 @@ describe('three fixed zones, nothing overlaps', () => {
       const l = computeLayout(v);
       expect(l.card.slice).toBeGreaterThanOrEqual(MIN_SLICE);
       // positioning pass: the fan sits between two equal fixed slots (Undo left, Sort right)
-      expect(l.card.w + (MAX_HAND - 1) * l.card.slice + 2 * (SORT_W + HAND_EDGE)).toBeLessThanOrEqual(l.dock.w + 0.01);
+      // (a wide screen has no keys at the fan's ends any more: its cards have the instrument's whole width)
+      expect(l.card.w + (MAX_HAND - 1) * l.card.slice + 2 * (l.quad ? HAND_EDGE : SORT_W + HAND_EDGE)).toBeLessThanOrEqual(l.dock.w + 0.01);
       const handBottom = l.dock.y + l.rows.table + l.rows.hand;
       expect(handBottom).toBeLessThanOrEqual(v.h - (v.safeBottom ?? 0) + 0.01);
     });
@@ -311,8 +313,7 @@ describe('positioning pass: a symmetric dock', () => {
       // Undo and Sort: equal slots, mirrored, never over the largest fan
       expect(p.undo.w).toBe(p.sort.w);
       expect(Math.abs(p.undo.x - l.dock.x - (l.dock.x + l.dock.w - (p.sort.x + p.sort.w)))).toBeLessThanOrEqual(0.5);
-      expect(overlaps(p.undo, p.fan)).toBe(false);
-      expect(overlaps(p.sort, p.fan)).toBe(false);
+      if (!l.quad) expect(overlaps(p.undo, p.fan) || overlaps(p.sort, p.fan)).toBe(false); // (a wide screen has neither key)
       // the pile pair, hint and moves share the pile row; nothing sits in a row of its own
       for (const b of [p.hint, p.piles, p.moves]) {
         expect(b.y).toBeGreaterThanOrEqual(l.dock.y - 0.01);
@@ -338,22 +339,19 @@ describe('positioning pass: a symmetric dock', () => {
 // OWNER, 2026-11-08: "on desktop hand and cockpit should be lower down, if you divide screen into 4 equal
 // parts - it should be roughly centred in the bottom right corner of 4 rectangles"; the board: "centred in
 // left half". Desktops (>= 1000 x 650) split the screen in halves; compact landscape keeps its fit.
-describe('desktop quarters: board centred in the left half, cockpit + hand in the bottom-right quarter', () => {
+// Owner, 2027-01-01 ("Build all of it", docs/look/PLAN-2027-01.md E): one table on the middle line, the board first. It
+// replaces the quarters of 2026-11-08 (the board in the left half, the cockpit low in the right one).
+describe('a wide screen is one table: the board, and the cockpit + hand beside it, on one middle line', () => {
   for (const [w, h] of [[1280, 800], [1440, 900], [1920, 1080], [2560, 1440]] as const) {
     it(`${w}x${h}`, () => {
       const l = computeLayout({ w, h });
       expect(l.mode).toBe('side');
       expect(l.quad).toBe(true);
-      const bx = l.board.x + l.board.w / 2;
-      expect(Math.abs(bx - w / 4)).toBeLessThanOrEqual(w * 0.03);
-      expect(l.board.x + l.board.w).toBeLessThanOrEqual(w / 2);
-      const dx = l.dock.x + l.dock.w / 2;
-      const dy = l.dock.y + l.dock.h / 2;
-      expect(Math.abs(dx - (w * 3) / 4)).toBeLessThanOrEqual(w * 0.03);
-      // centred on the bottom-right quarter's middle, or as low as it can go without leaving the screen
-      expect(dy).toBeGreaterThan(h * 0.6);
-      expect(l.dock.y + l.dock.h).toBeLessThanOrEqual(h);
-      expect(l.dock.x).toBeGreaterThanOrEqual(w / 2);
+      // the same space left and right of the whole, above and below each half
+      expect(Math.abs(l.board.x - (w - l.dock.x - l.dock.w))).toBeLessThanOrEqual(1.5);
+      expect(Math.abs(l.board.y + l.board.h / 2 - h / 2)).toBeLessThanOrEqual(1);
+      expect(Math.abs(l.dock.y + l.dock.h / 2 - h / 2)).toBeLessThanOrEqual(1);
+      expect(l.board.h).toBeGreaterThan(h * 0.85);
       expect(overlaps(l.board, l.dock)).toBe(false);
     });
   }
@@ -361,22 +359,14 @@ describe('desktop quarters: board centred in the left half, cockpit + hand in th
     expect(computeLayout({ w: 900, h: 420 }).quad ?? false).toBe(false);
     expect(computeLayout({ w: 1000, h: 620 }).quad ?? false).toBe(false);
   });
-  it('the page places the cockpit on that quarter centre, and keeps it on screen', async () => {
+  it('the page puts both on the middle line, and stands the cockpit at the board\'s foot while the desk window is open', () => {
     const main = mainSource();
-    // the quarters are placed by placeDesktopQuarters (measured at rest), which centreSideDock calls
     expect(main).toMatch(/measureAtRest\(document\.getElementById\('board-wrap'\), \(\) => measureStillWithin\([^,]+, \(\) => placeDesktopQuarters\(root\)\)\)/);
     const fn = main.slice(main.indexOf('function placeDesktopQuarters('), main.indexOf('function placeDesktopQuarters(') + 4000);
-    expect(fn).toMatch(/innerWidth \* 0\.75/);
-    expect(fn).toMatch(/innerHeight \* 0\.75/);
-    expect(fn).toContain('--side-dock-shift-y');
-  });
-  it('the board touches the screen middle with its right edge, with the same space above and below it', async () => {
-    // owner, 2026-11-08: "the board should be higher up - same margin on top and bottom" / "a bit to the
-    // right, so with right edge it touches the middle of the screen"
-    const main = mainSource();
-    const fn = main.slice(main.indexOf('function placeDesktopQuarters('), main.indexOf('function placeDesktopQuarters(') + 4000);
-    expect(fn).toMatch(/innerWidth \/ 2 - restRight/);
+    expect(fn).toMatch(/edge - restRight/);
     expect(fn).toMatch(/innerHeight \/ 2 - restMidY/);
+    expect(fn).toMatch(/'--side-dock-shift-y', `\$\{Math\.round\(Math\.max\(8, Math\.min\(innerHeight \/ 2 - reach \/ 2/);
+    expect(fn).toMatch(/'--side-dock-low', `\$\{Math\.round\(Math\.max\(8, Math\.min\(boardBottom - reach/);
     const css = styleSource();
     expect(css).toMatch(/\[data-quad='1'\] \.board-wrap \{[^}]*position: relative;[^}]*left: var\(--quad-board-x, 0px\);[^}]*top: var\(--quad-board-y, 0px\);/);
   });

@@ -334,6 +334,11 @@ const isSide = (v: Viewport) => (v.w >= 760 && v.w >= v.h) || (v.w > v.h && v.h 
 /** Desktop quarters apply from this size up (owner, 2026-11-08); smaller landscape keeps its old fit. */
 const isQuad = (v: Viewport) => !(v.w > v.h && v.h <= 560) && v.w >= 1000 && v.h >= 650;
 
+/** The board's way round on a wide screen's table: taller than wide, so the instrument beside it has the most room. */
+const tableBoard = (radius: number): { orient: Orient; u: ReturnType<typeof boardUnits> } =>
+  (fixedBoardOrient ? [fixedBoardOrient] : (['pointy', 'flat'] as const)).map((orient) => ({ orient, u: boardUnits(radius, orient) }))
+    .sort((a, b) => a.u.w / a.u.h - b.u.w / b.u.h)[0]!;
+
 /**
  * THE DESKTOP INSTRUMENT (2026-12-16). On the desktop quarters the cockpit and the hand grow as ONE
  * instrument with the screen, smoothly. Before, laptops kept the phone cockpit (44 px keys) up to
@@ -345,21 +350,26 @@ const isQuad = (v: Viewport) => !(v.w > v.h && v.h <= 560) && v.w >= 1000 && v.h
  * `air`: the even space kept round the board inside its half (it used to run off the left edge).
  * `control`: a cockpit key. `pile`: a pile column. `pilesDraw`: the pile pair's reservation while
  * Draw swells the piles (21 px clear of the middle column: the desktop's own margin). `card`: the
- * hand's card. `dockW`: the instrument's width, inside the right half with the same air.
+ * hand's card. `dockW`: the instrument's width: what the board leaves it (deskTable).
  */
-export const desktopInstrument = (v: Viewport) => {
+export const desktopInstrument = (v: Viewport, radius = 3) => {
   const W = v.w - (v.safeLeft ?? 0) - (v.safeRight ?? 0);
   const H = v.h - (v.safeTop ?? 0) - (v.safeBottom ?? 0);
   const clamp = (lo: number, x: number, hi: number) => Math.min(hi, Math.max(lo, x));
-  const air = Math.round(clamp(24, Math.min(W * 0.035, H * 0.055), 72));
+  const air = Math.round(clamp(24, Math.min(24 + (W - 1024) * 0.078, H * 0.055), 72));
   const control = Math.round(clamp(48, Math.min(H * 0.075, W * 0.042), 84));
   const pile = Math.round(50 + ((control - 44) * 38) / 28);
   // The drawn piles swell 8% more (info.css --draw-pile-scale); the reservation keeps the desktop's own
   // 21 px of air from the middle column, as the 1500 px instrument did (232 px for 88 px piles).
   const pilesDraw = Math.ceil(pile * 2.2532 + 33);
   const wanted = Math.round(control * 1.9);
-  const dockW = Math.round(Math.min(W / 2 - 2 * air, wanted * 5.4 + 2 * (HAND_EDGE + SORT_W)));
-  const card = Math.min(wanted, Math.floor(dockW * 0.2), Math.floor(dockW - 2 * (HAND_EDGE + SORT_W) - (MAX_HAND - 1) * MIN_SLICE));
+  // THE BOARD FIRST (owner, 2027-01-01, docs/look/PLAN-2027-01.md E): it takes the screen's height, and the instrument
+  // the width that is left, down to a phone's own proportions (372 px at a 768 px height), known to hold everything. (It had half the screen
+  // whatever it needed, so a tablet on its side showed a board two thirds of its height.)
+  const { u } = tableBoard(radius);
+  const dockW = Math.round(clamp(wanted * 4.1, W - 3 * air - ((H - 2 * air) * u.w) / u.h, wanted * 5.4 + 2 * (HAND_EDGE + SORT_W)));
+  // (the fan has the instrument's whole width: the sort key that stood at its end is gone)
+  const card = Math.min(wanted, Math.floor(dockW * 0.22), Math.floor(dockW - 2 * HAND_EDGE - (MAX_HAND - 1) * MIN_SLICE));
   return { air, control, pile, pilesDraw, card, dockW, ledScale: 1 + ((control - 44) * 0.32) / 28 };
 };
 
@@ -435,34 +445,35 @@ const toolsIn = (zone: Box): Layout['tools'] => {
 };
 
 /**
- * DESKTOP QUARTERS (owner, 2026-11-08: "if you divide screen into 4 equal parts - [hand and cockpit]
- * should be roughly centred in the bottom right corner of 4 rectangles"; the board "centred in left
- * half"). The board fits its half with the instrument's even `air` round it (2026-12-16: it used to
- * fill the half edge to edge and run off the left side); the cockpit + hand are one instrument
- * (desktopInstrument) on the bottom-right quarter's middle, never off the bottom of the screen.
+ * THE TABLE ON A WIDE SCREEN (owner, 2027-01-01: "Build all of it", docs/look/PLAN-2027-01.md E). The board and the
+ * instrument are one group: the board as tall as the screen's even `air` allows, the instrument one `air` beside it, both
+ * on the screen's middle line, and what is left over shared by the two sides. It replaces the quarters of 2026-11-08 (the
+ * board in the left half, the instrument low in the right one), which left a tablet's board small and a desktop's
+ * right half empty above the cockpit. While the desk window is open the instrument stands at the board's foot, as before.
  */
 const quadLayout = (v: Viewport, header: Box, radius: number, maxHand: number): Layout => {
   const sl = v.safeLeft ?? 0;
   const st = v.safeTop ?? 0;
   const sb = v.safeBottom ?? 0;
   const W = v.w - sl - (v.safeRight ?? 0);
-  const k = desktopInstrument(v);
-  const half = W / 2;
-  const zone: Box = { x: sl + k.air, y: st + k.air, w: half - k.air, h: v.h - st - sb - 2 * k.air };
-  const fit = bestFit(zone.w, zone.h, radius);
-  const u = boardUnits(radius, fit.orient);
-  const bw = u.w * fit.scale;
-  const bh = u.h * fit.scale;
-  const board: Box = { x: zone.x + (zone.w - bw) / 2, y: zone.y + (zone.h - bh) / 2, w: bw, h: bh };
-  const card = cardSize(k.dockW, maxHand, k.card);
+  const k = desktopInstrument(v, radius);
+  const room = { w: W - 3 * k.air - k.dockW, h: v.h - st - sb - 2 * k.air };
+  const { orient, u } = tableBoard(radius);
+  const scale = Math.min(room.w / u.w, room.h / u.h);
+  const bw = u.w * scale;
+  const bh = u.h * scale;
+  const left = sl + Math.max(k.air, (W - bw - k.air - k.dockW) / 2);
+  const zone: Box = { x: left, y: st + k.air, w: bw, h: room.h };
+  const board: Box = { x: left, y: zone.y + (zone.h - bh) / 2, w: bw, h: bh };
+  const card = { w: k.card, h: Math.round(k.card * 1.42), slice: Math.min(k.card + 4, Math.floor((k.dockW - 2 * HAND_EDGE - k.card) / (maxHand - 1))) };
   const rows = { table: Math.max(HEIGHTS.table, 2 * k.control + 16, Math.round(k.pile * 1.42) + PILE_LABEL), hand: card.h + HEIGHTS.handPad };
   const dockH = rows.table + rows.hand + SIDE_GAP + HEIGHTS.bottomPad;
   const dock: Box = {
-    x: sl + Math.round(half + half / 2 - k.dockW / 2),
-    y: Math.round(Math.max(st + header.h, Math.min(v.h * 0.75 - dockH / 2, v.h - sb - BOARD_MARGIN - dockH))),
+    x: Math.round(left + bw + k.air),
+    y: Math.round(Math.max(st + header.h, board.y + bh / 2 - dockH / 2)),
     w: k.dockW, h: dockH,
   };
-  return { mode: 'side', quad: true, orient: fit.orient, header, zone, board, dock, rows, card, parts: partsIn(dock, rows, card, 'side', maxHand), hexPx: u.hexW * fit.scale, scale: fit.scale, tools: toolsIn(zone) };
+  return { mode: 'side', quad: true, orient, header, zone, board, dock, rows, card, parts: partsIn(dock, rows, card, 'side', maxHand), hexPx: u.hexW * scale, scale, tools: toolsIn(zone) };
 };
 
 /**

@@ -1,7 +1,7 @@
 // BIG SCREENS (owner, 2026-12-16: "do the rest ... FUTASAKU as fuck - stylish, clean, readable,
-// elegant, modern, cool"). The desktop quarters stay the owner's (2026-11-08): the board centred in
-// the left half with its right edge on the screen's middle, the cockpit + hand on the bottom-right
-// quarter. What this pins is what broke them on laptops:
+// elegant, modern, cool"). The desktop quarters were the owner's of 2026-11-08, until 2027-01-01
+// ("Build all of it", docs/look/PLAN-2027-01.md E): now the board and the instrument are one table, side by side on the
+// screen's middle line, the board first. What this pins is what broke the quarters on laptops:
 //   1. the board was sized for everything left of the cards (about 1,014 px at 1440 wide), then slid
 //      left until its right edge met the middle, so it ran off the screen's left edge;
 //   2. the cockpit kept its phone size up to 1499 px and jumped to the big one at 1500.
@@ -40,8 +40,9 @@ describe('desktop instrument: one scale for the cockpit and the hand', () => {
   it('keeps the proportions of the two instruments the owner already signed off (44 and 72 px keys)', () => {
     for (const [w, h] of LAPTOPS) {
       const k = desktopInstrument({ w, h });
-      // the hand's card stays the same size against the keys as on both existing instruments (84/44, 137/72)
-      expect(k.card / k.control).toBeGreaterThan(1.8);
+      // the hand's card stays the same size against the keys as on both existing instruments (84/44, 137/72); on a
+      // tablet on its side the board comes first, and the card gives a tenth
+      expect(k.card / k.control).toBeGreaterThan(w / h < 1.5 ? 1.65 : 1.75);
       expect(k.card / k.control).toBeLessThan(2.0);
       // the pile on the line between the phone instrument (44 -> 50) and the desktop one (72 -> 88)
       expect(Math.abs(k.pile - (50 + ((k.control - 44) * 38) / 28))).toBeLessThanOrEqual(1);
@@ -64,18 +65,23 @@ describe('desktop quarters on laptops: nothing off the screen, an even air round
       const { air } = desktopInstrument({ w, h });
       expect(air).toBeGreaterThanOrEqual(24);
       expect(l.board.x).toBeGreaterThanOrEqual(air - 0.5);
-      expect(l.board.x + l.board.w).toBeLessThanOrEqual(w / 2 + 0.5);
       expect(l.board.y).toBeGreaterThanOrEqual(air - 0.5);
       expect(l.board.y + l.board.h).toBeLessThanOrEqual(h - air + 0.5);
-      // still the owner's quarters: the board in the left half, the instrument in the right one
-      expect(Math.abs(l.board.x + l.board.w / 2 - w / 4)).toBeLessThanOrEqual(w * 0.04);
-      expect(l.dock.x).toBeGreaterThanOrEqual(w / 2);
-      expect(l.dock.x + l.dock.w).toBeLessThanOrEqual(w - air / 2 + 0.5);
-      expect(l.dock.y + l.dock.h).toBeLessThanOrEqual(h);
+      // THE BOARD FIRST: it has the screen's height, or the instrument is already at a phone's own proportions
+      expect(l.board.h >= h - 2 * air - 1 || l.dock.w <= desktopInstrument({ w, h }).control * 1.9 * 4.1 + 2).toBe(true);
+      // one table: the same space left and right of it, one air between its halves, both on the screen's middle line
+      expect(Math.abs(l.board.x - (w - l.dock.x - l.dock.w))).toBeLessThanOrEqual(1.5);
+      expect(Math.abs(l.dock.x - l.board.x - l.board.w - air)).toBeLessThanOrEqual(1);
+      expect(Math.abs(l.board.y + l.board.h / 2 - h / 2)).toBeLessThanOrEqual(1);
+      expect(Math.abs(l.dock.y + l.dock.h / 2 - h / 2)).toBeLessThanOrEqual(1);
       // the hand is the instrument's: its cards follow the same scale
       expect(Math.abs(l.card.w - desktopInstrument({ w, h }).card)).toBeLessThanOrEqual(1);
     });
   }
+  it('a tablet on its side shows a board a fifth bigger than half a screen allowed', () => {
+    const l = computeLayout({ w: 1024, h: 768 });
+    expect(l.board.w / (1024 / 2 - 36)).toBeGreaterThanOrEqual(1.2);
+  });
   it('phones and short landscape windows are untouched (no quarters, no instrument)', () => {
     for (const v of [{ w: 390, h: 844 }, { w: 844, h: 390 }, { w: 1000, h: 620 }, { w: 768, h: 1024 }]) {
       expect(computeLayout(v).quad ?? false).toBe(false);
