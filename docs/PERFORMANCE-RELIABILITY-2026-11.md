@@ -4455,8 +4455,8 @@ GitHub's second run passed those and stopped at three others, all green the time
   graphics chip). **This one is the page's too:** a globe that lost its graphics at that moment would never have said it was done, and the tile would have stayed. It now
   goes by itself 6 s after the globe took it (`RIDE.rideMs`; an ordinary ride is under 3.5 s), and lost graphics end the ride at once (`web/tests/home-fold-limit.test.ts`).
 - `light-fit-ios` read the page between a change of the window's size and the page being told of it, twice running (20 and 30 px: half of the 40 by 60 it had been resized by).
-  It watches the size itself now. Found beside it: on a starved machine a reading comes 80 to 200 ms after its frame, and a breathing card has gone on by up to 2.4 px. That
-  drift is taken off by the clock; a reading in time has the same limits as before.
+  It watches the size itself now. Found beside it: on a starved machine a reading comes 80 to 200 ms after its frame, and a breathing card has gone on by up to 2.4 px. The
+  light is compared with where the thing stood at that very frame as well (a first try took off a fixed drift, and met a pile sliding aside on the fourth run). Same limits as before.
 - `wander` played a match to its end and pressed RESULT for the first time, and called the win card under it a second window. Only the upper one answers and Tab stays in it, before
   this work as after it. It now counts the windows that answer a press, and the match's own tiles without the replay's.
 

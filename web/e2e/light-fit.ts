@@ -21,7 +21,11 @@ const WATCH = () => {
   const fits: Record<string, Fit> = {}, w = window as any;
   w.__fits = fits;
   let since = 0, who = '', last = '', before = 0;
-  let drawn = 0;
+  // WHERE THINGS STOOD AT THE FRAME. A starved machine answers 80 to 200 ms after the frame it is asked about, and by then a
+  // breathing card or a pile sliding aside has gone on (1 Jan). The light is right when it is round the thing as it stood at
+  // that very frame, or as it stands now (the page may have moved it later in the same frame).
+  const then = new Map<Element, DOMRect>();
+  const note = () => { then.clear(); for (const e of document.querySelectorAll('#hand .card, .pile .pile-card, #deck, #discard')) then.set(e, e.getBoundingClientRect()); };
   const read = () => {
     const light = document.getElementById('tutorial-focus'), cs = light && getComputedStyle(light);
     if (!light || !cs || cs.display === 'none' || Number(cs.opacity) < 0.05) { who = ''; return; }
@@ -38,10 +42,8 @@ const WATCH = () => {
     const [a, b, c, d] = q as [any, any, any, any], wide = Math.hypot(b.x - a.x, b.y - a.y), tall = Math.hypot(d.x - a.x, d.y - a.y), up = (wide / el.offsetWidth) * el.offsetHeight / tall;
     const at = [a, b, { x: b.x + (c.x - b.x) * up, y: b.y + (c.y - b.y) * up }, { x: a.x + (d.x - a.x) * up, y: a.y + (d.y - a.y) * up }], box = el.getBoundingClientRect();
     const xs = at.map((p) => p.x), ys = at.map((p) => p.y);
-    // (a starved machine answers 80 to 200 ms after the frame it is asked about, and a breathing card has gone on by then: at most
-    // 0.012 px a ms, measured at 2560. That much is the clock's, not the light's; a reading in time has nothing taken off.)
-    const late = Math.max(0, performance.now() - drawn - 17) * 0.015;
-    const now = Math.max(0, Math.max(Math.abs(Math.min(...xs) - box.left), Math.abs(Math.max(...xs) - box.right), Math.abs(Math.min(...ys) - box.top), Math.abs(Math.max(...ys) - box.bottom)) - late);
+    const from = (b: DOMRect) => Math.max(Math.abs(Math.min(...xs) - b.left), Math.abs(Math.max(...xs) - b.right), Math.abs(Math.min(...ys) - b.top), Math.abs(Math.max(...ys) - b.bottom));
+    const now = Math.min(from(box), from(then.get(el) ?? box));
     // (a reading can fall between the hand being laid out anew and the frame that paints it: what the eye sees stays for two)
     const off = Math.min(now, before);
     before = now;
@@ -60,7 +62,7 @@ const WATCH = () => {
   addEventListener('resize', turned);
   const channel = new MessageChannel();
   channel.port1.onmessage = () => { if (size !== `${innerWidth}x${innerHeight}`) turned(); if (performance.now() - resized > 250) read(); else before = 0; };
-  const frame = (t: number) => { drawn = t; channel.port2.postMessage(0); requestAnimationFrame(frame); };
+  const frame = () => { note(); channel.port2.postMessage(0); requestAnimationFrame(frame); };
   requestAnimationFrame(frame);
 };
 
