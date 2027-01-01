@@ -89,3 +89,6 @@ export const handWait = (level: number, beat: Pick<Beat, 'id'>): number =>
 /** Does this tap go through? The lit thing, or the card already held (it may be dragged from where it lies). */
 export const stagedTakes = (lit: Lit, tap: Tap, held: number | null): boolean =>
   tapIsLit(lit, tap) || (tap.t === 'card' && tap.id === held && (lit.t === 'hex' || lit.t === 'discard'));
+
+/** How big the pointing hand is beside a card `w` px wide: full size from 62 px up, smaller on a small phone, never a speck. */
+export const handSize = (w: number): number => Math.max(0.64, Math.min(1, w / 62));

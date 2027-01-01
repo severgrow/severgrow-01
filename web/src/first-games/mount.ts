@@ -10,8 +10,10 @@ import './first-games.css';
 import type { Action, State } from '../../../src/engine/index.js';
 import type { Beat } from '../lessons/lessons.js';
 import type { Cut } from '../player/glass-surface.js';
+import { outlineOf, outlinePath } from '../player/outline.js';
+import { litTarget } from '../lessons/lesson-view.js';
 import { DOT, TIP, cardPicture, handPicture } from './dots.js';
-import { gestureFor, goesTo, handWait } from './plan.js';
+import { gestureFor, goesTo, handSize, handWait } from './plan.js';
 import type { Gesture } from './plan.js';
 import { mountSay, sayPlace } from './say.js';
 import type { Words } from './words.js';
@@ -106,16 +108,22 @@ export function mountFirstGames(h: FirstGamesHooks) {
     layer?.classList.remove('is-still');
   };
 
-  /** Where to touch a thing: the middle of a tile or a pile, the open corner of a card under its neighbours. */
+  /** The hand is as big as suits the card it points at: on a small phone it covered most of one. */
+  let size = 1;
+  const fit = (selector: string): void => {
+    const el = document.querySelector<HTMLElement>(selector.includes('.card') ? selector : '#hand .card');
+    size = handSize(el?.offsetWidth ?? 62);
+  };
+  /** Where to touch a thing: the middle of a tile or a pile; a card in its open corner, under its number and its picture. */
   const touch = (selector: string): P | null => {
     const el = document.querySelector(selector);
     const box = (el?.matches('.hex-cell') ? el.querySelector(':scope > path.hex') ?? el : el)?.getBoundingClientRect();
     if (!box || !box.width) return null;
     const card = selector.includes('.card');
-    return { x: box.left + (card ? Math.min(20, box.width * 0.36) : box.width / 2), y: box.top + (card ? Math.min(40, box.height * 0.42) : box.height / 2) };
+    return { x: box.left + box.width * (card ? 0.4 : 0.5), y: box.top + box.height * (card ? 0.68 : 0.5) };
   };
   /** The hand with its fingertip on a point. */
-  const tipAt = (p: P, scale = 1): string => `translate(${(p.x - (TIP.x + 0.5) * DOT).toFixed(1)}px, ${p.y.toFixed(1)}px) scale(${scale})`;
+  const tipAt = (p: P, scale = 1): string => `translate(${(p.x - (TIP.x + 0.5) * DOT).toFixed(1)}px, ${p.y.toFixed(1)}px) scale(${(scale * size).toFixed(3)})`;
   const at = (p: P, scale: number): string => `translate(${p.x.toFixed(1)}px, ${p.y.toFixed(1)}px) scale(${scale})`;
 
   const run = (el: HTMLElement, frames: Keyframe[], duration: number, delay: number): void => {
@@ -204,6 +212,7 @@ export function mountFirstGames(h: FirstGamesHooks) {
       const at = (g.t === 'press' ? g.at : [g.from]).flatMap((q) => { const p = touch(q); return p ? [{ q, p }] : []; }), points = at.map((a) => a.p);
       if (!points.length) return;
       aim = { at, g, due };
+      fit(at[0]!.q);
       follow(look);
       if (!h.lively()) {
         hand!.style.transform = tipAt(points[0]!);
@@ -222,21 +231,24 @@ export function mountFirstGames(h: FirstGamesHooks) {
   let half: readonly string[] = [], homes = false, settled = 0;
   const halfLight = (): void => {
     const shapes: string[] = [];
+    // (its own shape, as the full light has it: the whole button of the Throw pile, card and count together, was a grey box)
+    const own = (el: Element | null, faint = true): void => {
+      const o = el && outlineOf(el);
+      if (o) shapes.push(`<path d="${outlinePath(o)}"${faint ? ' fill-opacity=".62"' : ''}/>`);
+    };
     for (const q of half) {
       const el = document.querySelector<SVGGraphicsElement>(q.startsWith('#board') ? `${q} > path.hex` : q);
-      const m = el?.getScreenCTM?.(), box = el?.getBoundingClientRect();
+      const m = el?.getScreenCTM?.();
       if (m) shapes.push(`<path d="${el!.getAttribute('d')}" transform="matrix(${[m.a, m.b, m.c, m.d, m.e, m.f].map((n) => n.toFixed(3)).join(' ')})" fill-opacity=".62"/>`);
-      else if (box?.width) shapes.push(`<rect x="${box.left}" y="${box.top}" width="${box.width}" height="${box.height}" rx="7" fill-opacity=".62"/>`);
+      else { own(el); own(el?.querySelector('.pile-count') ?? null); }
     }
     if (homes) for (const q of ['#board .lm-tree', '#board .lm-volcano']) {
       const box = document.querySelector(q)?.getBoundingClientRect();
       if (box?.width) shapes.push(`<circle cx="${(box.left + box.width / 2).toFixed(1)}" cy="${(box.top + box.height / 2).toFixed(1)}" r="${(box.width * 0.72).toFixed(1)}" fill="url(#first-pool)"/>`);
     }
-    const led = document.getElementById('smart-led')?.getBoundingClientRect();
-    if (led?.width) shapes.push(`<rect x="${led.left}" y="${led.top}" width="${led.width}" height="${led.height}" rx="8"/>`);
+    own(document.getElementById('smart-led'), false);
     // the bulb whose answer this is (bulb/mount.ts)
-    const bulb = document.querySelector('#futa04-help-button[aria-pressed="true"]')?.getBoundingClientRect();
-    if (bulb?.width) shapes.push(`<rect x="${bulb.left}" y="${bulb.top}" width="${bulb.width}" height="${bulb.height}" rx="10"/>`);
+    own(document.querySelector('#futa04-help-button[aria-pressed="true"]'), false);
     const g = lights!.querySelector('#first-half > g')!, html = shapes.join('');
     if (g.innerHTML !== html && g.getAttribute('data-was') !== html) { g.innerHTML = html; g.setAttribute('data-was', html); }
   };
@@ -249,9 +261,11 @@ export function mountFirstGames(h: FirstGamesHooks) {
     settled = window.setTimeout(() => { say.settle(); if (!lights!.hasAttribute('hidden')) halfLight(); }, 420);
   };
 
+  /** Tiles that are somebody's, and the ones the step is about: no line lies on them. */
+  let owned: readonly string[] = [], aimed: readonly string[] = [];
   const say = mountSay({
     game: h.game, lively: h.lively,
-    place: () => {
+    place: (now) => {
       const box = (q: string): DOMRect | undefined => { const r = document.querySelector(q)?.getBoundingClientRect(); return r?.width ? r : undefined; };
       const wrap = box('#board-wrap');
       if (!wrap) return null;
@@ -260,7 +274,9 @@ export function mountFirstGames(h: FirstGamesHooks) {
       const drawn = ['#board .hex-cell > path.hex', '#board .lm-volcano'].flatMap((q) => [...document.querySelectorAll(q)].map((e) => e.getBoundingClientRect()));
       if (!drawn.length) return null;
       const top = Math.min(...drawn.map((r) => r.top)), edge = Math.max(...drawn.map((r) => r.right));
-      return sayPlace({ screen: { w: innerWidth, h: innerHeight }, wrap, edge, menu, brand, led, deck, pile, hand, key: box('#smart-bloom-button'), top });
+      const taken = [...owned.map((k) => `#board .hex-cell[data-key="${k}"] > path.hex`), ...half.map((q) => (q.startsWith('#board') ? `${q} > path.hex` : q)), ...aimed, '#board .lm-tree', '#board .lm-volcano']
+        .flatMap((q) => [...document.querySelectorAll(q)].map((e) => e.getBoundingClientRect())).filter((r) => r.width > 0);
+      return sayPlace({ screen: { w: innerWidth, h: innerHeight }, wrap, edge, menu, brand, led, deck, pile, hand, key: box('#smart-bloom-button'), top, taken, now });
     },
   });
 
@@ -274,6 +290,8 @@ export function mountFirstGames(h: FirstGamesHooks) {
       layer!.hidden = false;
       half = o.half ?? (o.beat ? goesTo(o.beat.lit, o.move) : []);
       homes = o.light !== 'hint';
+      owned = Object.entries(o.state.board).filter(([, t]) => t).map(([k]) => k);
+      aimed = o.beat ? litTarget(o.beat.lit, ['', '']).selectors.filter((q) => q.startsWith('#board')).map((q) => `${q} > path.hex`) : [];
       dim(o.light);
       const text = [o.say, o.beat?.say].filter(Boolean).join(' ');
       if (said!.textContent !== text) said!.textContent = text;

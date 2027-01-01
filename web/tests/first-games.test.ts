@@ -357,6 +357,17 @@ describe('the words that pop up', () => {
     expect(tiny.small).toBe(true);
     expect(tiny.x - tiny.width / 2).toBeGreaterThan(50);
     expect(tiny.x + tiny.width / 2).toBeLessThan(257);
+    // their home stands there: over the board, on ground nobody has (owner, 2026-12-31: "on mobile maybe over the board")
+    const small = { screen: { w: 320, h: 568 }, wrap: box(2, 0, 318, 576), menu: box(6, 0, 50, 44), brand: box(257, 16, 314, 34), led: box(10, 360, 100, 400), deck: box(158, 340, 226, 440), top: 24 };
+    const home = box(124, -2, 196, 86), mine = box(120, 250, 200, 346), lies = sayPlace({ ...small, taken: [home, mine] });
+    expect(lies).toMatchObject({ x: 160, small: false, over: true });
+    expect(lies.top).toBeGreaterThanOrEqual(86);
+    expect(lies.top).toBeLessThan(100);
+    // a tile grows there: the line moves to the next free stretch; on free ground it stays where it is
+    const grown = box(124, 84, 196, 140), next = sayPlace({ ...small, taken: [home, mine, grown], now: { x: 160, y: 111 } });
+    for (const t of [home, mine, grown]) expect(next.x + next.width / 2 <= t.left || next.x - next.width / 2 >= t.right || next.board <= t.top || next.top >= t.bottom).toBe(true);
+    expect(sayPlace({ ...small, taken: [home, mine], now: { x: 160, y: 190 } }).top + 25).toBeCloseTo(190, -1);
+    expect(sayPlace({ ...small, taken: [box(0, 0, 320, 568)] }).small).toBe(true); // nowhere at all: between the menu key and the mark
     // (a computer: just over the hand, between the display and the piles; owner, 2026-12-31, "closer to eyes")
     const at = { screen: { w: 1920, h: 1000 }, wrap: box(60, 30, 990, 980), menu: box(6, 0, 61, 55), brand: box(1800, 14, 1900, 41), led: box(1030, 565, 1180, 630), deck: box(1450, 560, 1540, 690), pile: box(1555, 560, 1645, 690), hand: box(1120, 740, 1660, 960), top: 70 };
     const desk = sayPlace(at);

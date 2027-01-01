@@ -12,7 +12,7 @@ export const saysAt = (o: { top: number; board: number; height: number }): numbe
   Math.round(Math.max(o.top + o.height / 2, Math.min(o.board - o.height / 2 - 6, (o.top + o.board) / 2)));
 
 type Box = { left: number; right: number; top: number; bottom: number };
-export type SayPlace = { x: number; top: number; board: number; width: number; small: boolean };
+export type SayPlace = { x: number; top: number; board: number; width: number; small: boolean; /** Over the board itself: exactly in the middle of the place given. */ over?: boolean };
 /** A gap between the display and the piles narrower than this makes a line of one word: then it stands over them. */
 export const GAP_MIN = 148;
 /**
@@ -21,7 +21,8 @@ export const GAP_MIN = 148;
  * display and the piles, or over them where that gap is narrow. On a phone the cockpit is full, and the free space is over
  * the board; on the smallest phones the board reaches up to the header, so between the menu key and the mark, smaller.
  */
-export const sayPlace = (o: { screen: { w: number; h: number }; wrap: Box; /** The right edge of the board as drawn. */ edge?: number; menu?: Box | undefined; brand?: Box | undefined; led?: Box | undefined; deck?: Box | undefined; pile?: Box | undefined; hand?: Box | undefined; /** A key standing in that gap now (the Bloom key). */ key?: Box | undefined; top: number }): SayPlace => {
+export const sayPlace = (o: { screen: { w: number; h: number }; wrap: Box; /** The right edge of the board as drawn. */ edge?: number; menu?: Box | undefined; brand?: Box | undefined; led?: Box | undefined; deck?: Box | undefined; pile?: Box | undefined; hand?: Box | undefined; /** A key standing in that gap now (the Bloom key). */ key?: Box | undefined; top: number;
+  /** What a line may never lie on: tiles that are somebody's, the homes as they stand, what is lit and where it goes. */ taken?: readonly Box[]; /** Where the line stands now. */ now?: { x: number; y: number } | undefined }): SayPlace => {
   const { screen, wrap, menu, brand, led, deck, pile, hand, key } = o, under = menu?.bottom ?? wrap.top, edge = o.edge ?? wrap.right;
   if (led && deck && led.left >= edge) {
     if (screen.h < 500) return { x: (edge + screen.w) / 2, top: brand?.bottom ?? under, board: Math.min(led.top, deck.top), width: Math.min(420, screen.w - edge - 24), small: false };
@@ -31,27 +32,51 @@ export const sayPlace = (o: { screen: { w: number; h: number }; wrap: Box; /** T
     const all = { left: Math.min(led.left, piles.left), right: Math.max(led.right, piles.right) };
     return { x: (all.left + all.right) / 2, top: row - 96, board: row, width: Math.min(all.right - all.left, 460), small: false };
   }
-  if (menu && brand && screen.w < 700 && o.top - under < 26)
-    return { x: (menu.right + brand.left) / 2, top: 4, board: o.top, width: brand.left - menu.right - 10, small: true };
+  if (menu && brand && screen.w < 700 && o.top - under < 26) {
+    const head = { x: (menu.right + brand.left) / 2, top: 4, board: o.top, width: brand.left - menu.right - 10, small: true }, taken = o.taken ?? [];
+    if (free({ left: head.x - head.width / 2, right: head.x + head.width / 2, top: 4, bottom: 40 }, taken)) return head;
+    return overBoard({ ...o, taken }) ?? head;
+  }
   // (a phone's middle is the screen's: a new game's board may still be flying into its place)
   return screen.w < 700 ? { x: screen.w / 2, top: under - 2, board: o.top, width: Math.min(screen.w - 32, 330), small: false }
     // a big screen held upright: on the header's own line, between the menu key and the mark
     : { x: (wrap.left + wrap.right) / 2, top: menu?.top ?? 0, board: Math.min(o.top, under + 6), width: Math.min(Math.max(320, wrap.right - wrap.left - 32), 560), small: false };
 };
 
+/** The room a line takes over the board, px: one or two rows; where ground is short the small size; beside a column of tiles, a few short rows. */
+const FITS = [[330, 50], [250, 50], [200, 50], [230, 40], [172, 40], [104, 74]] as const;
+const free = (b: Box, taken: readonly Box[]): boolean => taken.every((t) => b.left >= t.right || b.right <= t.left || b.top >= t.bottom || b.bottom <= t.top);
+/**
+ * A SMALL PHONE WHOSE BOARD REACHES THE TOP, with their home standing where the header's line would be (owner, 2026-12-31: "on
+ * mobile I think maybe with 80% opacity over the board? board should be as big as possible"). The line lies over ground nobody
+ * has yet: the free stretch nearest the top and the middle. A line that stands on free ground stays there.
+ */
+const overBoard = (o: { screen: { w: number; h: number }; wrap: Box; top: number; deck?: Box | undefined; led?: Box | undefined; taken: readonly Box[]; now?: { x: number; y: number } | undefined }): SayPlace | null => {
+  const last = Math.min(o.deck?.top ?? o.wrap.bottom, o.led?.top ?? o.wrap.bottom), mid = o.screen.w / 2;
+  let best: SayPlace | null = null, least = Infinity;
+  for (const [i, [most, rows]] of FITS.entries()) {
+    const width = Math.min(o.screen.w - 32, most), side = (o.screen.w - 24 - width) / 2;
+    for (let top = Math.ceil(o.top); top + rows <= last; top += 6) for (let dx = 0; dx <= side; dx += 8) for (const x of dx ? [mid - dx, mid + dx] : [mid]) {
+      const cost = o.now && Math.hypot(x - o.now.x, top + rows / 2 - o.now.y) < 9 ? i - 9 : dx * 1.2 + (top - o.top) * 0.6 + i * 40;
+      if (cost < least && free({ left: x - width / 2, right: x + width / 2, top, bottom: top + rows }, o.taken)) { least = cost; best = { x, top, board: top + rows, width, small: i > 2, over: true }; }
+    }
+  }
+  return best;
+};
+
 const LOOKS = [420, 800, 1_200, 1_700, 2_400];
 
-export function mountSay(h: { game: HTMLElement; lively: () => boolean; /** null while there is no board on the screen to stand over (a menu is up). */ place: () => SayPlace | null }) {
+export function mountSay(h: { game: HTMLElement; lively: () => boolean; /** null while there is no board on the screen to stand over (a menu is up). */ place: (now?: { x: number; y: number }) => SayPlace | null }) {
   let el: HTMLElement | null = null, now: Words | null = null, next: Words | null | undefined, since = 0, freeAt = 0, timer = 0, looks = 0;
   const said = new Set<string>(); // each line once a game
 
   const paint = (): void => {
-    const at = h.place();
+    const stands = el!.style.top ? { x: parseFloat(el!.style.left), y: parseFloat(el!.style.top) } : undefined, at = h.place(stands);
     if (!at) return;
     el!.classList.toggle('is-small', at.small);
     el!.style.maxWidth = `${Math.round(at.width)}px`;
     el!.style.left = `${Math.round(at.x)}px`;
-    const was = parseFloat(el!.style.top), top = saysAt({ top: at.top, board: at.board, height: el!.offsetHeight });
+    const was = parseFloat(el!.style.top), top = at.over ? Math.round((at.top + at.board) / 2) : saysAt({ top: at.top, board: at.board, height: el!.offsetHeight });
     if (was === top) return;
     el!.style.top = `${top}px`;
     if (was && h.lively()) el!.animate({ translate: [`0 ${was - top}px`, '0 0'] }, { duration: 320, easing: 'cubic-bezier(.22,1,.36,1)' });

@@ -11,6 +11,9 @@ import { belowTheMark } from './clear-of-mark.js';
 import { say } from '../logic/mouse-words.js';
 import { READING_LIFT, readingBox } from './reading-box.js';
 import { createGlances, createStillness, focusSignature, glideShare, wakesFocus } from './focus-rest.js';
+import { LESSON_BREATH, breathOf, breatheLight } from './lesson-breath.js';
+import { glowScale, outlineOf, outlinePath, pivotOf, without } from './outline.js';
+import type { Pt } from './outline.js';
 import { RESTING_LOOPS } from '../ui/idle-sleep.js';
 import { measureAtRest } from '../ui/at-rest.js';
 import { ruleIcon } from '../ui/rule-icons.js';
@@ -142,15 +145,22 @@ const safe = (text: string) => text.replace(/[&<>"']/g, char=>({'&':'&amp;','<':
 const pad = (n: number, width = 2) => String(n).padStart(width, '0');
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 
-type Pt = { x: number; y: number };
 type Tracked = { cx: number; cy: number; hole: string; ring: string; soft: string; w: number; h: number; left: number; top: number; right: number; bottom: number; exact?: boolean;
   /** The lesson shapes: one outline per target, in screen pixels (absent: the pill). */
   polys?: Pt[][];
   /** Which outlines are not lit but lie ON a lit card: the next cards of the fan stay in the dark. */
   covers?: boolean[];
   /** Each outline's own corner radius (a card's, a key's, a pile's), so the glow follows the shape exactly. */
-  radii?: number[] };
+  radii?: number[];
+  /** What belongs to each lit thing and shows from under it: the cards below the top one of the Draw pile. */
+  under?: Pt[][][];
+  /** What is lit, by name: the light never travels from one thing to the next (`tick`). */
+  who?: string;
+  /** The point the one lit thing breathes about, when it breathes: its light breathes with it (lesson-breath.ts). */
+  about?: Pt };
 
+/** Half way up the lit thing's breath. */
+const MID_BREATH = (1 + LESSON_BREATH.scale) / 2;
 const FOCUS_RX = 10;
 const FOCUS_PAD_X = 8;
 const FOCUS_PAD_Y = 8;
@@ -289,47 +299,8 @@ const standingOn = (poly: readonly Pt[]): { href: string; box: DOMRect } | null 
   return null;
 };
 
-/** A fanned card's outline: its own size, turned by its fan angle, around its centre on screen. */
-const cardOutline = (el: Element): Pt[] | null => {
-  const h = el as HTMLElement;
-  const r = rectOf(h);
-  if (!r.width || !r.height) return null;
-  const w = h.offsetWidth || r.width;
-  const ht = h.offsetHeight || r.height;
-  const deg = parseFloat(getComputedStyle(h).getPropertyValue('--rot')) || 0;
-  const a = (deg * Math.PI) / 180;
-  const cx = r.left + r.width / 2;
-  const cy = r.top + r.height / 2;
-  const cos = Math.cos(a); const sin = Math.sin(a);
-  // The card's LIVE size: a lit card breathes (lesson-breath scales it), and the glow must hug the
-  // edge it has right now, never the resting one. The turned box's width gives the scale.
-  const turnedW = w * Math.abs(cos) + ht * Math.abs(sin);
-  const k = turnedW > 0 ? r.width / turnedW : 1;
-  return [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([sx, sy]) => {
-    const x = (sx! * w * k) / 2; const y = (sy! * ht * k) / 2;
-    return { x: cx + x * cos - y * sin, y: cy + x * sin + y * cos };
-  });
-};
-
 /** The levels' one corner: every glow (hex, card, pile, button) has the same rounded corner. */
 const LESSON_CORNER = 9;
-/** An outline as a path whose every corner is rounded by the same radius (shorter on tiny edges). */
-const roundedPath = (pts: readonly Pt[], r = LESSON_CORNER): string => {
-  const n = pts.length;
-  const f = (v: number) => v.toFixed(1);
-  let d = '';
-  for (let i = 0; i < n; i++) {
-    const p = pts[i]!; const prev = pts[(i + n - 1) % n]!; const next = pts[(i + 1) % n]!;
-    const lp = Math.hypot(prev.x - p.x, prev.y - p.y) || 1;
-    const ln = Math.hypot(next.x - p.x, next.y - p.y) || 1;
-    const rr = Math.min(r, lp / 2, ln / 2);
-    const a = { x: p.x + ((prev.x - p.x) / lp) * rr, y: p.y + ((prev.y - p.y) / lp) * rr };
-    const b = { x: p.x + ((next.x - p.x) / ln) * rr, y: p.y + ((next.y - p.y) / ln) * rr };
-    d += `${i === 0 ? 'M' : 'L'}${f(a.x)},${f(a.y)}Q${f(p.x)},${f(p.y)} ${f(b.x)},${f(b.y)}`;
-  }
-  return `${d}Z`;
-};
-
 /**
  * A lit card shows only what the fan shows of it: each next card lies on the one before, so an unlit card after a lit
  * one is drawn back over it, in the hand's own order. Without this the neighbour was half lit and could be read as the answer.
@@ -346,51 +317,42 @@ const withCovers = (nodes: readonly Element[]): { n: Element; cover: boolean }[]
 };
 
 /** Tracked geometry for outlines: the bounds (for the pointer) plus each outline. */
-const geometryFromPolys = (polys: Pt[][], radii?: number[], covers?: boolean[]): Tracked => {
+const geometryFromPolys = (polys: Pt[][], radii: number[], under: Pt[][][], who: string, covers?: boolean[]): Tracked => {
   const all = polys.filter((_, i) => !covers?.[i]).flat();
   const left = Math.min(...all.map((p) => p.x)); const right = Math.max(...all.map((p) => p.x));
   const top = Math.min(...all.map((p) => p.y)); const bottom = Math.max(...all.map((p) => p.y));
   return {
     cx: (left + right) / 2, cy: (top + bottom) / 2, hole: '', ring: '', soft: '',
-    w: right - left, h: bottom - top, left, top, right, bottom, exact: true, polys, ...(radii ? { radii } : {}), ...(covers?.includes(true) ? { covers } : {}),
+    w: right - left, h: bottom - top, left, top, right, bottom, exact: true, polys, radii, under, who, ...(covers?.includes(true) ? { covers } : {}),
   };
 };
 
-/** An element's own corner radius in px (the top-left one; a % radius read against its width). */
-const cornerOf = (el: Element): number => {
-  const raw = getComputedStyle(el).borderTopLeftRadius;
-  const v = parseFloat(raw) || 0;
-  return raw.trim().endsWith('%') ? (v / 100) * ((el as HTMLElement).offsetWidth || rectOf(el).width) : v;
-};
 /** A hex tile's corners are sharp: the glow follows the drawn hex exactly. */
 const HEX_CORNER = 0;
+
+/** One lit thing's outline with what shows from under it, as one path. */
+const pathOf = (t: Tracked, i: number): string => outlinePath({ pts: t.polys![i]!, r: t.radii?.[i] ?? LESSON_CORNER, under: t.under?.[i] ?? [] });
 
 /** The pill (Tutorial), or the target's own outline (levels and the guide: every shape). */
 const measureTarget = (selector: string, _shape: FocusShape, exactTarget = false): Tracked | null => {
   if (!selector || _shape === 'none') return null;
-  if (_shape === 'hex' || _shape === 'card') {
-    const polys: Pt[][] = []; const radii: number[] = []; const covers: boolean[] = [];
-    for (const { n, cover } of withCovers([...document.querySelectorAll(selector)])) {
-      const hex = _shape === 'hex' && n.classList.contains('hex-cell') ? hexOutline(n) : null;
-      const poly = hex ?? cardOutline(n);
+  // ONE SHAPE FOR EVERYTHING LIT (player/outline.ts): a tile its own drawn hex; a card, a pile, a key or the display where it
+  // is now, as it is turned and sized now, never a padded pill around it.
+  if (exactTarget || _shape === 'hex' || _shape === 'card') {
+    const polys: Pt[][] = [], radii: number[] = [], covers: boolean[] = [], under: Pt[][][] = [], who: string[] = [];
+    const nodes = [...document.querySelectorAll(selector)];
+    let about: Pt | undefined;
+    for (const { n, cover } of _shape === 'hex' || _shape === 'card' ? withCovers(nodes) : nodes.map((n) => ({ n, cover: false }))) {
+      const hex = n.classList.contains('hex-cell') ? hexOutline(n) : null, breath = hex || cover ? null : breathOf(n);
+      let own = hex ? null : outlineOf(n);
+      if (own && breath) { about = pivotOf(breath.el); own = without(own, about, breath.size); }
+      const poly = hex ?? own?.pts;
       if (!poly) continue;
-      polys.push(poly); radii.push(hex ? HEX_CORNER : cornerOf(n)); covers.push(cover);
+      polys.push(poly); radii.push(hex ? HEX_CORNER : own!.r); covers.push(cover); under.push(own?.under ?? []);
+      if (!cover) who.push(n.getAttribute('data-key') ?? n.getAttribute('data-card') ?? n.id);
     }
-    if (polys.length) return geometryFromPolys(polys, radii, covers);
-  }
-  // The levels and the guide: a pile, a key or the display glows on its OWN box with its OWN corner
-  // (one outline each), never a padded pill around it.
-  if (exactTarget) {
-    const polys: Pt[][] = []; const radii: number[] = [];
-    for (const raw of document.querySelectorAll(selector)) {
-      const el = focusMeasureEl(raw);
-      const b = layoutBounds(el);
-      if (!b) continue;
-      polys.push([{ x: b.left, y: b.top }, { x: b.right, y: b.top }, { x: b.right, y: b.bottom }, { x: b.left, y: b.bottom }]);
-      radii.push(cornerOf(el));
-    }
-    if (polys.length) return geometryFromPolys(polys, radii);
-    return null;
+    if (polys.length) return { ...geometryFromPolys(polys, radii, under, who.join(' '), covers), ...(about ? { about } : {}) };
+    if (exactTarget) return null;
   }
   // The levels light exactly their one target (never both piles at once).
   const nodes = [...document.querySelectorAll(exactTarget ? selector : expandFocusSelector(selector))];
@@ -587,7 +549,9 @@ export const mountGlassSurface = (onClose: () => void) => {
     }, { capture: true, passive: true });
   }
   document.fonts?.addEventListener?.('loadingdone', stir);
-  const stopLoop = () => { if (raf) cancelAnimationFrame(raf); raf = 0; unrest(); };
+  /** The light is going out, ms on the page's clock until it has: it stays on its thing till then (`trail`). */
+  let leaving = 0;
+  const stopLoop = () => { if (raf) cancelAnimationFrame(raf); raf = 0; leaving = 0; unrest(); };
   /** A READING Intel sheet rises above the cockpit (player/reading-box.ts): the docked cockpit keeps about half the map visible while the Tips/Rules copy is read;
    *  the one-line guidance bulb never grows (it is not a reading surface). */
   const placeIntel = () => {
@@ -863,7 +827,9 @@ export const mountGlassSurface = (onClose: () => void) => {
   let handed = '';
   const handOver = (tracked: Tracked | null) => {
     if (!follower) return;
-    const cuts: Cut[] = (tracked?.polys ?? []).map((poly, i) => ({ d: roundedPath(poly, tracked!.radii?.[i] ?? LESSON_CORNER), cover: !!tracked!.covers?.[i], tile: poly.length === 6 && !tracked!.covers?.[i], art: standingOn(poly) }));
+    // (a hole in somebody else's dark stands still, at the middle of the breath: a third of a pixel to one from the card's edge, under the glow)
+    const at = tracked?.about, hole = at && tracked ? { ...tracked, polys: tracked.polys!.map((p) => p.map((q) => ({ x: at.x + (q.x - at.x) * MID_BREATH, y: at.y + (q.y - at.y) * MID_BREATH }))) } : tracked;
+    const cuts: Cut[] = (hole?.polys ?? []).map((poly, i) => ({ d: pathOf(hole!, i), cover: !!tracked!.covers?.[i], tile: poly.length === 6 && !tracked!.covers?.[i], art: standingOn(poly) }));
     const key = cuts.map((c) => `${c.d}${c.cover}${c.art ? `${c.art.href}${c.art.box.x},${c.art.box.y}` : ''}`).join('|');
     if (key === handed) return;
     handed = key;
@@ -872,6 +838,7 @@ export const mountGlassSurface = (onClose: () => void) => {
 
   const paintFocus = (tracked: Tracked | null) => {
     if (tracked) handOver(tracked);
+    breatheLight(focus, tracked?.about ?? null);
     setIfChanged(focus, 'viewBox', `0 0 ${innerWidth} ${innerHeight}`);
     // Steady pulse always while a target is live — never pauses for settle/jiggle.
     // In the levels the overlay glow holds still: the lit thing breathes on its own now
@@ -879,7 +846,7 @@ export const mountGlassSurface = (onClose: () => void) => {
     // pulse a second time on top of it. A whisper has no target of its own, so it keeps the pulse.
     setIfChanged(focus, 'data-pulse', reduceMotion || !tracked ? '0' : focusTier === 'whisper' ? '1' : lessonFocus ? '0' : '1');
     setIfChanged(focus, 'data-bob', reduceMotion || !tracked || focusTier === 'whisper' ? '0' : idleHard ? 'hard' : '1');
-    setIfChanged(focus, 'data-on', tracked || mode === 'tutorial' ? '1' : '0');
+    if (!leaving) setIfChanged(focus, 'data-on', tracked || mode === 'tutorial' ? '1' : '0');
     // #hud-menu sits above the dim (z-index), so it needs no cut-out of its own
     if (!tracked) {
       if (focusScene !== 'empty') {
@@ -920,7 +887,7 @@ export const mountGlassSurface = (onClose: () => void) => {
         // ONE edge for everything: the dim stops at the target's own outline and the light starts
         // there, so it wraps the thing from behind with no gap and never redraws its shape
         // (owner, 2026-11-10). A hex keeps its sharp corners (radius 0); cards and keys their own.
-        const exact = roundedPath(poly, tracked.radii?.[i] ?? LESSON_CORNER);
+        const exact = pathOf(tracked, i);
         setIfChanged(holes[i] ?? null, 'd', exact);
         if (!covers?.[i]) { setIfChanged(softs[g] ?? null, 'd', exact); setIfChanged(rings[g++] ?? null, 'd', exact); }
         setIfChanged(cuts[i] ?? null, 'd', exact);
@@ -959,6 +926,16 @@ export const mountGlassSurface = (onClose: () => void) => {
   // The glide goes by the clock (focus-rest.ts glideShare): the same on a 60 and a 144 Hz screen.
   // The first frame after the loop starts counts as one 60 Hz frame.
   let tickAt = 0;
+  /** What the light is on. */
+  let lit: string | undefined;
+  /** A new thing is lit: its glow comes up where the thing already is, as wide as suits its size. */
+  const comeOn = (at: Tracked) => {
+    lit = at.who;
+    setIfChanged(focus, 'data-who', at.who ?? '');
+    const [a, b, c] = at.polys![0]!;
+    styleIfChanged(focus, '--lit-size', String(glowScale(at.polys![0]!.length === 6 ? at.w / 1.5 : Math.min(Math.hypot(b!.x - a!.x, b!.y - a!.y), Math.hypot(c!.x - b!.x, c!.y - b!.y)))));
+    if (!reduceMotion) focus.querySelector('.focus-lift')?.animate({ opacity: [0, 1] }, { duration: 140, easing: 'ease-out' });
+  };
   const tick = (now: number) => {
     raf = 0;
     if (mode !== 'tutorial' || document.hidden) return;
@@ -966,20 +943,14 @@ export const mountGlassSurface = (onClose: () => void) => {
     tickAt = now;
     const measured = measureTarget(targetSelector, targetShape, lessonFocus);
     if (measured) {
-      holdUntil = now + 280;
+      // (the Tutorial's pill waits a moment for a target that is being drawn again; a card that was played leaves no light behind)
+      holdUntil = now + (measured.polys ? 50 : 280);
       if (!smooth) smooth = measured;
       else if (measured.polys) {
-        // Outlines glide point by point to the same shape; a different shape arrives at once.
-        const same = smooth.polys && smooth.polys.length === measured.polys.length
-          && String(smooth.covers ?? '') === String(measured.covers ?? '')
-          && smooth.polys.every((p, i) => p.length === measured.polys![i]!.length);
-        const t = reduceMotion ? 1 : glideShare(0.24, dt);
-        smooth = same
-          ? geometryFromPolys(measured.polys.map((poly, i) => poly.map((p, j) => {
-            const q = smooth!.polys![i]![j]!;
-            return { x: lerp(q.x, p.x, t), y: lerp(q.y, p.y, t) };
-          })), measured.radii, measured.covers)
-          : measured;
+        // THE LIGHT IS ON THE THING, ALWAYS (owner, 2027-01-01). It used to glide from the last thing to the next, up to
+        // 34 px beside a small phone's card for its first 0.4 s, and trailed a card that breathes. It comes on where the
+        // thing is, and is set there every frame the thing moves.
+        smooth = measured;
       } else {
         // Soft ease toward a new target; unscaled measure already ignores breathe jitter.
         const drift = Math.hypot(smooth.cx - measured.cx, smooth.cy - measured.cy)
@@ -993,11 +964,13 @@ export const mountGlassSurface = (onClose: () => void) => {
       }
       if (!cockpitLesson) placeTutorialPanel(smooth);
       paintFocus(smooth);
+      if (measured.polys && measured.who !== lit) comeOn(measured);
     } else if (now < holdUntil && smooth) {
       if (!cockpitLesson) placeTutorialPanel(smooth);
       paintFocus(smooth);
     } else {
       smooth = null;
+      lit = undefined;
       if (!cockpitLesson) placeTutorialPanel(null);
       paintFocus(null);
     }
@@ -1007,9 +980,19 @@ export const mountGlassSurface = (onClose: () => void) => {
     raf = requestAnimationFrame(tick);
   };
 
+  /** A pile goes back to its place as it is tapped and a card leaves the hand: the light does not stay behind while it fades. */
+  const trail = (now: number) => {
+    raf = 0;
+    const at = leaving && now < leaving && !document.hidden ? measureTarget(targetSelector, targetShape, true) : null;
+    if (at?.who === lit && at) { paintFocus(at); raf = requestAnimationFrame(trail); return; }
+    leaving = 0;
+    if (!mode) focus.setAttribute('hidden', '');
+  };
+
   const startLoop = () => {
     stillness.wake();
     unrest();
+    if (leaving) stopLoop();
     if (raf || mode !== 'tutorial') return;
     tickAt = 0;
     raf = requestAnimationFrame(tick);
@@ -1063,10 +1046,14 @@ export const mountGlassSurface = (onClose: () => void) => {
    */
   const hidePanel = (keepBand = false) => {
     clearTimeout(ruleTimer);
-    mode = null; stopLoop(); smooth = null; focusScene = null; lightOff = false; cockpitLesson = false;
+    if (!mode && leaving) { if (!keepBand) clearTutorialReserve(); return; } // (told twice: it is on its way out)
+    const trails = mode === 'tutorial' && lessonFocus && !lightOff && !!smooth?.polys && !reduceMotion;
+    mode = null; stopLoop(); smooth = null; lightOff = false; cockpitLesson = false;
+    if (!trails) focusScene = null;
     if (panel.dataset.ixState === 'closing') resetSurface(panel);
     panel.hidden = true; showFocus(false); setBloomDemo(false);
     if (!keepBand) clearTutorialReserve();
+    if (trails) { leaving = performance.now() + 600; raf = requestAnimationFrame(trail); }
   };
 
   const playGlassStepSettle = () => {

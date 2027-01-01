@@ -37,7 +37,6 @@ const open = async (level: number, size: { width: number; height: number }): Pro
       localStorage.setItem(`${x}severgrow.unlocks.v1`, 'new');
       localStorage.setItem(`${x}severgrow.campaign.progress.v3`, JSON.stringify({ version: 1, unlocked: g, completed: ids, best: {} }));
     }
-    // (on the smallest phone the board starts beside the header, and a second line may touch its top point)
     // a line of words has settled: is anything under it or beside it that it touches?
     // (a board still flying into its place takes the line along: what counts is where both come to rest)
     const check = (el: HTMLElement, last = false) => {
@@ -45,7 +44,12 @@ const open = async (level: number, size: { width: number; height: number }): Pro
       const a = el.getBoundingClientRect(); if (!a.width || !el.isConnected) return;
       const hit = (b: DOMRect | undefined, by: number) => !!b?.width && a.left < b.right - by && a.right > b.left + by && a.top < b.bottom - by && a.bottom > b.top + by;
       for (const q of ['#hud-menu', '#hud-brand', '#corner-account span', '#deck', '#discard', '#smart-led', '#smart-bloom-button', '#hand .card', '#board .hex-cell > path.hex', '[data-char] svg'])
-        for (const e of document.querySelectorAll(q)) if (hit(e.getBoundingClientRect(), q.startsWith('#board') && innerWidth < 360 ? 20 : 5) && Number(getComputedStyle(e.closest<HTMLElement>('[data-char]') ?? e).opacity) > .05) { (window as any).__over.push(`"${el.textContent}" over ${q}`); break; }
+        if (!q.startsWith('#board') || innerHeight >= 700) for (const e of document.querySelectorAll(q)) if (hit(e.getBoundingClientRect(), 5) && Number(getComputedStyle(e.closest<HTMLElement>('[data-char]') ?? e).opacity) > .05) { (window as any).__over.push(`"${el.textContent}" over ${q}`); break; }
+      // on a small phone a line may lie over empty ground (say.ts), never on a tile, a home, or the place a move goes to
+      if (innerHeight < 700) {
+        const s = (window as any).__severgrow.state(), owned = Object.keys(s?.board ?? {}).filter((k) => s.board[k]).map((k) => `#board .hex-cell[data-key="${k}"] > path.hex`);
+        for (const q of [...owned, '#board .lm-tree', '#board .lm-volcano']) for (const e of document.querySelectorAll(q)) if (hit(e.getBoundingClientRect(), 3)) (window as any).__over.push(`"${el.textContent}" over ${q}`);
+      }
       if (a.left < 4 || a.right > innerWidth - 4) (window as any).__over.push(`"${el.textContent}" off the screen`);
       if (getComputedStyle(el).pointerEvents !== 'none') (window as any).__over.push(`"${el.textContent}" takes taps`);
       if (!last && (window as any).__over.length > n) { (window as any).__over.length = n; rest(el); }
@@ -85,7 +89,9 @@ const fingertip = (page: Page) => page.evaluate(({ dot, tip }) => {
   if (!hand || !show || show.hidden) return null;
   const read = (t: string) => { const m = /translate\(([-\d.]+)px, ([-\d.]+)px\)/.exec(t); return m ? { x: Number(m[1]) + (tip + .5) * dot, y: Number(m[2]) } : null; };
   const run = hand.getAnimations()[0]?.effect as KeyframeEffect | undefined;
-  const at = show.classList.contains('is-still') ? [read(hand.style.transform)] : run?.getKeyframes().filter((k) => /scale\(0\.86\)/.test(String(k.transform))).map((k) => read(String(k.transform)));
+  // (the press is where the hand is pushed down smallest: its full size goes with the card's, first-games/plan.ts handSize)
+  const size = (t: string) => Number(/scale\(([\d.]+)\)/.exec(t)?.[1] ?? 1), frames = (run?.getKeyframes() ?? []).map((k) => String(k.transform)), down = Math.min(...frames.map(size));
+  const at = show.classList.contains('is-still') ? [read(hand.style.transform)] : frames.filter((k) => size(k) === down).map(read);
   return at?.length ? at.filter((p) => !!p) as { x: number; y: number }[] : null;
 }, { dot: DOT, tip: TIP.x });
 
@@ -231,6 +237,8 @@ try {
   else {
     await Promise.all([game(1, ['sky']), game(3, ['slip'])]);
     await Promise.all([game(2, ['hum', 'slip']), game(1, ['sky'], { width: 320, height: 568 }), shut(), planet()]);
+    // (the small phones: every line of the other two games)
+    await Promise.all([game(2, ['hum', 'slip'], { width: 375, height: 667 }), game(3, ['slip'], { width: 375, height: 667 })]);
     await mouse();
   }
   console.log(`first-games (${WEBKIT ? 'WebKit' : 'Chromium'}): PASS`);

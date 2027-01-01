@@ -18,11 +18,16 @@ html[data-first='hint'] #first-lights { opacity:.8; transition-duration:600ms; }
 html[data-first] #tutorial-focus[data-lesson='1'][data-tier] .focus-dim { fill:transparent; }
 html[data-first] #tutorial-focus .focus-pointer-root { display:none; }
 html[data-first] #tutorial-focus .focus-pointer { animation:none; } /* a hidden arrow must not keep the page drawing */
+/* the lights are down: the Throw hand's red glow would be a haze behind cards nobody may pick */
+html.futa04-information:is([data-first='mine'],[data-first='settle'],[data-first='hint'])[data-step='throw'] .dock #hand.hand:not(.waiting) .card:not(.futa04-throw-picked) {
+  box-shadow:0 4px 11px rgba(16,10,9,.3); }
 
 #first-show { position:fixed; inset:0; z-index:36; pointer-events:none; overflow:hidden; contain:strict; }
 #first-show[hidden] { display:none; }
 #first-show > * { position:absolute; left:0; top:0; opacity:0; will-change:transform, opacity; }
 #first-show canvas { display:block; }
+/* (it grows and shrinks about its fingertip: dots.ts TIP and DOT) */
+#first-show .first-hand { transform-origin:18.7px 0; }
 #first-show .first-ring { width:56px; height:56px; margin:-28px 0 0 -28px; border-radius:50%;
   background:radial-gradient(circle, rgba(247,240,226,0) 42%, rgba(247,240,226,.55) 60%, rgba(247,240,226,0) 72%); }
 /* Reduce motion: the hand stands still on the thing to touch. */

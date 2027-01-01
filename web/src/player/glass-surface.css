@@ -482,8 +482,8 @@ html[data-layout='side'] #lesson-plate .lesson-example-card { zoom: var(--plate-
 /* The light is the target's own shape, filled and blurred BEHIND it (the inside is masked away):
    it starts at the very edge with no gap, falls off softly, and never draws a line or rounds the
    shape — the target's own crisp edge stays the strongest edge on screen. */
-#tutorial-focus .focus-glow { fill:rgba(250,231,200,.5); stroke:none; stroke-width:0; filter:blur(4px); }
-#tutorial-focus .focus-glow-soft { fill:rgba(250,231,200,.2); stroke:none; stroke-width:0; filter:blur(11px); }
+#tutorial-focus .focus-glow { fill:rgba(250,231,200,.5); stroke:none; stroke-width:0; filter:blur(calc(4px * var(--lit-size, 1))); }
+#tutorial-focus .focus-glow-soft { fill:rgba(250,231,200,.2); stroke:none; stroke-width:0; filter:blur(calc(11px * var(--lit-size, 1))); }
 /* ONE halo per target. When the target is the display, its own baked bloom IS the highlight;
    when the board already lights it (a top-rank tile's glow), the lesson does not stack a second.
    The paths stay in the DOM (only their ink is cleared), so the pointer's geometry is unchanged. */

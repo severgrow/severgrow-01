@@ -22,6 +22,47 @@ export const LESSON_BREATH = Object.freeze({
   scale: 1.03,
 });
 
+/** The breath as plain steps along a sine, so the size at any moment is a sum and not a guess at the browser's curve. */
+const STEPS = 24;
+const sizeAt = (share: number): number => 1 + ((LESSON_BREATH.scale - 1) * (1 - Math.cos(share * 2 * Math.PI))) / 2;
+/** How much bigger the breath makes a thing `ms` into it. */
+export const breathAt = (ms: number): number => {
+  const at = (((ms % LESSON_BREATH.ms) + LESSON_BREATH.ms) % LESSON_BREATH.ms) / LESSON_BREATH.ms * STEPS, i = Math.floor(at);
+  return sizeAt(i / STEPS) + (sizeAt((i + 1) / STEPS) - sizeAt(i / STEPS)) * (at - i);
+};
+const FRAMES = Array.from({ length: STEPS + 1 }, (_, i) => ({ scale: sizeAt(i / STEPS).toFixed(5) }));
+
+/**
+ * THE LIGHT BREATHES WITH THE THING (2027-01-01). The card grows by 3% and back; a light that stands still is then off it, and
+ * one that measures it on every frame keeps the whole page busy. So the one lit thing's breath is given to its light as
+ * well: the same steps, the same moment, about the same point of the screen. The light is measured once, as the thing is
+ * without its breath, and both are left to the compositor. (Two things lit at once: the light follows them by measuring.)
+ */
+let only: { el: Element; breath: Animation } | null = null;
+let lit: { el: Element; breath: Animation } | null = null;
+/** The lit thing that breathes and holds `el`, and how big its breath makes it right now. */
+export const breathOf = (el: Element): { el: HTMLElement; size: number } | null =>
+  only && only.el.contains(el) ? { el: only.el as HTMLElement, size: breathAt(Number(only.breath.currentTime ?? 0)) } : null;
+/** Gives the light `light` the breath of the one lit thing, about `at`; or takes it away. */
+export const breatheLight = (light: SVGElement | HTMLElement, at: { x: number; y: number } | null): void => {
+  if (!at || !only) { lit?.breath.cancel(); lit = null; return; }
+  const origin = `${at.x.toFixed(2)}px ${at.y.toFixed(2)}px`;
+  if (light.style.transformOrigin !== origin) light.style.transformOrigin = origin;
+  if (lit?.el === light && lit.breath.playState === only.breath.playState) return;
+  lit?.breath.cancel();
+  const breath = light.animate(FRAMES, { duration: LESSON_BREATH.ms, iterations: Infinity });
+  breath.id = LESSON_BREATH_ID;
+  lit = { el: light, breath };
+  keepTime();
+};
+/** The light's breath at the very moment of the thing's. */
+const keepTime = (): void => {
+  if (!only || !lit) return;
+  if (only.breath.playState === 'paused') { lit.breath.pause(); lit.breath.currentTime = only.breath.currentTime; }
+  else if (only.breath.startTime !== null) lit.breath.startTime = only.breath.startTime;
+  else lit.breath.currentTime = only.breath.currentTime;
+};
+
 /**
  * Which lit shapes breathe with the lesson. A hex already breathes on the board (the rank glow's
  * own breath), and the display lights itself, so neither is doubled here.
@@ -71,6 +112,9 @@ export const mountLessonBreath = (): LessonBreath => {
     for (const animation of animations) animation.cancel();
     animations = [];
     nodes = [];
+    only = null;
+    lit?.breath.cancel();
+    lit = null;
     releaseOwn();
   };
 
@@ -79,6 +123,8 @@ export const mountLessonBreath = (): LessonBreath => {
       if (still) animation.pause();
       else animation.play();
     }
+    if (still) keepTime();
+    else if (lit) { lit.breath.play(); void only?.breath.ready.then(keepTime, () => undefined); }
   };
 
   const sync = (selectors: readonly string[], shape: FocusShape, on: boolean) => {
@@ -104,12 +150,13 @@ export const mountLessonBreath = (): LessonBreath => {
       // own size, and the lesson only adds the 3% breath on top. A replace animation would shrink
       // the lifted card back to 1 at the bottom of its breath.
       const animation = el.animate(
-        [{ scale: '1' }, { scale: String(LESSON_BREATH.scale) }, { scale: '1' }],
-        { duration: LESSON_BREATH.ms, iterations: Infinity, easing: 'ease-in-out', composite: 'add' },
+        FRAMES,
+        { duration: LESSON_BREATH.ms, iterations: Infinity, composite: 'add' },
       );
       animation.id = LESSON_BREATH_ID;
       animations.push(animation);
     }
+    only = targets.length === 1 && animations.length === 1 ? { el: targets[0]!, breath: animations[0]! } : null;
     applyStill();
   };
 
