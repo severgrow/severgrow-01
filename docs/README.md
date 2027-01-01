@@ -36,6 +36,7 @@ Read [`../AGENTS.md`](../AGENTS.md) first: the working rules. Then the doc for t
 | [INTERFACE-MOTION.md](look/INTERFACE-MOTION.md) | Motion timings (read by tests) |
 | [MOMENTS.md](look/MOMENTS.md), [JUICE-PLUS.md](look/JUICE-PLUS.md) | The big moments; the small answers to a touch |
 | [DESKTOP-STEAM.md](look/DESKTOP-STEAM.md) | Mouse, keyboard and big screens |
+| [PLAN-2027-01.md](look/PLAN-2027-01.md) | Plan, not built: the light, waits, one win card, small and big screens |
 | [UX.md](look/UX.md), [ART.md](look/ART.md), [BRAND.md](look/BRAND.md) | Design rules, art direction, the brand pack ([files](look/brand/)) |
 | [DISPLAY-GLOW.md](look/DISPLAY-GLOW.md), [CARD-SKIN-PERSPECTIVE.md](look/CARD-SKIN-PERSPECTIVE.md) | Details: the display's light, card pictures |
 | [MUSIC-ENGINE.md](look/MUSIC-ENGINE.md) | The generative score |
