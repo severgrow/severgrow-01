@@ -651,7 +651,7 @@ let outcomeLight: OutcomeLight | null = null;
 let guideMod: ReturnType<typeof import('./player/guide.js').mountGuide> | null = null;
 /** The in-game guide: "?" in the cockpit, the HOW TO PLAY label, the LED's pointer (player/how-to-guide.ts). */
 let turnGuide: import('./player/turn-guide.js').TurnGuide | null = null;
-/** The bulb that answers on the board (bulb/, /test only). */
+/** The bulb that answers on the board (bulb/). */
 let bulb: import('./bulb/mount.js').Bulb | null = null;
 let thumbMod: { side: (w: number, h: number) => 'right' | 'left' | null; cockpit: () => 'left' | 'right'; tip: (t: string | null, thumbOn: boolean) => void } | null = null;
 /** The thumb layout in use (test copy, phones in portrait), or null. */

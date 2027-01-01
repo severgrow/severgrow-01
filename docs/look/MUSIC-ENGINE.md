@@ -202,12 +202,12 @@ with the owner's word. Not done yet for the game: the ending on the home note (i
 volume slider. Idea 10 (the taps following the key) is no longer needed for the game: the in-game
 mode goes the other way and keeps the music in keys the taps' notes belong to.
 
-## The band (/test only)
+## The band (live since 2027-01-01)
 
 Owner, 2026-12-22: "If you feel like adding some other instruments, live sounding percussions - go for it." Owner,
 2026-12-31, having lived with it: "remove percussion from the music, find ways to make music less repetitive and more
 alligned with the game and games fx sounds etc, 2027 level big studio sound." The hand drum, shaker, block, bamboo and
-bowl are gone. `BAND_LIVE` in `web/src/switches.ts` keeps all of this on /test until the owner has heard it; without
+bowl are gone. `BAND_LIVE` in `web/src/switches.ts` is its switch; without
 it the score is what it was, sample for sample.
 
 **Less repetitive.** What tired the ear was one glass note every 2.7 s, in every section, for as long as the music played.

@@ -381,8 +381,9 @@ const serverBoard = async (duel: LocalDuel, match: LocalMatch, seat: 0 | 1): Pro
 };
 
 const matchWithWatcher = async (duel: LocalDuel, watcher: 0 | 1): Promise<LocalMatch> => {
-  // The starting seat is the engine's seeded lottery; retry until the seat under test is watching.
-  for (let i = 0; i < 8; i++) {
+  // The starting seat is the engine's seeded lottery; retry until the seat under test is watching. (Eight tries missed once in
+  // 256, in every scenario: GitHub met it on 1 Jan.)
+  for (let i = 0; i < 40; i++) {
     const match = await duel.newMatch();
     if ((match.starterSeat === 0 ? 1 : 0) === watcher) return match;
   }

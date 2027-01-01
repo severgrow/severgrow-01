@@ -705,11 +705,14 @@ screen look organic natural alive but calm", "the black thin frames around tiles
   else Skip, else the whole map, else "?". Nothing ever opens over the display. It is dark glass and
   round, as tall as the display's case; the square keys keep their analog frame. A Bloom of a run is
   reversed by tapping the card it should start with on the Bloom key.
-- **Two keys** (owner, 2026-12-31: "Build bulb and two keys"; `web/src/bulb/`, `docs/game/BULB.md`; /test only until the
-  owner says so). Under the display: Undo and the bulb, nothing else. The hand is always in number order, left to
-  right, whichever side the tools are on, so there is no sorting key; the round key never shows "?". A tap on the bulb
+- **Two keys** (owner, 2026-12-31: "Build bulb and two keys"; `web/src/bulb/`, `docs/game/BULB.md`; live since
+  2027-01-01). Under the display: Undo and the bulb; the sorting key under the round key's place (owner, 2027-01-01:
+  "bring it back"). Every game starts in number order, left to right, whichever side the tools are on; the round key never shows "?". A tap on the bulb
   dims the room and the board answers: what to look at is lit by the lamp, one short line says why. In Blitz the clock is
   the display's second line and stands exactly under it.
+- **A card always looks like a card** (owner, 2027-01-01: a squeezed Bloom icon "looks terrible"). The Bloom key keeps card
+  proportions; what has no room side by side stands in two centred rows. On phones the cockpit's row runs to 4 px from both
+  edges, and under 375 px the display, keys and piles are drawn smaller while a key still answers over 44 px (`--key-inset`).
 - **Lit means lit by the lamp.** What a lesson or the bulb points at is left out of the dark AND catches the lamp's
   warm light (`#first-lamp`), because a dark volcano tile that is only "not dimmed" cannot be told from its dimmed
   neighbour. Nothing goes black and white: a card picked for the Throw steps out of the light in its own colour.

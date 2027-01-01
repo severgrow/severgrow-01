@@ -16,7 +16,7 @@
 // THE NEW START (owner, 2026-12-31, NEW_START_LIVE; docs/game/FIRST-GAMES.md) changes two things: Play online
 // opens after level 10, the Planet after level 5 (owner, same day: "i think the planet should unlock by level 5 ... show the
 // depth early to get hooked on but without being too noisy"), and once level 1 is won Practice and Play online are on the menu SHUT: dark keys that say
-// "Finish level 3" / "Finish level 10" when tapped (menu/shut-door.ts). Everything later still simply appears.
+// "Finish level 3" / "Finish level 10" when tapped (menu/shut-door.ts). Whoever had Play online before this keeps it. Everything later still simply appears.
 //
 // Pure: facts in, answers out. web/src/menu/unlocks.ts reads the device and paints the menu.
 

@@ -163,17 +163,18 @@ describe('desk settings: wiring', () => {
     }
   });
 
-  it('names only the keys the cockpit really has: no Sort and no Match intel beside the bulb', () => {
+  it('names only the keys the cockpit really has: no Match intel beside the bulb, and Sort in both', () => {
     const classic = sheet().by('keys-list').innerHTML, bulb = sheet({ bulb: true }).by('keys-list').innerHTML;
     expect(classic).toContain('Sort your hand');
     expect(classic).toContain('Match intel');
     expect(classic).not.toContain('Show me a move');
-    expect(bulb).not.toMatch(/Sort your hand|Match intel/);
+    expect(bulb).toContain('Sort your hand'); // (owner, 2027-01-01: the sorting key is back)
+    expect(bulb).not.toMatch(/Match intel/);
     expect(bulb.match(/<kbd>I<\/kbd>/g)).toHaveLength(1);
     expect(bulb).toContain('Show me a move');
     // the pause menu's one-line list says the same
     const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8').match(/<p class="gm-keys"[^]*?<\/p>/)![0];
-    expect(html).toMatch(/<span data-keys="classic"><kbd>S<\/kbd>/);
+    expect(html).toMatch(/<span><kbd>S<\/kbd>sort/);
     expect(html).toMatch(/<span data-keys="bulb"><kbd>I<\/kbd>show me/);
   });
 });

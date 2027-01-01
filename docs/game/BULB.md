@@ -1,7 +1,8 @@
 # The bulb and the two keys
 
 Owner, 2026-12-31: "it has to show what player needs to see so it has to be smart, on levels 1-10 should explain moves clearly, easily,
-act smart and be 2027 level … ultra ambitious in its simplicity", then "Build bulb and two keys". Switch: `BULB_LIVE` (/test only).
+act smart and be 2027 level … ultra ambitious in its simplicity", then "Build bulb and two keys". Switch: `BULB_LIVE`
+(live since 2027-01-01).
 
 ## What a player meets
 
@@ -21,10 +22,12 @@ act smart and be 2027 level … ultra ambitious in its simplicity", then "Build 
 **Fair.** It reads only what the player can see. Levels and practice: full answers. Online and Face Down: dangers and rules, never a move.
 Blitz and Ranked: off; a tap opens the rules.
 
-## The two keys
+## The keys
 
 The cockpit has the bulb and undo (replay when there is nothing to undo). Skip, Full map and the like stand beside the display only while
-there is something for them to do. The sort key and "?" are gone: the hand is always sorted, and the bulb does what "?" did.
+there is something for them to do. "?" is gone: the bulb does what it did.
+The sorting key stands under that place, in every mode (owner, 2027-01-01: it "shouldn't have dissappered - bring it back"). Every game
+starts sorted by number; a tap sorts by suit for that game.
 
 ## How it is made
 

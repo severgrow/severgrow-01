@@ -4463,3 +4463,6 @@ GitHub's second run passed those and stopped at three others, all green the time
 The third run passed all of those and stopped at two more. `desktop-input-ios` measured the window above the cockpit while the cockpit was still sliding down to make room for it (12 px
 to go; the window itself stood where it always does): it waits for both to rest now. `music-ios` lost its page to the engine (`ThreadedCompositor: segfault` in the machine's own log): it
 asks the page for its last word like the suites that play to a win, and is played once more only when the engine's process died.
+
+The fifth run: `online-turn-gate` draws a new match until the right seat starts, and eight tries miss once in 256, in each of its scenarios: it has forty now. `first-games-ios` looked once,
+0.7 s after the hand was ready, for the light on the lit card: it may take up to 6 s on a slow machine now, and must then stay there. Same distances as before.

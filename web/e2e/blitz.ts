@@ -336,9 +336,10 @@ try {
         };
       });
       check(g.shown, `${name}: the Blitz timer is on screen`);
-      // THE TWO KEYS (owner, 2026-12-31): the hand is always sorted, so there is no sorting key to cover anything; the
-      // clock is the display's own second line, on the display's side.
-      check(g.sort.w === 0, `${name}: there is no sorting key`);
+      // (owner, 2027-01-01: "the sorting button shouldn't have dissappered - bring it back"): under the round key again.
+      // The clock is the display's own second line, on the display's side.
+      check(g.sort.w >= 40 && Math.abs(g.sort.x + g.sort.w / 2 - g.context.x - g.context.w / 2) < 1 && g.sort.y >= g.context.bottom - 0.5, `${name}: the sorting key stands under the round key`);
+      check(![g.timer, g.deck, g.discard, g.led].some((b) => intersects(g.sort, b)), `${name}: the sorting key covers no clock, pile or display`);
       check(Math.abs(g.timer.x - g.led.x) <= 1 && Math.abs(g.timer.right - g.led.right) <= 1 && g.timer.y >= g.led.bottom - 0.5 && g.timer.y - g.led.bottom < 16,
         `${name}: the clock stands exactly under the display (${JSON.stringify(g.led)} over ${JSON.stringify(g.timer)})`);
       check(!intersects(g.timer, g.context), `${name}: the clock does not cover the round key`);

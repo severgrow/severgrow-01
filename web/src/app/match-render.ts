@@ -761,6 +761,7 @@ export function mountMatchRender(app: MatchRenderHooks) {
     const cards = kindCards(kind).map(id => v.hand.find(c => c.id === id)).filter(c => !!c);
     const icons = document.createElement('span');
     icons.className = 'futa04-combination';
+    icons.dataset.n = String(cards.length); // (the cockpit lays it out by its number of cards)
     icons.setAttribute('aria-hidden', 'true');
     icons.innerHTML = cards.map(c => `<span class="futa04-mini-card ${suitClass(c!)}" data-card="${c!.id}">${cardFace(c!)}</span>`).join('');
     button.replaceChildren(icons);

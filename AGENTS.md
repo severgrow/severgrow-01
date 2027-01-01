@@ -18,7 +18,8 @@ Full guide: [`docs/RELEASE-FLOW.md`](docs/RELEASE-FLOW.md).
   Face Down and Ranked are in the live build but HIDDEN there (owner, 2026-12-29: "Include but hidden");
   they open only on the owner's word.
   Every switch, live and hidden, is one line in `web/src/switches.ts`: skins (live since 0.9), music
-  (2026-12-13), the new look and the three lesson games (2026-12-29). One changes only on the owner's word.
+  (2026-12-13), the new look and the three lesson games (2026-12-29), the guided first games, the bulb, the new music
+  and the win that lands on the Planet (2027-01-01). One changes only on the owner's word.
   Start from the current `live` commit, add the approved work, and
   audit the exact commit's diff from `live`, including assets, server code, and migrations. Run
   `npm run promote -- <clean-sha>` with that tested SHA. `/test/` can contain experiments, so its

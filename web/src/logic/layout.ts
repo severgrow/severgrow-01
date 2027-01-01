@@ -368,7 +368,7 @@ export const desktopInstrument = (v: Viewport, radius = 3) => {
   // whatever it needed, so a tablet on its side showed a board two thirds of its height.)
   const { u } = tableBoard(radius);
   const dockW = Math.round(clamp(wanted * 4.1, W - 3 * air - ((H - 2 * air) * u.w) / u.h, wanted * 5.4 + 2 * (HAND_EDGE + SORT_W)));
-  // (the fan has the instrument's whole width: the sort key that stood at its end is gone)
+  // (the fan has the instrument's whole width: the sort key stands in the cockpit)
   const card = Math.min(wanted, Math.floor(dockW * 0.22), Math.floor(dockW - 2 * HAND_EDGE - (MAX_HAND - 1) * MIN_SLICE));
   return { air, control, pile, pilesDraw, card, dockW, ledScale: 1 + ((control - 44) * 0.32) / 28 };
 };

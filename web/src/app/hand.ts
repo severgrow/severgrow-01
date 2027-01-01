@@ -297,7 +297,7 @@ export function mountHand(app: HandHooks) {
       flourish.cardsClick(flourish.blastReady(blast ? bombs : null), timeScale());
     }
     const sortBtn = $('hand-sort');
-    sortBtn.hidden = document.documentElement.classList.contains('two-keys'); // the two-key cockpit sorts by number, always (bulb/bulb.css)
+    sortBtn.hidden = false;
     (sortBtn as HTMLButtonElement).disabled = n < 2;
     const sortWords = `Sorted ${app.settings.handSort === 'suit' ? 'by suit' : 'by number'}. Tap to sort ${app.settings.handSort === 'suit' ? 'by number' : 'by suit'}.`;
     sortBtn.setAttribute('aria-label', sortWords);

@@ -1,12 +1,14 @@
-/* THE BULB AND THE TWO KEYS (owner, 2026-12-31: "maybe even 2 buttons would be enough"). html.two-keys is set where the
-   bulb is switched on (bulb/mount.ts). Under the display: the bulb, and Undo beside it. The round key right of the display is
-   there only while there is something to do. The hand is always sorted by number, so there is nothing to sort. */
-html.two-keys.futa04-information #futa04-box #futa04-actions > #hand-sort { display:none !important; }
+/* THE BULB'S COCKPIT (owner, 2026-12-31). html.two-keys is set where the bulb is switched on (bulb/mount.ts). Under the
+   display: the bulb, and Undo beside it. The round key beside the display is there only while there is something to do, and
+   the sorting key stands under it (owner, 2027-01-01: "the sorting button shouldn't have dissappered - bring it back"),
+   in every mode, where Blitz always had it. */
+html.two-keys.futa04-information #futa04-box #futa04-actions > #hand-sort { grid-column:3; }
 html.two-keys.futa04-information #futa04-box #futa04-actions > #futa04-help-button { grid-column:1; }
 html.two-keys.futa04-information #futa04-box #futa04-actions > #tool-undo { grid-column:2; }
 /* tools on the right: the same, mirrored, so the outer edges line up */
 html.two-keys.futa04-information:not([data-cockpit='left']) #futa04-box #futa04-actions > #futa04-help-button { grid-column:3; }
 html.two-keys.futa04-information:not([data-cockpit='left']) #futa04-box #futa04-actions > #tool-undo { grid-column:2; }
+html.two-keys.futa04-information:not([data-cockpit='left']) #futa04-box #futa04-actions > #hand-sort { grid-column:1; }
 html.two-keys.futa04-information:not([data-cockpit='left']) #futa04-box #smart-led { grid-column:2 / 4; }
 html.two-keys.futa04-information:not([data-cockpit='left']) #futa04-box #smart-context { grid-column:1; }
 /* (the Blitz clock is the display's own second line: it keeps to the display's side) */

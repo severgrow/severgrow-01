@@ -106,13 +106,25 @@ describe('on the device', () => {
 
 // OWNER CHANGED THE RULE for the new start (2026-12-31: "Practice match unlocks only after 3 level is finished,
 // online only when 10 levels are finished ... buttons are like unavailable rather than explaining. After tapping it
-// says that you need to finish x level"). On /test until the owner says so (NEW_START_LIVE).
+// says that you need to finish x level"). Live since 2027-01-01 (NEW_START_LIVE).
 describe('the new start: doors you can see', () => {
   const at = (f: Partial<UnlockFacts>) => ({ ...NEW, ...f });
   it('practice after level 3, online after level 10', () => {
     for (const [level, practice, online] of [[0, false, false], [2, false, false], [3, true, false], [9, true, false], [10, true, true]] as const) {
       expect(modeOpen('practice', at({ level }), NEW_START_DOORS), `practice at ${level}`).toBe(practice);
       expect(modeOpen('online', at({ level }), NEW_START_DOORS), `online at ${level}`).toBe(online);
+    }
+  });
+  // Going live, 2027-01-01: the version before opened Play online after level 3. Whoever had it keeps it.
+  it('somebody who already had Play online keeps it; somebody who had not waits for level 10', () => {
+    const C = ['c1-01', 'c1-02', 'c1-03', 'c1-04', 'c1-05', 'c1-06', 'c1-07', 'c1-08', 'c1-09', 'c1-10'];
+    for (const [had, keeps] of [[0, false], [2, false], [3, true], [7, true]] as [number, boolean][]) {
+      const storage = kv({ [UNLOCK_KEY]: 'new' }); let won = had;
+      const visit = () => mountUnlocks({ storage, completed: () => C.slice(0, won), account: () => null, offers: () => true, on: true, newStart: true });
+      expect(visit().open('online'), `${had} levels won before this version`).toBe(keeps);
+      expect(visit().shut('online'), `${had}: the next visit says the same`).toBe(keeps || !had ? null : 10);
+      won = 9;
+      expect(visit().open('online'), `${had}, then level 9`).toBe(keeps);
     }
   });
   // Owner, 2026-12-31: "i think the planet should unlock by level 5 ... show the depth early to get hooked on but without
@@ -151,7 +163,8 @@ describe('the new start: doors you can see', () => {
   });
   it('the menu: straight in until level 1 is won, then the keys; the live game as before', () => {
     const menu = (completed: string[], newStart: boolean) => mountUnlocks({
-      storage: kv({ [UNLOCK_KEY]: 'new' }), completed: () => completed, account: () => null, offers: () => true, on: true, newStart });
+      // (a device that met the new start before level 3)
+      storage: kv({ [UNLOCK_KEY]: 'new', 'severgrow.unlocks.online.v1': '0' }), completed: () => completed, account: () => null, offers: () => true, on: true, newStart });
     expect(menu([], true).straightIn()).toBe(true);
     expect(menu(['c1-01'], true).straightIn()).toBe(false);
     expect(menu(['c1-01'], true).shut('online')).toBe(10);

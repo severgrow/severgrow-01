@@ -39,7 +39,7 @@ export const WIN_SCENE_LIVE = true;
 export const winSceneOnRoute = gate(WIN_SCENE_LIVE);
 
 /** ...and that land then curls up into the planet, with my real tiles on it (win-scene/globe.ts; owner, 2026-12-31). */
-export const WIN_GLOBE_LIVE = false;
+export const WIN_GLOBE_LIVE = true;
 export const winGlobeOnRoute = gate(WIN_GLOBE_LIVE);
 
 /** One unbroken camera: the Planet flies down into your tile and becomes the board (descent/). */
@@ -66,18 +66,24 @@ export const shortCourseOnRoute = gate(SHORT_COURSE_LIVE);
 export const GRADUAL_MODES_LIVE = true;
 export const gradualModesOnRoute = gate(GRADUAL_MODES_LIVE);
 
-// ---- hidden: in the build, on /test only ----
+// ---- live since 2027-01-01 (owner: "if all good - promote to live", and "All four on" when asked about these) ----
 
 /**
  * The new start (owner, 2026-12-31; docs/game/FIRST-GAMES.md): levels 1-3 staged and without words, hints that
  * keep the player's pace in levels 4-10, and Practice / Play online shown but shut until levels 3 and 10.
  */
-export const NEW_START_LIVE = false;
+export const NEW_START_LIVE = true;
 export const newStartOnRoute = gate(NEW_START_LIVE);
 
 /** The bulb that answers on the board, and the cockpit's two keys (bulb/, docs/game/BULB.md; owner, 2026-12-31: "Build bulb and two keys"). */
-export const BULB_LIVE = false;
+export const BULB_LIVE = true;
 export const bulbOnRoute = gate(BULB_LIVE);
+
+/** The band (src/music/band.ts): new players every chapter, a theme, no percussion, and music that follows the game. */
+export const BAND_LIVE = true;
+export const bandOnRoute = gate(BAND_LIVE);
+
+// ---- hidden: in the build, on /test only ----
 
 /** Face Down, against the computer (face-down/, docs/game/FACE-DOWN.md). */
 export const FACE_DOWN_LIVE = false;
@@ -86,10 +92,6 @@ export const faceDownOnRoute = gate(FACE_DOWN_LIVE);
 /** Ranked (ranked/, docs/game/RANKED.md). Its server half runs for both addresses; only /test asks it anything. */
 export const RANKED_LIVE = false;
 export const rankedOnRoute = gate(RANKED_LIVE);
-
-/** The band (src/music/band.ts): new players every chapter, a theme, no percussion, and music that follows the game, until the owner has heard it. */
-export const BAND_LIVE = false;
-export const bandOnRoute = gate(BAND_LIVE);
 
 // ---- trials: never live, so they have no constant to turn ----
 

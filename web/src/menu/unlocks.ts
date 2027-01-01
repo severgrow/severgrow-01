@@ -13,6 +13,8 @@ import { DUEL_MET_KEY } from '../online/lobby/first-duel.js';
 import { gradualModesOnRoute, newStartOnRoute } from '../switches.js';
 
 export const UNLOCK_KEY = 'severgrow.unlocks.v1';
+/** Written once, by the first visit with the new start: had this device Play online from the version before (it opened after level 3)? */
+const HAD_ONLINE_KEY = 'severgrow.unlocks.online.v1';
 /** Set the first time the Planet is opened from the menu. */
 const PLANET_SEEN_KEY = 'severgrow.planet.seen.v1';
 /** Set by every game ever started on this device (app/start-game.ts). */
@@ -36,6 +38,16 @@ export const readVeteran = (kv: Store | null, levelsWon: number): boolean => {
   } catch {
     return true;
   }
+};
+
+const hadOnline = (kv: Store | null, level: number): boolean => {
+  try {
+    const known = kv?.get(HAD_ONLINE_KEY);
+    if (known) return known === '1';
+    const had = level >= OPENS_AT_LEVEL.online;
+    kv?.set(HAD_ONLINE_KEY, had ? '1' : '0');
+    return had;
+  } catch { return true; }
 };
 
 const numberOf = new Map(CAMPAIGN_LEVELS.map((l) => [l.id, l.number]));
@@ -94,10 +106,13 @@ export const mountUnlocks = (h: UnlockHooks): Unlocks => {
   const doors = newStart ? NEW_START_DOORS : OPENS_AT_LEVEL;
   // An app shortcut (`?open=online`) has already chosen: nothing stands in its way on this visit.
   const chosen = new URLSearchParams(h.search ?? '').has('open');
-  const facts = (): UnlockFacts => unlockFacts({
-    storage: h.storage, completed: h.completed(), account: h.account(), duels: h.duels?.() ?? 0,
-    signedIn: readAccountIdentity(h.storage as KeyValue | null)?.kind === 'account',
-  });
+  const facts = (): UnlockFacts => {
+    const f = unlockFacts({
+      storage: h.storage, completed: h.completed(), account: h.account(), duels: h.duels?.() ?? 0,
+      signedIn: readAccountIdentity(h.storage as KeyValue | null)?.kind === 'account',
+    });
+    return newStart && !f.veteran && hadOnline(h.storage, f.level) ? { ...f, metOnline: true } : f;
+  };
   if (!on) return { open: (m) => m !== 'ranked', shut: () => null, straightIn: () => false, opened: () => '', freshFaceDown: () => false, freshPlanet: () => false, planetOpened: () => undefined };
   return {
     open: (mode) => (chosen && mode !== 'ranked') || modeOpen(mode, facts(), doors),

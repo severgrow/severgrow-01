@@ -216,14 +216,25 @@ const mouse = async () => {
     const holes = [...document.querySelectorAll<SVGPathElement>('#first-cut path')].filter((e) => e.getAttribute('fill') === '#000').map((e) => e.getBBox());
     return Math.min(...holes.map((b) => Math.hypot(b.x + b.width / 2 - card.x - card.width / 2, b.y + b.height / 2 - card.y - card.height / 2)));
   });
-  assert.ok(await off() < 3, 'the light is on the card');
+  /** The light gets there and stays: under `px` twice, a quarter of a second apart. A slow machine has six seconds for it. */
+  const near = async (px: number): Promise<{ ok: boolean; at: number }> => {
+    let at = await off(), good = 0;
+    for (const until = Date.now() + 6000; Date.now() < until;) {
+      good = at < px ? good + 1 : 0;
+      if (good === 2) return { ok: true, at };
+      await page.waitForTimeout(250); at = await off();
+    }
+    return { ok: false, at };
+  };
+  const first = await near(3);
+  assert.ok(first.ok, `the light is on the card (${first.at})`);
   assert.equal(await page.evaluate(() => [...document.querySelectorAll('#hud-desk, #desk-window')].filter((e) => (e as HTMLElement).getClientRects().length).length), 0, 'no Planet window in a match before the Planet has opened');
   const at = await page.evaluate(() => { const id = (window as any).__severgrow.lesson().beat.lit.id, b = document.querySelector(`#hand .card[data-card="${id}"]`)!.getBoundingClientRect(); return { x: b.x + 30, y: b.bottom - 12 }; });
   for (let i = 0; i < 3; i++) {
     await page.mouse.move(at.x, at.y, { steps: 3 }); await page.waitForTimeout(900);
-    assert.ok(await off() < 6, `lifted: the light went with the card (${await off()})`);
+    const up = await near(6); assert.ok(up.ok, `lifted: the light went with the card (${up.at})`);
     await page.mouse.move(at.x, at.y - 480, { steps: 2 }); await page.waitForTimeout(1200);
-    assert.ok(await off() < 6, `left: the light came back with it (${await off()})`);
+    const back = await near(6); assert.ok(back.ok, `left: the light came back with it (${back.at})`);
   }
   ok('a mouse lifts the lit card and leaves it: the light goes with it, there and back');
   await context.close();

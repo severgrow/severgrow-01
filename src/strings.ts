@@ -1404,7 +1404,7 @@ export const KEYS_SHEET = Object.freeze({
         { caps: ['T'], does: 'Take the Throw pile' },
         { caps: ['U', 'Z'], does: 'Undo' },
         // The three-key cockpit's own two; the two-key one (the bulb) keeps the hand sorted and shows the move instead.
-        { caps: ['S'], does: 'Sort your hand', keys: 'classic' },
+        { caps: ['S'], does: 'Sort your hand' },
         { caps: ['I'], does: 'Match intel', keys: 'classic' },
         { caps: ['I'], does: 'Show me a move', keys: 'bulb' },
         { caps: ['H', '?'], does: 'How to play' },

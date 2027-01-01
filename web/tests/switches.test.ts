@@ -8,10 +8,10 @@ import { describe, expect, it } from 'vitest';
 import * as switches from '../src/switches.js';
 import {
   BAND_LIVE, BULB_LIVE, CALM_LIVE, CARD_OBJECTS_LIVE, DEPTH_LIVE, DESCENT_LIVE, FACE_DOWN_LIVE, GRADUAL_MODES_LIVE, HAND_WINDOW_LIVE,
-  JUICE_PLUS_LIVE, MOMENTS_LIVE, MUSIC_LIVE, RANKED_LIVE, SHORT_COURSE_LIVE, SKINS_LIVE, WIN_SCENE_LIVE,
+  JUICE_PLUS_LIVE, MOMENTS_LIVE, MUSIC_LIVE, NEW_START_LIVE, RANKED_LIVE, SHORT_COURSE_LIVE, SKINS_LIVE, WIN_GLOBE_LIVE, WIN_SCENE_LIVE,
   bandOnRoute, bulbOnRoute, calmOnRoute, cardObjectsOnRoute, depthOnRoute, descentOnRoute, faceDownOnRoute, gradualModesOnRoute,
-  handWindowOnRoute, juicePlusOn, momentsOn, musicOnRoute, onTestRoute, rankedOnRoute, readableMoves, shortCourseOnRoute,
-  skinsOnRoute, winSceneOnRoute,
+  handWindowOnRoute, juicePlusOn, momentsOn, musicOnRoute, newStartOnRoute, onTestRoute, rankedOnRoute, readableMoves, shortCourseOnRoute,
+  skinsOnRoute, winGlobeOnRoute, winSceneOnRoute,
 } from '../src/switches.js';
 import { experimentalVisible } from '../src/experimental/mount.js';
 
@@ -83,12 +83,24 @@ describe('live since 2026-12-29', () => {
   });
 });
 
+// OWNER CHANGED THE RULE (2027-01-01: "double check everything again when done - if all good - promote to live .com";
+// asked which of these to turn on: "All four on"). Until that day each was pinned "on /test only".
+describe('live since 2027-01-01', () => {
+  it.each([
+    ['the guided first games', NEW_START_LIVE, newStartOnRoute],
+    ['the bulb and two keys', BULB_LIVE, bulbOnRoute],
+    ['the band', BAND_LIVE, bandOnRoute],
+    ['the win that lands on the Planet', WIN_GLOBE_LIVE, winGlobeOnRoute],
+  ] as const)('%s: the same at both addresses', (_name, live, on) => {
+    expect(live, 'the one switch: false takes it back to /test').toBe(true);
+    expect(['/', '/index.html', '/test/'].map((p) => on(p))).toEqual([true, true, true]);
+  });
+});
+
 describe('in the build, and hidden on live', () => {
   it.each([
     ['Face Down', FACE_DOWN_LIVE, faceDownOnRoute],
     ['Ranked', RANKED_LIVE, rankedOnRoute],
-    ['the band', BAND_LIVE, bandOnRoute],
-    ['the bulb and two keys', BULB_LIVE, bulbOnRoute],
   ] as const)('%s: /test only', (_name, live, on) => {
     expect(live, 'the one switch').toBe(false);
     expect(['/', '/index.html', '/testing/', '/test', '/test/'].map((p) => on(p))).toEqual([false, false, false, true, true]);
@@ -99,8 +111,8 @@ describe('in the build, and hidden on live', () => {
 it('there is no switch this file does not know', () => {
   const on = Object.entries(switches).filter(([name]) => name.endsWith('_LIVE'));
   expect(on.filter(([, live]) => live).map(([name]) => name).sort()).toEqual([
-    'CALM_LIVE', 'CARD_OBJECTS_LIVE', 'DEPTH_LIVE', 'DESCENT_LIVE', 'GRADUAL_MODES_LIVE', 'HAND_WINDOW_LIVE', 'JUICE_PLUS_LIVE',
-    'MOMENTS_LIVE', 'MUSIC_LIVE', 'SHORT_COURSE_LIVE', 'SKINS_LIVE', 'WIN_SCENE_LIVE',
+    'BAND_LIVE', 'BULB_LIVE', 'CALM_LIVE', 'CARD_OBJECTS_LIVE', 'DEPTH_LIVE', 'DESCENT_LIVE', 'GRADUAL_MODES_LIVE', 'HAND_WINDOW_LIVE', 'JUICE_PLUS_LIVE',
+    'MOMENTS_LIVE', 'MUSIC_LIVE', 'NEW_START_LIVE', 'SHORT_COURSE_LIVE', 'SKINS_LIVE', 'WIN_GLOBE_LIVE', 'WIN_SCENE_LIVE',
   ]);
-  expect(on.filter(([, live]) => !live).map(([name]) => name).sort()).toEqual(['BAND_LIVE', 'BULB_LIVE', 'FACE_DOWN_LIVE', 'NEW_START_LIVE', 'RANKED_LIVE', 'WIN_GLOBE_LIVE']);
+  expect(on.filter(([, live]) => !live).map(([name]) => name).sort()).toEqual(['FACE_DOWN_LIVE', 'RANKED_LIVE']);
 });

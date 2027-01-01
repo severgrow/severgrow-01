@@ -4,7 +4,7 @@ Owner, 2026-12-31: "a 10 year old kid from any country should understand first 3
 and still a serious game. The same day, after playing the black-and-white version: "use the lights turned off style",
 "show text but in a pop up way over the screen no separate windows", "during bloom clickable should be the bloom icon".
 
-Switch: `NEW_START_LIVE` in `web/src/switches.ts` (/test only until the owner says otherwise).
+Switch: `NEW_START_LIVE` in `web/src/switches.ts` (live since 2027-01-01). Whoever had Play online before it keeps it.
 
 ## The language
 
