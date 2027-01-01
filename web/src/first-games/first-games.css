@@ -26,8 +26,8 @@ html.futa04-information:is([data-first='mine'],[data-first='settle'],[data-first
 #first-show[hidden] { display:none; }
 #first-show > * { position:absolute; left:0; top:0; opacity:0; will-change:transform, opacity; }
 #first-show canvas { display:block; }
-/* (it grows and shrinks about its fingertip: dots.ts TIP and DOT) */
-#first-show .first-hand { transform-origin:18.7px 0; }
+/* (it grows and shrinks about its fingertip: dots.ts TIP) */
+#first-show .first-hand { transform-origin:16px 5px; }
 #first-show .first-ring { width:56px; height:56px; margin:-28px 0 0 -28px; border-radius:50%;
   background:radial-gradient(circle, rgba(247,240,226,0) 42%, rgba(247,240,226,.55) 60%, rgba(247,240,226,0) 72%); }
 /* Reduce motion: the hand stands still on the thing to touch. */

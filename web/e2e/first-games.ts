@@ -14,7 +14,7 @@ import { chromium, type Page } from 'playwright-core';
 import { CAMPAIGN_LEVELS } from '../../src/campaign/levels.js';
 import { litTarget } from '../src/lessons/lesson-view.js';
 import type { Lit } from '../src/lessons/lessons.js';
-import { DOT, TIP } from '../src/first-games/dots.js';
+import { TIP } from '../src/first-games/dots.js';
 import { stagedWords } from '../src/first-games/words.js';
 import { productFixture } from './helpers/product-fixture.js';
 
@@ -84,16 +84,16 @@ const spot = (page: Page, selector: string) => page.evaluate((q) => {
 }, selector);
 
 /** Where the hand presses, from its own animation: one point, or one for each tile. Null while no hand is out. */
-const fingertip = (page: Page) => page.evaluate(({ dot, tip }) => {
+const fingertip = (page: Page) => page.evaluate((tip) => {
   const hand = document.querySelector<HTMLElement>('.first-hand'), show = document.getElementById('first-show');
   if (!hand || !show || show.hidden) return null;
-  const read = (t: string) => { const m = /translate\(([-\d.]+)px, ([-\d.]+)px\)/.exec(t); return m ? { x: Number(m[1]) + (tip + .5) * dot, y: Number(m[2]) } : null; };
+  const read = (t: string) => { const m = /translate\(([-\d.]+)px, ([-\d.]+)px\)/.exec(t); return m ? { x: Number(m[1]) + tip.x, y: Number(m[2]) + tip.y } : null; };
   const run = hand.getAnimations()[0]?.effect as KeyframeEffect | undefined;
   // (the press is where the hand is pushed down smallest: its full size goes with the card's, first-games/plan.ts handSize)
   const size = (t: string) => Number(/scale\(([\d.]+)\)/.exec(t)?.[1] ?? 1), frames = (run?.getKeyframes() ?? []).map((k) => String(k.transform)), down = Math.min(...frames.map(size));
   const at = show.classList.contains('is-still') ? [read(hand.style.transform)] : frames.filter((k) => size(k) === down).map(read);
   return at?.length ? at.filter((p) => !!p) as { x: number; y: number }[] : null;
-}, { dot: DOT, tip: TIP.x });
+}, { ...TIP });
 
 const WORDS: Record<number, string[]> = {
   1: ['aim', 'grow', 'toss', 'bloom'], 2: ['gold', 'take', 'fell', 'points', 'bomb', 'extra'], 3: ['rock', 'strong', 'pile', 'row', 'blast', 'finish'],

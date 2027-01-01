@@ -2,6 +2,8 @@
 // legal move of the real engine, the player must have exactly one move at any moment, and each game must end in
 // the win it promises, by way of the loss, the cuts and the blows it promises.
 import { describe, expect, it, vi } from 'vitest';
+import { readFileSync } from 'node:fs';
+import { HAND, TIP } from '../src/first-games/dots.js';
 import { apply, coordKey, legalActions, viewFor } from '../../src/engine/index.js';
 import type { Action, Event, State } from '../../src/engine/index.js';
 import { COURSE } from '../src/lessons/course.js';
@@ -516,5 +518,14 @@ describe('one line after another', () => {
       vi.advanceTimersByTime(3000);
       expect(vi.getTimerCount()).toBe(0); // nothing keeps looking
     } finally { vi.useRealTimers(); vi.unstubAllGlobals(); }
+  });
+});
+
+describe('the hand that shows the move', () => {
+  it('is one smooth line that starts at the fingertip, and grows and shrinks about it', () => {
+    expect(HAND.match(/M/g)).toHaveLength(1);
+    expect(HAND.endsWith('Z')).toBe(true);
+    const css = readFileSync(new URL('../src/first-games/first-games.css', import.meta.url), 'utf8');
+    expect(css).toContain(`.first-hand { transform-origin:${TIP.x}px ${TIP.y}px; }`);
   });
 });

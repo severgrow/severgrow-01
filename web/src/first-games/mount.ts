@@ -12,7 +12,7 @@ import type { Beat } from '../lessons/lessons.js';
 import type { Cut } from '../player/glass-surface.js';
 import { outlineOf, outlinePath } from '../player/outline.js';
 import { litTarget } from '../lessons/lesson-view.js';
-import { DOT, TIP, cardPicture, handPicture } from './dots.js';
+import { TIP, cardPicture, handPicture } from './dots.js';
 import { gestureFor, goesTo, handSize, handWait } from './plan.js';
 import type { Gesture } from './plan.js';
 import { mountSay, sayPlace } from './say.js';
@@ -123,7 +123,7 @@ export function mountFirstGames(h: FirstGamesHooks) {
     return { x: box.left + box.width * (card ? 0.4 : 0.5), y: box.top + box.height * (card ? 0.68 : 0.5) };
   };
   /** The hand with its fingertip on a point. */
-  const tipAt = (p: P, scale = 1): string => `translate(${(p.x - (TIP.x + 0.5) * DOT).toFixed(1)}px, ${p.y.toFixed(1)}px) scale(${(scale * size).toFixed(3)})`;
+  const tipAt = (p: P, scale = 1): string => `translate(${(p.x - TIP.x).toFixed(1)}px, ${(p.y - TIP.y).toFixed(1)}px) scale(${(scale * size).toFixed(3)})`;
   const at = (p: P, scale: number): string => `translate(${p.x.toFixed(1)}px, ${p.y.toFixed(1)}px) scale(${scale})`;
 
   const run = (el: HTMLElement, frames: Keyframe[], duration: number, delay: number): void => {

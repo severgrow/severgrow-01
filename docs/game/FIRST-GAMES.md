@@ -11,7 +11,7 @@ Switch: `NEW_START_LIVE` in `web/src/switches.ts` (/test only until the owner sa
 1. **The lights go down.** The table is dark. The one thing to touch is lit, and the place it goes to is half lit
    (`goesTo`, `first-games/plan.ts`), so the eye finds both ends of the move. On their turn, and while things land,
    the lights come up. Nothing turns grey; colours stay colours.
-2. **The hand.** A small hand made of the display's own dots does the move first: it taps the pile, carries a ghost
+2. **The hand.** A small hand, one smooth cream shape, does the move first: it taps the pile, carries a ghost
    of the card to its tile, pushes a card to the Throw pile. If the table is still moving when it arrives, it
    follows (`follow`, `first-games/mount.ts`). With Reduce motion it stands still on the thing to touch.
 3. **A few words.** One short line over the empty part of the screen, never a window, never over anything, never
