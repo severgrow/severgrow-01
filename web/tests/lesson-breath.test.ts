@@ -1,6 +1,6 @@
 // The lesson's lit breath: which targets take it, and that it is transform-only.
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { LESSON_BREATH, breathAt, breathesWithLesson, mountLessonBreath } from '../src/player/lesson-breath.js';
+import { breathOf, LESSON_BREATH, breathAt, breathesWithLesson, mountLessonBreath } from '../src/player/lesson-breath.js';
 
 describe('the lesson breath', () => {
   it('breathes on a card, a pile or a control key', () => {
@@ -52,6 +52,28 @@ describe('the Draw pile breathes by one animation alone', () => {
     own.currentTime = 0;
     breath.clear();
     expect(log.at(-1)).toBe('play 640'); // (back where it was)
+  });
+  // GitHub's machine, 2027-01-01: the clock said one size, the page still drew the one before it, and the light that divided
+  // the clock's size out of the drawn box never found the pile standing still (108 frames asked for while nobody touched anything).
+  it('its size right now is the one that is drawn, not the one its clock says', () => {
+    pile('futa04-draw-pile-breathe');
+    const breath = mountLessonBreath();
+    breath.sync(['#deck'], 'pill', true);
+    vi.stubGlobal('getComputedStyle', () => ({ scale: String(1.02 * 1.004), animationName: '' }));
+    expect(breathOf({} as Element)!.size).toBeCloseTo(1.004, 5); // (its clock: nothing at all)
+    vi.stubGlobal('getComputedStyle', () => ({ scale: '1.09', animationName: '' })); // (it is changing size itself: the clock)
+    expect(breathOf({} as Element)!.size).toBe(1);
+    breath.clear();
+  });
+  it('a card on its way up is measured by the size it is going to', () => {
+    const el = { getAnimations: () => [{ transitionProperty: 'scale', effect: { getKeyframes: () => [{ scale: '1' }, { scale: '1.06' }] } }], contains: () => true, animate: () => ({ playState: 'running', currentTime: 0, play() {}, pause() {}, cancel() {}, ready: Promise.resolve(), startTime: 0 }) };
+    vi.stubGlobal('document', { querySelector: () => el });
+    vi.stubGlobal('getComputedStyle', () => ({ scale: '1', animationName: '' }));
+    const breath = mountLessonBreath();
+    breath.sync(['#hand .card'], 'card', true);
+    vi.stubGlobal('getComputedStyle', () => ({ scale: String(1.06 * 1.005), animationName: '' }));
+    expect(breathOf({} as Element)!.size).toBeCloseTo(1.005, 5);
+    breath.clear();
   });
   it('and stays away when its step is over', () => {
     const { log } = pile('none'), breath = mountLessonBreath();

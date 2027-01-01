@@ -4504,3 +4504,9 @@ GitHub's first run of it stopped at four more:
 - `finish-fit` on 320x568: the board's window had 48% of the card once "what's next" stood there as well. Two small lines are closer together; it has its half again.
 - `endgame-planet` opened a saved game one move from its end and looked for the Planet on the card, which is settled before the last scene from the balance read in a match's last
   turns. The suite seeds that balance now, as a whole game would.
+
+And the second run at one more: `tap-budget` again, 108 frames in those 12 s on GitHub's slower machine (0 here, and 100 and more here too once the machine was loaded). A breath left to
+the graphics chip is drawn a step behind its own clock on a slow machine (40 ms), and the light divided the CLOCK's size out of the DRAWN box: a third of a pixel off, by a different amount
+each time it looked. It reads the drawn size now (`breathOf` in `web/src/player/lesson-breath.ts`). One wake was left: the key under the mark wrote its unchanged label over itself as the page
+fell asleep (`web/src/accounts/corner-key.ts`). Both gone: 0 frames in 50 s at 4x and at 8x slower, on a loaded machine.
+`light-fit-ios` read the same thing in the iPhone engine on the largest screen: 1.28 px (allowed: 1.2) round a card 261 px tall, half a per cent of its size. Same cure.

@@ -42,11 +42,25 @@ const LIGHT_FRAMES = Array.from({ length: STEPS + 1 }, (_, i) => ({ transform: `
  * well: the same steps, the same moment, about the same point of the screen. The light is measured once, as the thing is
  * without its breath, and both are left to the compositor. (Two things lit at once: the light follows them by measuring.)
  */
-let only: { el: Element; breath: Animation } | null = null;
+let only: { el: Element; breath: Animation; /** The size it stands at without its breath. */ base: number } | null = null;
 let lit: { el: Element; breath: Animation } | null = null;
-/** The lit thing that breathes and holds `el`, and how big its breath makes it right now. */
-export const breathOf = (el: Element): { el: HTMLElement; size: number } | null =>
-  only && only.el.contains(el) ? { el: only.el as HTMLElement, size: breathAt(Number(only.breath.currentTime ?? 0)) } : null;
+/**
+ * The lit thing that breathes and holds `el`, and how big its breath makes it right now: as DRAWN. A breath left to the graphics
+ * chip is a step behind its own clock on the page (a slow machine: 40 ms and more), so the clock only answers while the thing
+ * itself is changing size (a card being lifted).
+ */
+export const breathOf = (el: Element): { el: HTMLElement; size: number } | null => {
+  if (!only || !only.el.contains(el)) return null;
+  const clock = breathAt(Number(only.breath.currentTime ?? 0)), drawn = parseFloat(getComputedStyle(only.el).scale) / only.base;
+  return { el: only.el as HTMLElement, size: Math.abs(drawn / clock - 1) < DRAWN_BEHIND ? drawn : clock };
+};
+/** How far behind the clock a drawn breath may be: a fifth of a second of it. */
+const DRAWN_BEHIND = 0.01;
+/** The size a thing stands at, or is on its way to. */
+const standsAt = (el: Element): number => {
+  const way = el.getAnimations().find((a) => (a as CSSTransition).transitionProperty === 'scale')?.effect as KeyframeEffect | null | undefined;
+  return parseFloat(String(way?.getKeyframes().at(-1)?.scale ?? getComputedStyle(el).scale)) || 1;
+};
 /** When the lit thing's breath began, on the page's own clock; null while nothing breathes alone. */
 export const lessonBreathFrom = (): number | null => {
   const from = only?.breath.startTime;
@@ -156,6 +170,7 @@ export const mountLessonBreath = (): LessonBreath => {
     if (targets.length === nodes.length && targets.every((el, i) => el === nodes[i])) return;
     stop();
     nodes = targets;
+    let stands = 0;
     for (const el of targets) {
       if (typeof el.animate !== 'function') continue;
       // A surface that breathes by itself (the Draw pile) is taken over where it is: its own breath goes away and the
@@ -174,6 +189,7 @@ export const mountLessonBreath = (): LessonBreath => {
       // `scale` addition multiplies), so the lifted card keeps its 1.055, the Draw pile keeps its
       // own size, and the lesson only adds the 3% breath on top. A replace animation would shrink
       // the lifted card back to 1 at the bottom of its breath.
+      stands = base || standsAt(el);
       const animation = el.animate(
         base ? framesAt(base) : FRAMES,
         { duration: LESSON_BREATH.ms, iterations: Infinity, composite: base ? 'replace' : 'add' },
@@ -181,7 +197,7 @@ export const mountLessonBreath = (): LessonBreath => {
       animation.id = LESSON_BREATH_ID;
       animations.push(animation);
     }
-    only = targets.length === 1 && animations.length === 1 ? { el: targets[0]!, breath: animations[0]! } : null;
+    only = targets.length === 1 && animations.length === 1 ? { el: targets[0]!, breath: animations[0]!, base: stands } : null;
     applyStill();
   };
 

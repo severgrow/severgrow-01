@@ -70,8 +70,10 @@ export function mountCornerKey(h: CornerHooks) {
     if (!firstGame) asked = false;
     key.hidden = says === null;
     if (says === null) return;
+    // (only what changes is written: a label written again over itself woke the lesson's resting light)
     if (word.textContent !== says) word.textContent = says;
-    key.setAttribute('aria-label', name ? PROFILE.open(name) : MENU.login);
+    const label = name ? PROFILE.open(name) : MENU.login;
+    if (key.getAttribute('aria-label') !== label) key.setAttribute('aria-label', label);
     key.classList.toggle('is-name', !!name);
     place();
   };
