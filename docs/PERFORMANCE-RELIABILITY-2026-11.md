@@ -4448,3 +4448,14 @@ Two more on GitHub's first run of it, neither the page. `bulb-ios` counted frame
 the dot display changing its message (two changes in 20 s, about twenty frames each, then still). It now takes up to four windows and needs one that is quiet; anything
 that keeps asking fills them all. `offline-finish-ios` listened once after a loss and met a rest in the music (0.00048 against 0.0005); it listens until it hears
 it, for at most 8 s, as its other check does. Both bars are unchanged.
+
+GitHub's second run passed those and stopped at three others, all green the time before; each was looked into before anything was changed.
+
+- `win-scene` waited 15 s for the board on its way home to leave the menu. The globe had taken the tile and drew so slowly that it had not finished (9 s here without a
+  graphics chip). **This one is the page's too:** a globe that lost its graphics at that moment would never have said it was done, and the tile would have stayed. It now
+  goes by itself 6 s after the globe took it (`RIDE.rideMs`; an ordinary ride is under 3.5 s), and lost graphics end the ride at once (`web/tests/home-fold-limit.test.ts`).
+- `light-fit-ios` read the page between a change of the window's size and the page being told of it, twice running (20 and 30 px: half of the 40 by 60 it had been resized by).
+  It watches the size itself now. Found beside it: on a starved machine a reading comes 80 to 200 ms after its frame, and a breathing card has gone on by up to 2.4 px. That
+  drift is taken off by the clock; a reading in time has the same limits as before.
+- `wander` played a match to its end and pressed RESULT for the first time, and called the win card under it a second window. Only the upper one answers and Tab stays in it, before
+  this work as after it. It now counts the windows that answer a press, and the match's own tiles without the replay's.

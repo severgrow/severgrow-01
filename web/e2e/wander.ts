@@ -38,25 +38,28 @@ const world = { version: WORLD_VERSION, revision: 1, cost: 100, challengeStake: 
 
 type Hook = { state(): State | null; busy(): boolean; ready(): boolean };
 type Spot = { x: number; y: number; what: string };
-type Now = { ready: boolean; state: State | null; busy: boolean; spots: Spot[]; hexes: Spot[]; windows: string[]; wide: number; tiles: number; menu: boolean };
+type Now = { ready: boolean; state: State | null; busy: boolean; spots: Spot[]; hexes: Spot[]; windows: string[]; rivals: string[]; wide: number; tiles: number; menu: boolean };
 /** What a player sees now: everything that would answer a press at its middle. */
 const read = (p: Page): Promise<Now | null> => p.evaluate(() => {
   const h = (window as unknown as { __severgrow?: { state(): unknown; busy(): boolean; ready(): boolean } }).__severgrow;
   if (!h) return null;
   const spots: { x: number; y: number; what: string }[] = [], hexes: { x: number; y: number; what: string }[] = [];
   const windows = [...document.querySelectorAll<HTMLElement>('[aria-modal="true"]')].filter((d) => !d.hidden && !d.closest('[inert]') && d.checkVisibility({ opacityProperty: true, visibilityProperty: true } as CheckVisibilityOptions)).map((d) => d.id || d.className);
+  /** A window over a window (RESULT on the win card, the replay): only one of them may answer. */
+  const answers = new Set<Element>();
   const named = (el: Element) => el.id || (el.getAttribute('aria-label') ?? el.textContent ?? '').trim().slice(0, 24) || el.className.toString().slice(0, 24);
   for (const el of document.querySelectorAll<HTMLElement>('button, a[href], input, select, .hand .card, #deck, #discard, [role="button"], [role="tab"]')) {
     if ((el as HTMLButtonElement).disabled || el.closest('[inert]') || !el.checkVisibility({ opacityProperty: true, visibilityProperty: true } as CheckVisibilityOptions)) continue;
     const r = el.getBoundingClientRect(), x = r.x + r.width / 2, y = r.y + r.height / 2;
     if (r.width < 4 || x < 0 || y < 0 || x > innerWidth || y > innerHeight) continue;
     const hit = document.elementFromPoint(x, y);
-    if (hit && (el.contains(hit) || hit.contains(el) || (el.matches('.card') && hit.closest('.card')))) spots.push({ x, y, what: named(el) });
+    if (hit && (el.contains(hit) || hit.contains(el) || (el.matches('.card') && hit.closest('.card')))) { spots.push({ x, y, what: named(el) }); const of = el.closest('[aria-modal="true"]'); if (of) answers.add(of); }
   }
   const game = document.getElementById('game')!;
   if (!game.hidden && !windows.length) for (const el of document.querySelectorAll('.hex-cell')) { const r = el.getBoundingClientRect(); hexes.push({ x: r.x + r.width / 2, y: r.y + r.height / 2, what: el.getAttribute('data-key') ?? 'hex' }); }
-  return { ready: h.ready(), state: h.state() as never, busy: h.busy(), spots, hexes, windows, menu: !document.getElementById('menu')!.hidden,
-    wide: (document.scrollingElement ?? document.documentElement).scrollWidth - innerWidth, tiles: game.hidden ? -1 : document.querySelectorAll('.l-tiles .tile').length };
+  return { ready: h.ready(), state: h.state() as never, busy: h.busy(), spots, hexes, windows, rivals: [...answers].map((d) => d.id || d.className.toString()), menu: !document.getElementById('menu')!.hidden,
+    wide: (document.scrollingElement ?? document.documentElement).scrollWidth - innerWidth, // (the match's own board: a replay over it has one of its own)
+    tiles: game.hidden ? -1 : game.querySelectorAll('.l-tiles .tile').length };
 }).catch(() => null);
 /** Face Down: the page is never told the number under a face-down tile of theirs, and says 0. Only such a tile may, so only it gets a number to be judged with. */
 const numbered = (s: State): State => (isFaceDown(s) ? { ...s, board: Object.fromEntries(Object.entries(s.board).map(([k, t]) => [k, t && !t.root && t.owner === 1 && (t as { down?: number }).down && t.strength === 0 ? { ...t, strength: 1 } : t])) } : s);
@@ -139,7 +142,7 @@ const walk = async (seed: number) => {
       console.log('      all steps:', log.join(' > ')); break;
     }
     if (n.wide > 1) say(`scrolls sideways by ${n.wide}px`);
-    if (n.windows.length > 1) { await p.waitForTimeout(700); const again = await read(p); if (again && again.windows.length > 1) say(`two windows at once: ${again.windows.join(' + ')}`); }
+    if (n.rivals.length > 1) { await p.waitForTimeout(700); const again = await read(p); if (again && again.rivals.length > 1) say(`two windows at once: ${again.rivals.join(' + ')}`); }
     if (n.state) {
       const bad = broken(n.state);
       if (bad) say(`rules: ${bad}`);

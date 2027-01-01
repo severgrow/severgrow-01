@@ -154,7 +154,7 @@ export function foldHome(o: Leaving): { rise: Rise; drop: (soft?: boolean) => vo
     if (f.stand > 0) tile.paint(g, to.x, to.y, px, f.stand);
   };
 
-  let raf = 0, gone = false, folded = false, riding = false, began = -1;
+  let raf = 0, gone = false, folded = false, began = -1;
   let still = (): void => undefined;
   const seated = new Promise<void>((done) => { still = done; });
   const seat = (): void => {
@@ -195,7 +195,7 @@ export function foldHome(o: Leaving): { rise: Rise; drop: (soft?: boolean) => vo
     window.setTimeout(() => layer.remove(), 200);
   };
   // The globe may be late, or never come: the tile does not hang there for ever.
-  const limit = window.setTimeout(() => { if (!riding) drop(); }, FOLD.ms + RIDE.waitMs);
+  let limit = window.setTimeout(() => drop(), FOLD.ms + RIDE.waitMs);
   if (!sheet) layer.append(tile.canvas);
   paint(0);
   raf = requestAnimationFrame(tick);
@@ -206,7 +206,9 @@ export function foldHome(o: Leaving): { rise: Rise; drop: (soft?: boolean) => vo
       at,
       seated,
       wait: () => {
-        riding = true;
+        // (taken: it has a ride's time from here, whatever becomes of the globe)
+        clearTimeout(limit);
+        if (!gone) limit = window.setTimeout(() => drop(), RIDE.rideMs);
         return FOLD.restMs + Math.max(0, FOLD.ms - (performance.now() - started));
       },
       restMs: FOLD.restMs,

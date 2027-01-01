@@ -13,6 +13,8 @@ export const RIDE = Object.freeze({
   turnFrom: .64, turnTo: .84,
   /** No globe came (offline, a slow start): the tile waits this long and then goes. */
   waitMs: 2600,
+  /** A globe took the tile and never said it was done (its graphics were lost, or it hardly draws): longer than any ride, then it goes. */
+  rideMs: 6000,
 });
 export const FOLD = Object.freeze({ ms: 560, /** When the name comes back. */ nameAt: .62, /** The ground comes up under the tile, */ restMs: 460, /** ...is whole in this long (descent.css), */ groundMs: 200, /** the tile sinks into it (it becomes the globe's own), and only then the camera leaves. */ sinkMs: 260, /** How high over the ground it lies until then. */ over: .07 });
 

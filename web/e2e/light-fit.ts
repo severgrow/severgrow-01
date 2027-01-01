@@ -21,6 +21,7 @@ const WATCH = () => {
   const fits: Record<string, Fit> = {}, w = window as any;
   w.__fits = fits;
   let since = 0, who = '', last = '', before = 0;
+  let drawn = 0;
   const read = () => {
     const light = document.getElementById('tutorial-focus'), cs = light && getComputedStyle(light);
     if (!light || !cs || cs.display === 'none' || Number(cs.opacity) < 0.05) { who = ''; return; }
@@ -37,7 +38,10 @@ const WATCH = () => {
     const [a, b, c, d] = q as [any, any, any, any], wide = Math.hypot(b.x - a.x, b.y - a.y), tall = Math.hypot(d.x - a.x, d.y - a.y), up = (wide / el.offsetWidth) * el.offsetHeight / tall;
     const at = [a, b, { x: b.x + (c.x - b.x) * up, y: b.y + (c.y - b.y) * up }, { x: a.x + (d.x - a.x) * up, y: a.y + (d.y - a.y) * up }], box = el.getBoundingClientRect();
     const xs = at.map((p) => p.x), ys = at.map((p) => p.y);
-    const now = Math.max(Math.abs(Math.min(...xs) - box.left), Math.abs(Math.max(...xs) - box.right), Math.abs(Math.min(...ys) - box.top), Math.abs(Math.max(...ys) - box.bottom));
+    // (a starved machine answers 80 to 200 ms after the frame it is asked about, and a breathing card has gone on by then: at most
+    // 0.012 px a ms, measured at 2560. That much is the clock's, not the light's; a reading in time has nothing taken off.)
+    const late = Math.max(0, performance.now() - drawn - 17) * 0.015;
+    const now = Math.max(0, Math.max(Math.abs(Math.min(...xs) - box.left), Math.abs(Math.max(...xs) - box.right), Math.abs(Math.min(...ys) - box.top), Math.abs(Math.max(...ys) - box.bottom)) - late);
     // (a reading can fall between the hand being laid out anew and the frame that paints it: what the eye sees stays for two)
     const off = Math.min(now, before);
     before = now;
@@ -49,11 +53,14 @@ const WATCH = () => {
     if (off > seen.off) { seen.off = off; seen.ms = Math.round(performance.now() - since); seen.note = `glow ${at.map((p) => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' ')} box ${box.left.toFixed(1)},${box.top.toFixed(1)} ${box.width.toFixed(1)}x${box.height.toFixed(1)}`; }
   };
   // (while the page itself is being resized the board and the hand are laid out step by step: the light is judged once that is over)
-  let resized = -Infinity;
-  addEventListener('resize', () => { resized = performance.now(); });
+  // (a slow machine can be read after the window has changed and before the page is told: the size itself is watched, and the
+  // first reading after it counts only with a second, like any other)
+  let resized = -Infinity, size = `${innerWidth}x${innerHeight}`;
+  const turned = () => { resized = performance.now(); size = `${innerWidth}x${innerHeight}`; };
+  addEventListener('resize', turned);
   const channel = new MessageChannel();
-  channel.port1.onmessage = () => { if (performance.now() - resized > 250) read(); else before = Infinity; };
-  const frame = () => { channel.port2.postMessage(0); requestAnimationFrame(frame); };
+  channel.port1.onmessage = () => { if (size !== `${innerWidth}x${innerHeight}`) turned(); if (performance.now() - resized > 250) read(); else before = 0; };
+  const frame = (t: number) => { drawn = t; channel.port2.postMessage(0); requestAnimationFrame(frame); };
   requestAnimationFrame(frame);
 };
 

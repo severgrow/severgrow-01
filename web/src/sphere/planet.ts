@@ -840,7 +840,7 @@ export const mountPlanet = (stage: HTMLElement, hooks: PlanetHooks) => {
       tapAt(c.x, c.y, e.timeStamp, false);
     }
   }, { signal });
-  canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); lost = true; stop(); cancelAnimationFrame(raf); raf = 0; }, { signal });
+  canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); lost = true; stop(); endRise(); cancelAnimationFrame(raf); raf = 0; }, { signal });
   canvas.addEventListener('webglcontextrestored', () => { renderer?.dispose(); initialise(); }, { signal });
   const visibility = () => {
     stop(); cancelAnimationFrame(raf); raf = 0;
