@@ -4,6 +4,8 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { cellScale, centerOf, setBoardBulge } from '../src/ui/geom.js';
 import { allCoords, allNeighbors, coordKey, hexDistance, parseKey } from '../../src/engine/index.js';
 import { FLOOD, floodPlan, landing } from '../src/win-scene/plan.js';
+import { RISE } from '../src/win-scene/globe.js';
+import { strangleFinish } from '../src/logic/landmark.js';
 
 const phone = { x0: -200, y0: -430, x1: 200, y1: 430 };
 const desk = { x0: -520, y0: -300, x1: 700, y1: 320 };
@@ -40,6 +42,18 @@ describe('the land takes the whole screen', () => {
       expect(last).toBeGreaterThan(FLOOD.spreadMs * 0.9);
     }
     expect(FLOOD.spreadMs + FLOOD.jitterMs + FLOOD.landMs + FLOOD.holdMs).toBeLessThanOrEqual(1800);
+  });
+
+  it('sets off under the last beat of a Surround: the card about 3 s after the home begins to close, no beat before it shorter', () => {
+    const beats = strangleFinish({ speed: 1, reduceMotion: false }, 'volcano');
+    const kept = beats.filter((b) => b.k !== 'bloom').reduce((n, b) => n + b.ms, 0);
+    expect(beats.map((b) => b.k)).toEqual(['pulse', 'hold', 'smother', 'bloom']);
+    expect(kept).toBeGreaterThanOrEqual(1450);
+    expect(FLOOD.underMs).toBeLessThan(beats.at(-1)!.ms);
+    const card = (FLOOD.spreadMs + FLOOD.jitterMs) * RISE.spread + FLOOD.landMs - RISE.overlapMs + RISE.ms * RISE.card;
+    expect(kept + FLOOD.underMs + 80 /* the hit-stop */ + card).toBeLessThanOrEqual(3300);
+    // the ground is a ball by then, not half way there
+    expect(RISE.card).toBeGreaterThanOrEqual(.55);
   });
 
   it('draws rows from the top down, so a thick tile hangs over the one behind it', () => {

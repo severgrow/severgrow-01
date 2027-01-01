@@ -24,6 +24,7 @@ import { LEAD_POP, leadPopFrames, leadPopTarget } from '../juice-plus/lead-pop.j
 import { juicePlusOn } from '../switches.js';
 import { effectBudget } from '../logic/juice.js';
 import { strangleFinish } from '../logic/landmark.js';
+import { FLOOD } from '../win-scene/plan.js';
 import { HOME_SWAY, homesBeside } from '../logic/home-sway.js';
 import { EASE, MOTION, PINNED } from '../logic/motion.js';
 import { actorOf, involvedKeys, nudgeToward } from '../logic/opponent.js';
@@ -962,6 +963,8 @@ export function mountStepPlayer(app: StepPlayerHooks) {
         const winnerEl = board.homeEls[step.loser === HUMAN ? BOT : HUMAN];
         const beats = strangleFinish({ speed: f, reduceMotion: app.settings.reduceMotion }, step.loser === HUMAN ? 'tree' : 'volcano');
         const rc = centerOf(root);
+        // My land sets off under the last beat (win-scene/): the closing, the held breath and the home going keep their length.
+        const landNext = step.loser !== HUMAN && !!app.session && winScene.on();
         // The room goes quiet while the ring closes, and stays quiet until the win or the loss is heard.
         if (app.settings.sound && beats.length) sound.hush(beats.reduce((n, b) => n + b.ms, 0) + 900 * f);
         if (beats.length && moments.on()) {
@@ -1005,12 +1008,12 @@ export function mountStepPlayer(app: StepPlayerHooks) {
             winnerEl?.classList.add('won');
             if (winnerEl) pulseLandmark(winnerEl, 'tapped');
           }
-          await wait(b.ms, my);
+          await wait(landNext && b.k === 'bloom' ? Math.min(b.ms, FLOOD.underMs * f) : b.ms, my);
         }
         if (!beats.length) loserEl?.classList.add('strangled');
         await impact(momentOf(step), f, my);
         caption(captionFor(step, HUMAN)!, root, step.loser === HUMAN ? 'bad' : 'good');
-        await wait(400 * f, my);
+        if (!landNext) await wait(400 * f, my);
         show();
         return;
       }

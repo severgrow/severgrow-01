@@ -13,6 +13,8 @@ export const RISE = Object.freeze({
   /** The camera sets off while the last corners are still landing. */
   overlapMs: 140,
   ms: 980,
+  /** How much of the way up the camera has come when the card may follow it in (owner's plan, 2027-01-01: about 4 s from the last move). */
+  card: .6,
   /** The planet touches down in its place: one small bob, then still. */
   settleMs: 300,
   bob: .035,

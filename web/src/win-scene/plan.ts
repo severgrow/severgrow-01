@@ -15,6 +15,8 @@ export const FLOOD = {
   landMs: 300,
   /** The whole screen, still, before the card. */
   holdMs: 320,
+  /** After a Surround it sets off this far into the finish's last beat, while the home is still opening. */
+  underMs: 140,
 } as const;
 
 export type Box = { x0: number; y0: number; x1: number; y1: number };

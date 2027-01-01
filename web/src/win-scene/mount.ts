@@ -83,7 +83,7 @@ export function mountWinScene(hooks: WinSceneHooks) {
       const pace = globe ? RISE.spread : 1;
       const flooded = (FLOOD.spreadMs + FLOOD.jitterMs) * pace + FLOOD.landMs;
       /** When the camera leaves the ground, when the card may come, and when the planet has touched down. */
-      const riseAt = flooded - RISE.overlapMs, cardAt = globe ? riseAt + RISE.ms * .8 : flooded + FLOOD.holdMs;
+      const riseAt = flooded - RISE.overlapMs, cardAt = globe ? riseAt + RISE.ms * RISE.card : flooded + FLOOD.holdMs;
       const landed = globe ? riseAt + RISE.ms + RISE.settleMs : flooded;
       const ms = cardAt * f;
       const m = hooks.svg().getScreenCTM();
@@ -359,8 +359,9 @@ export function mountWinScene(hooks: WinSceneHooks) {
         if (!globe || layer !== root || after.hidden || !card) return;
         // (its own box, not where its entrance has got to)
         const top = root.clientHeight - parseFloat(getComputedStyle(after).paddingBottom || '0') - (card as HTMLElement).offsetHeight;
-        const over = berthOver(root.clientWidth, top, 0);
-        // No room (a full match's card fills the screen): it goes down into the final board and opens out into it.
+        // No room (the card fills the screen, or its board stands beside the words): it goes down into the final board and opens out into it.
+        const beside = getComputedStyle(card).display === 'grid';
+        const over = beside ? null : berthOver(root.clientWidth, top, 0);
         const board = over ? null : [...after.querySelectorAll('.go-boardview-board, .go-result-board')].map((e) => e.getBoundingClientRect()).find((b) => b.width > 40);
         const next = over ?? (board ? { x: board.x + board.width / 2, y: board.y + board.height / 2, r: Math.min(board.width, board.height) * .44 } : null);
         root.classList.toggle('is-behind', !over);
