@@ -122,7 +122,8 @@ check(!(await shown('play-menu')), 'PLAY went straight into game 1');
 check(one.result.winner === 0 && one.result.reason === 'strangle', `game 1: taps on the light surround their home (${one.taps} taps, ${one.said.length} sentences)`);
 console.log(one.said.map((l) => `        "${l}"`).join('\n'));
 await waitCard(); await shot('card-1');
-check(/^lesson 1 learned$/i.test(await text('go-title')), `game 1's card: ${await text('go-title')}`);
+// One win card for every game (owner, 2027-01-01): the level on the small line, the word alone as the big one.
+check(/^level 1$/i.test(await text('go-context')) && /^learned$/i.test(await text('go-title')), `game 1's card: ${await text('go-context')} / ${await text('go-title')}`);
 check((await text('go-rematch')).toLowerCase() === 'next level', 'its first key is the next game');
 await page.tap('#go-rematch');
 const two = await playGame(2);

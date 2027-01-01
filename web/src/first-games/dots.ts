@@ -1,11 +1,12 @@
-// THE HAND THAT SHOWS THE MOVE, AND THE CARD IT CARRIES. The hand is one smooth shape: a finger and a palm in the mark's
-// cream, a thumb, nothing else (owner, 2027-01-01: "I like it but could look a bit simpler better shape"; it was made of
-// dots). The card it carries is still the display's own dots. Drawn once on a small canvas and only ever moved after
-// that. No words, no pictures to download.
+// THE HAND THAT SHOWS THE MOVE, AND THE CARD IT CARRIES. The hand is one shape in the mark's cream: a finger as wide as
+// the three curled beside it, a thumb, and no lines inside (owner, 2027-01-01, of five drawn: "I liked the 4th one most but
+// without the lines inside it", then "the pointing finger a bit too fat ... natural human hand proportions"). The card it
+// carries is the display's own dots. Drawn once on a small canvas and only ever moved after that. No words, no pictures
+// to download.
 import { ledGlyph } from '../player/led-cells.js';
 
-/** The hand, upright, its fingertip at 0,0: one line round a finger, a rounded fist and a thumb, every corner soft. */
-export const HAND = 'M-6.5 6.5A6.5 6.5 0 0 1 6.5 6.5V18.5Q6.5 22 10 22H12.5A11.5 11.5 0 0 1 24 33.5V39A18 18 0 0 1 6 57H4.5C-3 57-7.5 53.5-10.5 48.5L-17.3 37.2C-20 32.6-14.6 28.4-10.8 31.8L-8.6 33.7Q-6.5 35.5-6.5 32.5Z';
+/** The hand, upright, its fingertip at 0,0: one line round a finger, three curled knuckles and a thumb. */
+export const HAND = 'M-4.6 4.6A4.6 4.6 0 0 1 4.6 4.6V25C4.6 20.6 12.6 20.4 12.6 25.4C13 21.8 20.4 22.2 20.4 26.8C21 23.8 27.8 25 27.8 30V41C27.8 52 21 59 11 59H8C1 59-4 56-7.5 50.5L-15 38.5C-17.6 34-12 30.2-8.6 33.6L-6.4 35.8Q-4.6 37.4-4.6 34.6Z';
 /** It reaches in from the lower right, as a right hand does. */
 export const LEAN = -16;
 /** Its picture, in px, with room for the shadow; and the fingertip in it. */
