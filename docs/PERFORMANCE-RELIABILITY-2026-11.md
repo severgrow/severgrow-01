@@ -4510,3 +4510,11 @@ the graphics chip is drawn a step behind its own clock on a slow machine (40 ms)
 each time it looked. It reads the drawn size now (`breathOf` in `web/src/player/lesson-breath.ts`). One wake was left: the key under the mark wrote its unchanged label over itself as the page
 fell asleep (`web/src/accounts/corner-key.ts`). Both gone: 0 frames in 50 s at 4x and at 8x slower, on a loaded machine.
 `light-fit-ios` read the same thing in the iPhone engine on the largest screen: 1.28 px (allowed: 1.2) round a card 261 px tall, half a per cent of its size. Same cure.
+
+The third run stopped at four, for two reasons:
+
+- `rotation`, `rotation-tablet` and `-ios`: a Draw pile up to 2.5% too large in the first lesson, by chance. **The page's:** the lesson's breath put the pile's own away and stood on the size it had
+  been caught at, anywhere in its breath, for the whole lesson. It now takes the pile over at its true size and comes in at the moment of its own breath that has the size the pile was caught at, going
+  the same way: no jump, and no size left behind (`breathFrom` in `web/src/player/lesson-breath.ts`).
+- `light-fit-ios`, 390x844: 1.56 px. **The check's:** the iPhone engine answers for two things on ONE clock up to 140 ms apart (both at 647 ms: the light's size was of about 760, the pile's of 620),
+  though it draws them together. Where pile and light run the same breath on the same clock, the pile is now taken at the light's own moment. Same limit, 1.2 px.

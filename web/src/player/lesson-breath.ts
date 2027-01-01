@@ -30,9 +30,12 @@ export const breathAt = (ms: number): number => {
   const at = (((ms % LESSON_BREATH.ms) + LESSON_BREATH.ms) % LESSON_BREATH.ms) / LESSON_BREATH.ms * STEPS, i = Math.floor(at);
   return sizeAt(i / STEPS) + (sizeAt((i + 1) / STEPS) - sizeAt(i / STEPS)) * (at - i);
 };
-/** The breath on top of a thing that already stands at `base` of its size. */
-const framesAt = (base: number) => Array.from({ length: STEPS + 1 }, (_, i) => ({ scale: (base * sizeAt(i / STEPS)).toFixed(5) }));
-const FRAMES = framesAt(1);
+/** When in a breath a thing is at `size`, on its way up or back down: another breath is carried on from there. */
+export const breathFrom = (size: number, rising: boolean): number => {
+  const share = Math.acos(1 - 2 * Math.min(1, Math.max(0, (size - 1) / (LESSON_BREATH.scale - 1)))) / (2 * Math.PI);
+  return LESSON_BREATH.ms * (rising || share === 0 ? share : 1 - share);
+};
+const FRAMES = Array.from({ length: STEPS + 1 }, (_, i) => ({ scale: sizeAt(i / STEPS).toFixed(5) }));
 /** The same for its light: a drawing only breathes on the graphics chip by `transform`; by `scale` the page drew it, 20 times a second. */
 const LIGHT_FRAMES = Array.from({ length: STEPS + 1 }, (_, i) => ({ transform: `scale(${sizeAt(i / STEPS).toFixed(5)})` }));
 
@@ -174,26 +177,25 @@ export const mountLessonBreath = (): LessonBreath => {
     for (const el of targets) {
       if (typeof el.animate !== 'function') continue;
       // A surface that breathes by itself (the Draw pile) is taken over where it is: its own breath goes away and the
-      // lesson's stands on the size it had. Two animations of one thing's size, or one that adds to another, are drawn by
-      // the page on every step; one alone is left to the graphics chip (2027-01-01: 47 style passes a second while a new player read).
-      let base = 0;
+      // lesson's goes on from the size it had. (It first STOOD on that size: a pile caught at the top of its breath was 3.5% too
+      // big for the whole step.) Two animations of one thing's size, or one that adds to another, are drawn by the page on
+      // every step; one alone is left to the graphics chip (2027-01-01: 47 style passes a second while a new player read).
+      let from: number | null = null;
       for (const own of ownBreathOf(el)) {
         const takes = (own as CSSAnimation).animationName === OWN_SIZE;
         ownHeld.push({ own, el, at: takes ? Number(own.currentTime ?? 0) : null });
         own.pause();
         if (!takes) continue;
-        base = parseFloat(getComputedStyle(el).scale) || 1;
+        from = breathFrom(parseFloat(getComputedStyle(el).scale) || 1, (own.effect?.getComputedTiming().progress ?? 0) < 0.5);
         own.cancel();
       }
       // `composite: 'add'` makes the breath ADD to whatever scale the element already has (a
       // `scale` addition multiplies), so the lifted card keeps its 1.055, the Draw pile keeps its
       // own size, and the lesson only adds the 3% breath on top. A replace animation would shrink
       // the lifted card back to 1 at the bottom of its breath.
-      stands = base || standsAt(el);
-      const animation = el.animate(
-        base ? framesAt(base) : FRAMES,
-        { duration: LESSON_BREATH.ms, iterations: Infinity, composite: base ? 'replace' : 'add' },
-      );
+      stands = from === null ? standsAt(el) : 1;
+      const animation = el.animate(FRAMES, { duration: LESSON_BREATH.ms, iterations: Infinity, composite: from === null ? 'add' : 'replace' });
+      if (from) animation.currentTime = from;
       animation.id = LESSON_BREATH_ID;
       animations.push(animation);
     }

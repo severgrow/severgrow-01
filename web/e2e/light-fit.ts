@@ -25,6 +25,17 @@ const WATCH = () => {
   // breathing card or a pile sliding aside has gone on (1 Jan). The light is right when it is round the thing as it stood at
   // that very frame, or as it stands now (the page may have moved it later in the same frame).
   const then = new Map<Element, DOMRect>();
+  // ONE MOMENT FOR BOTH (1 Jan, WebKit). A pile and its light breathe by two animations on one clock, and the engine draws them so.
+  // ASKED, it answers for each as of its last style pass, up to 140 ms apart (measured: both clocks at 647 ms, the light said 760, the
+  // pile 620: 0.7 px "off" that nobody can see). So while the two clocks are the same, the pile's box is taken at the light's moment.
+  const atTheLight = (el: HTMLElement, light: HTMLElement, size: number): DOMRect => {
+    const box = el.getBoundingClientRect(), breathOf = (e: Element) => e.getAnimations().find((a) => a.id === 'lesson-beat-breath'), lit = breathOf(light), owner = el.closest<HTMLElement>('#deck, #discard'), own = owner && breathOf(owner);
+    const alone = own && (own.effect as KeyframeEffect).composite === 'replace';
+    if (!lit || !owner || !alone || Math.abs(Number(lit.currentTime) - Number(own.currentTime)) > 1) return box;
+    const drawn = parseFloat(getComputedStyle(owner).scale) || 1, k = size / drawn, o = owner.getBoundingClientRect(), [px, py] = getComputedStyle(owner).transformOrigin.split(' ').map(parseFloat) as [number, number];
+    const x = o.left + (px / owner.offsetWidth) * o.width, y = o.top + (py / owner.offsetHeight) * o.height;
+    return new DOMRect(x + (box.left - x) * k, y + (box.top - y) * k, box.width * k, box.height * k);
+  };
   const note = () => { then.clear(); for (const e of document.querySelectorAll('#hand .card, .pile .pile-card, #deck, #discard')) then.set(e, e.getBoundingClientRect()); };
   const read = () => {
     const light = document.getElementById('tutorial-focus'), cs = light && getComputedStyle(light);
@@ -40,7 +51,7 @@ const WATCH = () => {
     if (q.length !== 4) return;
     // (the cut edge hangs under a card and is not in its box: the lower corners are taken back up the card)
     const [a, b, c, d] = q as [any, any, any, any], wide = Math.hypot(b.x - a.x, b.y - a.y), tall = Math.hypot(d.x - a.x, d.y - a.y), up = (wide / el.offsetWidth) * el.offsetHeight / tall;
-    const at = [a, b, { x: b.x + (c.x - b.x) * up, y: b.y + (c.y - b.y) * up }, { x: a.x + (d.x - a.x) * up, y: a.y + (d.y - a.y) * up }], box = el.getBoundingClientRect();
+    const at = [a, b, { x: b.x + (c.x - b.x) * up, y: b.y + (c.y - b.y) * up }, { x: a.x + (d.x - a.x) * up, y: a.y + (d.y - a.y) * up }], box = atTheLight(el, light, size);
     const xs = at.map((p) => p.x), ys = at.map((p) => p.y);
     const from = (b: DOMRect) => Math.max(Math.abs(Math.min(...xs) - b.left), Math.abs(Math.max(...xs) - b.right), Math.abs(Math.min(...ys) - b.top), Math.abs(Math.max(...ys) - b.bottom));
     const now = Math.min(from(box), from(then.get(el) ?? box));
