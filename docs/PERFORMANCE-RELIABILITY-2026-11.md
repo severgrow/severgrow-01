@@ -4402,5 +4402,41 @@ second reload cut off the first page's parts ("Importing a module script failed"
 | Menu asleep / page hidden | 1 / 12 | 1 / 7 to 13 |
 | Board at rest, four windows in a row | 2 2 1 4 and 10 1 2 4 | 10 2 3 5 and 9 2 1 4 |
 
+**Correction (same day):** the script already gives ms per second, and this table divided by the window's length a second time. Its two columns
+compare fairly, but the figures are too small: by 4 for the four-second rows, by about 10 for the drag and 26 for the ten trips.
+
 Level. Zero draws at rest on the Planet, the sleeping menu, the hidden page and the board, in both. No moment, sound loop, timer or socket changed, so
 `motion-cost` and the soaks were not run again.
+
+### Light, waits, one win card and the wide table measured (c2099419 against 340c8cd1, 2027-01-01, `/test/`)
+
+`performance-lifecycle`, 390x844@3, processor slowed four times, turn about, two runs each; main thread in ms per **second**:
+
+| | c2099419 | 340c8cd1 |
+| --- | --- | --- |
+| Menu, globe turning (8 windows) | 938 to 1004 | 941 to 1009 |
+| Planet at rest (8) | 2 to 10 | 2 to 9 |
+| Planet, 3,000 tiles of mine, at rest (8) | 4 to 40 | 3 to 48 |
+| Planet dragged / with 3,000 tiles | 874, 888 / 701, 671 | 830, 871 / 728, 679 |
+| Ten trips between menu and Planet | 995, 992 | 994, 992 |
+| Menu asleep / page hidden (made up) | 3, 2 / 73, 62 | 4, 2 / 69, 54 |
+| Board at rest, four windows in a row | 40 7 2 18 and 39 9 3 23 | 50 10 3 22 and 46 9 3 17 |
+
+These are the script's own figures (the globe is drawn by the processor here, so a turning globe fills it; on a phone the graphics chip does that work).
+Level. Zero draws at rest on the Planet, the sleeping menu and the board, in both.
+
+`motion-cost`, 390x844, processor slowed four times, `/test/`, turn about, four plays each; the older build is from between 3b7066bf and 4c3ae0fd:
+
+| | Longest frame, before | now | Longest task, before | now |
+| --- | --- | --- | --- | --- |
+| Blast | 100 to 133 | 100 to 150 | 85 to 131 | 89 to 164 |
+| Bomb | 67 to 167 | 67 to 117 | 87 to 176 | 81 to 158 |
+| Huge Cut | 117 to 233 | 117 to 150 | 103 to 188 | 95 to 122 |
+| Bloom | 100 to 117 | 100 | 87 to 109 | 80 to 88 |
+| Finish | 217 to 367 | 217 to 267 | 219 to 358 | 227 to 258 |
+
+Every range overlaps. Nineteen frames in twenty stay within the same 17, 33 or 50 ms as before.
+
+Checks whose cause was found on the way: `rotation-tablet-ios` set the desk window's size and the game, measuring its own window again on a slow machine,
+put its own size back; the suite now sets it with a style the page cannot overwrite. `endgame-planet` needs a connection: in a private network the browser
+says it is offline and the card shows the board, as it should.
