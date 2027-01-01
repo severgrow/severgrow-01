@@ -3,6 +3,7 @@
 // Moved out of main.ts unchanged and mounted where it used to run, so its listeners and observers are
 // added in the same order. `app` carries main.ts's functions and getters (setters where a lesson
 // writes) for its live state; nothing here keeps a copy.
+import { playtestNote } from '../playtest/note.js';
 import type { BotLevel, Level } from '../../../src/bots/levels.js';
 import type { CampaignLevel } from '../../../src/campaign/index.js';
 import { coordKey } from '../../../src/engine/index.js';
@@ -457,6 +458,7 @@ export function mountLessons(app: LessonsHooks) {
 
   /** A second wrong tap on this step raises the tier until the step changes or a move is made. */
   function lessonWrongTap() {
+    if (app.session) playtestNote({ what: 'wrong', phase: app.session.state.phase });
     app.lessonWrongInStep++;
     if (app.lessonWrongInStep < 2 || app.lessonEscalated) return;
     app.lessonEscalated = true;
@@ -1128,6 +1130,7 @@ export function mountLessons(app: LessonsHooks) {
     clearTimeout(wrongSumTimer);
     wrongSum = held && held.suit !== null && tile && !tile.root && held.rank <= tile.strength ? sum(held.rank, tile.strength) : null;
     if (wrongSum) wrongSumTimer = window.setTimeout(() => { wrongSum = null; render(); }, 1800);
+    if (app.session) playtestNote({ what: 'wrong', phase: app.session.state.phase });
     firstGames.no(tap.t === 'hex' ? document.querySelector(`#board .hex-cell[data-key="${tap.key}"]`) : target);
     if (leave && !helped) { helped = true; render(); } else if (wrongSum) render();
     return true;

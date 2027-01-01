@@ -44,6 +44,7 @@ import type { Settings } from '../logic/settings.js';
 import { countsTowardRecord, recordResult, STATS_KEY } from '../logic/stats.js';
 import type { Stats } from '../logic/stats.js';
 import { mark as markTiming } from '../logic/timing.js';
+import { playtestNote } from '../playtest/note.js';
 import { tutorialAccepts, tutorialFeedback, tutorialLesson, tutorialOpponentAction } from '../logic/tutorial-script.js';
 import { forgetAccountClears } from '../menu/account-clears.js';
 import { onlineBuildEnabled } from '../online/config.js';
@@ -257,6 +258,11 @@ export function mountPlay(app: PlayHooks) {
   function afterPlay(p: Played, by: Player, advice: Advice | null) {
     syncTurnRim();
     const taught = by === HUMAN ? lessonActive() : null;
+    if (by === HUMAN) playtestNote({ what: 'move', kind: actionKindOf(p.before, p.action, p.after) ?? p.action.t, level: lessonActive()?.level ?? app.campaignLevel?.number ?? 0 });
+    if (p.after.phase === 'GAME_OVER' && p.before.phase !== 'GAME_OVER') {
+      const winner = p.after.result?.winner ?? null;
+      playtestNote({ what: 'end', won: winner === null ? null : winner === HUMAN });
+    }
     if (taught) {
       // Level 6 teaches Surround with ordinary Grow placements until the final one; count those as
       // the Surround action, or its light could never fade within the lesson.

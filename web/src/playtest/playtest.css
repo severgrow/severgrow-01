@@ -1,0 +1,8 @@
+/* The watcher's sheet of paper (mount.ts): only at /test/?watch=read. */
+#playtest {
+  position: fixed; inset: 0; z-index: 300; overflow: auto; display: flex; flex-direction: column; gap: 12px;
+  padding: max(20px, var(--safe-top, 0px)) 20px max(20px, var(--safe-bottom, 0px)); background: #0b0d0c; color: #f3ead6;
+}
+#playtest pre { margin: 0; flex: 1; font: 14px/1.5 ui-monospace, monospace; white-space: pre-wrap; user-select: text; -webkit-user-select: text; }
+#playtest div { display: flex; gap: 10px; }
+#playtest .btn { flex: 1; min-height: 50px; }

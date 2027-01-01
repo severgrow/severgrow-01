@@ -2104,6 +2104,8 @@ menuSoundKey.refresh();
 applyTheme();
 if (!IS_FUTA04) showSplash();
 const params = BOOT_PARAMS;
+// A newcomer being watched (docs/publish/WATCHING-NEWCOMERS.md): written down on this device, only at /test/?watch.
+if (onTestRoute() && params.has('watch')) void import('./playtest/mount.js').then((m) => m.mountPlaytest(params.get('watch') ?? '', store));
 // Positioning pass: the alignment overlay (the centre line and the 16pt margins), for checking
 // the layout by eye: ?align=1 (or ?align=0 to turn it off), remembered; the lab has a switch too
 {
