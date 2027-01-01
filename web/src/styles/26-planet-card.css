@@ -3,12 +3,10 @@
 
    The card's red band is a live view of THE PLANET and the planet is the HERO: the card fills the
    screen, the words above it are a compact read-out, and every pixel left over goes to the world.
-   Four half-width keys sit under it in two rows of two, in the pause panel's own derived-column
-   grid so a row never leaves an orphaned half key.
+   The keys sit under it in one order on every card: the next step, RESULT beside REPLAY, the way out.
 
-   The anatomy is an attribute, not a second card: `data-anatomy="planet"` is set per card by
-   main.ts, so a lesson 1-9 card (and the locked futa04 line) keeps the classic column and its
-   "More" disclosure while both anatomies share this markup.
+   Every finish of the online game wears this card (owner, 2027-01-01: one win card). The anatomy is
+   still an attribute, because the locked futa04 line keeps the classic column and its "More".
 
    ONE GUTTER: `--go-gutter` is the card's own side padding, and the window's chrome (its name, the
    wallet, the hint and the explainer) sits on exactly that line. One optical axis, no exceptions.
@@ -145,9 +143,9 @@
 #gameover[data-anatomy='planet'] .go-note:not(:has(> :not([hidden]))) { display: none; }
 #gameover[data-anatomy='planet'] .go-note .go-sub {
   margin: 0;
-  font-size: 0.55rem;
-  letter-spacing: 0.16em;
-  color: var(--fu-cream-55);
+  font-size: 0.68rem;
+  letter-spacing: 0.12em;
+  color: var(--fu-cream-70);
   text-align: center;
 }
 #gameover[data-anatomy='planet'] .go-note #go-seeds {
@@ -204,7 +202,8 @@
   display: none;
 }
 
-/* FOUR KEYS, TWO ROWS OF TWO — the pause panel's own derivation: each row's columns come from what
+/* THREE ROWS: the next step, the two looks back, the way out (owner, 2027-01-01) — the pause panel's own
+   derivation: each row's columns come from what
    is VISIBLE in it (`grid-auto-flow: column` + `grid-auto-columns: 1fr`), so one key fills the row
    and two split it. No `:has()` decides a width, and a mode without a replay cannot leave a gap. */
 #gameover[data-anatomy='planet'] .go-buttons {
@@ -224,12 +223,6 @@
   gap: 7px;
 }
 #gameover[data-anatomy='planet'] .go-key-row:not(:has(> .btn:not([hidden]))) { display: none; }
-/* THE LEAD KEY IS THE RIGHT-HAND KEY OF THE FIRST ROW (owner, 2026-11-11: "'try again' or 'next
-   level' should be on the right not on the left"). The DOM keeps the lead FIRST — its handlers, its
-   focus order and every suite that looks for `#go-rematch` as the first control are untouched — and
-   the GRID puts it in column 2 while RESULT takes column 1. Layout order, not DOM order. */
-#gameover[data-anatomy='planet'] .go-key-row:first-of-type > #go-result { grid-column: 1; }
-#gameover[data-anatomy='planet'] .go-key-row:first-of-type > #go-rematch { grid-column: 2; }
 #gameover[data-anatomy='planet'] .go-buttons .btn {
   width: 100%;
   min-height: 46px;
@@ -319,74 +312,51 @@
   #gameover .go-world-teach-lines { font-size: 0.63rem; }
 }
 
-/* LANDSCAPE PHONE / SHORT WINDOW: one plate, two pages. The LEFT page is the planet and it takes the
-   band above the keys; the RIGHT page holds the read-out CENTRED in that same band and the 2x2 keys
-   anchored to its bottom (the thumb's corner). The plate fills the viewport exactly as the portrait
-   one does.
-   OWNER CORRECTION, 2026-11-11: "landscape mobile - you lost 0 - 25 in the centre not on top - we
-   need to be smarter here". The read-out used to be pinned to the top of the right page, which left
-   a dead band between the words and the keys; it now centres in the space ABOVE the keys. */
-@media (max-height: 560px) and (min-width: 560px) {
-  #gameover[data-anatomy='planet'] {
-    --go-inset-top: 6px;
-    --go-inset-bottom: 6px;
-  }
+/* WHERE THERE IS MORE WIDTH THAN HEIGHT, THE BOARD STANDS BESIDE THE WORDS (owner, 2027-01-01: yes to two columns;
+   it replaces the phone column of 2026-11-11 on wide screens). A phone on its side and every screen from 900 px wide:
+   the board on the left, as tall as the plate; the words and the keys are one group on the right, centred on the
+   board's middle, so nothing is pinned to the top and no dead band opens between them. */
+@media (max-height: 560px) and (min-width: 560px), (min-width: 900px) {
   #gameover[data-anatomy='planet'] .go-card {
     display: grid;
-    grid-template-columns: minmax(0, 1.25fr) minmax(0, 0.75fr);
-    grid-template-rows: minmax(0, 1fr) auto;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 290px);
+    grid-template-rows: minmax(0, 1fr) auto auto minmax(0, 1fr);
     column-gap: 18px;
-    row-gap: var(--go-tier-gap);
-    /* STRETCH, because the shared legacy spread sets `align-items: start` for the classic card's
-       stacked words — a grid item that is not stretched sizes to its content, and the window's
-       100%-tall surface then measured 0px here (that is what ate the globe in landscape). */
+    row-gap: 0;
     align-items: stretch;
     align-content: stretch;
     width: min(760px, 100%);
     max-height: none;
-    padding: 12px var(--go-gutter) 12px;
+    padding: 12px var(--go-gutter);
   }
-  /* THE PLANET IS THE LEFT PAGE, AND IT IS THE PAGE THE READ-OUT IS CENTRED IN (owner correction,
-     2026-11-11: the words "in the centre not on top"). The window takes the row above the keys, so
-     the globe's middle and the read-out's middle land on ONE horizontal band; the short foot the
-     keys leave under it is the plate's own foot, not a floating card's margin. */
   #gameover[data-anatomy='planet'] #go-world,
-#gameover[data-anatomy='planet'] #go-boardview {
-    grid-column: 1;
-    grid-row: 1;
-    margin: 0;
-    height: auto;
-    min-height: 0;
-  }
-  /* THE READ-OUT IS CENTRED IN THE RIGHT PAGE'S BAND ABOVE THE KEYS (row 1), never pinned to its
-     top edge: the group is centred as a block, and its tiers keep the one rhythm. */
-  #gameover[data-anatomy='planet'] .go-summary {
-    grid-column: 2;
-    grid-row: 1;
-    align-self: center;
-    flex: 0 0 auto;
-    justify-content: center;
-    align-items: center;
-    text-align: center;
-  }
-  #gameover[data-anatomy='planet'] .go-title { font-size: clamp(1.5rem, 5.2vw, 1.9rem); text-align: center; }
-  /* THE KEYS ARE ANCHORED TO THE BOTTOM OF THAT PAGE (the thumb), never centred in it. */
-  #gameover[data-anatomy='planet'] .go-buttons {
-    grid-column: 2;
-    grid-row: 2;
-    align-self: end;
-    margin-top: 0;
-  }
-  /* The corner mark stays the card's TOP-RIGHT corner in the spread too (owner: like in game). */
+  #gameover[data-anatomy='planet'] #go-boardview { grid-column: 1; grid-row: 1 / -1; margin: 0; height: auto; min-height: 0; }
+  #gameover[data-anatomy='planet'] .go-summary { grid-column: 2; grid-row: 2; }
+  #gameover[data-anatomy='planet'] .go-buttons { grid-column: 2; grid-row: 3; margin-top: 16px; }
+  #gameover[data-anatomy='planet'] .go-title { font-size: clamp(1.5rem, 5.2vw, 1.9rem); }
   #gameover[data-anatomy='planet'] #go-brand { top: 12px; }
 }
-
-/* NO WIDE/DESKTOP SPREAD (owner review, 2026-11-11: "on your screenshot desktop looks terrible -
-   fix - dont worry about negative space on right and left, have the whole screen in the middle like
-   on mobile"). The rejected two-page rule (`min(1040px, 100%)`, planet page left / words right) is
-   DELETED, not overridden. A wide screen is the phone card, centred: one column capped at the
-   phone's own measure (440px), full viewport height, planet growing, keys at the bottom, and the
-   air either side. There is no second column at any width, and no rule below this one restores it. */
+@media (min-width: 900px) and (min-height: 561px) {
+  #gameover[data-anatomy='planet'] .go-card {
+    grid-template-columns: minmax(0, 1fr) minmax(280px, 340px);
+    column-gap: 48px;
+    width: min(1060px, calc((100vw - 48px) / var(--big-ui, 1)));
+    height: min(700px, calc((100dvh - 2 * var(--go-inset-bottom)) / var(--big-ui, 1)));
+    padding: 20px;
+  }
+  #gameover[data-anatomy='planet'] .go-buttons { margin-top: 30px; }
+  #gameover[data-anatomy='planet'] .go-title { font-size: 2.3rem; }
+  #gameover[data-anatomy='planet'] .go-score { font-size: 1.9rem; }
+  /* the mark heads the words: a corner of this plate is not a corner of the screen */
+  #gameover[data-anatomy='planet'] #go-brand { position: static; align-self: center; margin: 0 0 10px; }
+}
+/* The smallest phone on its side: every line of a full card in 300 px, and nothing over anything. */
+@media (max-height: 360px) and (min-width: 560px) {
+  #gameover[data-anatomy='planet'] .go-card { --go-tier-gap: 7px; grid-template-columns: minmax(0, 1fr) minmax(0, 264px); }
+  #gameover[data-anatomy='planet'] .go-buttons { margin-top: 10px; }
+  #gameover[data-anatomy='planet'] .go-note #go-seeds { font-size: 0.68rem; line-height: 1.25; }
+  #gameover[data-anatomy='planet'] #go-brand { display: none; }
+}
 
 /* ---------- RESULT: the dark-glass window behind the card's second key ---------- */
 /* It sits inside the finish dialog, above the card, because the shared sheet layer is underneath

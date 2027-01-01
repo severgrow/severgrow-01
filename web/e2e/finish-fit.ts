@@ -18,12 +18,11 @@
 //   campaign  a campaign level, alone
 //   online    a real duel on the local API (the match is resigned, so the finish screen is real)
 //
-// For each mode, at 320x568 / 360x640 / 390x844 (phones), 1280x800 / 1440x900 (desktop, which since
-// the owner's 2026-11-11 review is the SAME phone card CENTRED — never a two-page spread) and
-// 844x390 (landscape phone, planet beside the read-out), it asserts on the MEASUREMENT: the card
-// and the screen behind it both have no overflow, every visible control is inside the viewport,
-// nothing widens the page, the desktop column is a phone-measured column with equal air either
-// side, and in landscape the read-out's centre sits on the planet's. It also records exactly which
+// For each mode, at 320x568 / 360x640 / 390x844 (phones, one column), 1280x800 and up (computers) and
+// 844x390 (a phone on its side), where the board stands beside the words (owner, 2027-01-01), it asserts
+// on the MEASUREMENT: the card and the screen behind it both have no overflow, every visible control is
+// inside the viewport, nothing widens the page, and beside the board the words and the keys are one group
+// centred on its middle. It also records exactly which
 // lines and buttons each mode shows, writes docs/screens/finish/*.png, and fails if the shot could
 // not be taken.
 import { mkdirSync } from 'node:fs';
@@ -51,10 +50,7 @@ const VIEWPORTS = ([
   { key: '320x568', width: 320, height: 568 },
   { key: '360x640', width: 360, height: 640 },
   { key: '390x844', width: 390, height: 844 },
-  // DESKTOP IS THE PHONE CARD, CENTRED (owner review, 2026-11-11): "on your screenshot desktop looks
-  // terrible - fix - dont worry about negative space on right and left, have the whole screen in the
-  // middle like on mobile". Two desktop sizes, so the same centred column is proven at both and the
-  // taller one is proven to give the planet MORE room (never a second column, never a max-width spread).
+  // COMPUTERS: two columns from 900 px wide (owner, 2027-01-01), the board beside the words.
   { key: '1280x800', width: 1280, height: 800 },
   { key: '1440x900', width: 1440, height: 900 },
   // BIG MONITORS (owner, 2026-12-16, "Final 20" item 2): the same centred card, zoomed by the screen's
@@ -576,68 +572,46 @@ const report = async (mode: string, vp: string, page: Page, errors: string[], ex
     m.title,
   );
   if (planet) {
-    // THE LEAD KEY IS THE RIGHT-HAND KEY OF THE FIRST ROW (owner, 2026-11-11). Visual order, measured
-    // from the cells: RESULT on the left of row 1, the cream lead on the right of it, the replay and
-    // the way out split across row 2. The DOM still puts the lead first, so focus order is unchanged.
+    // ONE ORDER ON EVERY CARD (owner, 2027-01-01, replacing the rows of two of 2026-11-11): the next step alone
+    // on its row, RESULT beside the replay, the way out last; measured from the keys' own boxes.
     const byId = (want: string) => m.buttons.find((b) => b.id === want);
     const lead = byId('go-rematch')!;
     const result = byId('go-result');
     const replay = byId('go-replay');
     const menu = byId('go-menu');
     console.log(`    cells  : ${m.buttons.map((b) => `${b.id}@r${b.rowIndex}c${b.column}(${b.left}-${b.right})`).join(' ')}`);
-    check(`${mode} ${vp}: the lead key is the RIGHT-hand key of the first row`,
-      !!result && lead.rowIndex === 1 && result.rowIndex === 1 && lead.left > result.left && lead.right > result.right,
-      `lead r${lead.rowIndex} ${lead.left}-${lead.right} · result ${result ? `${result.left}-${result.right}` : 'none'}`);
-    check(`${mode} ${vp}: the second row is the replay and the way out`,
-      !!replay && !!menu && replay.rowIndex === 2 && menu.rowIndex === 2 && replay.left < menu.left,
-      `${replay?.rowIndex}/${menu?.rowIndex} ${replay?.left}-${menu?.left}`);
+    check(`${mode} ${vp}: the next step first, the two looks back beside each other, the way out last`,
+      !!result && !!replay && !!menu && lead.top < result.top && result.top === replay.top && result.left < replay.left && menu.top > result.top,
+      m.buttons.map((b) => `${b.id}@${b.left},${b.top}`).join(' '));
+    /** A phone on its side, and every screen from 900 px wide: the board beside the words. */
+    const [vw, vh] = [m.viewport?.w ?? 0, m.viewport?.h ?? 0], landscape = vw > vh && vh <= 560, wide = vw >= 900 && !landscape, beside = landscape || wide;
     // THE PLATE IS THE SCREEN (owner correction, 2026-11-11: "make sure the whole screen uses entire
     // height of the current display ... the plate is the screen, not a floating card with margins").
     // The card must reach the viewport's own height, minus only the deliberate inset (<= 16px).
-    check(`${mode} ${vp}: the plate fills the screen's height`, Math.abs((m.card?.h ?? 0) - m.viewportH) <= 16,
+    check(`${mode} ${vp}: ${wide ? 'the plate stands inside the screen' : "the plate fills the screen's height"}`,
+      wide ? (m.card?.h ?? 1e4) <= m.viewportH - 12 && (m.card?.h ?? 0) >= Math.min(690 * m.big, m.viewportH - 20) : Math.abs((m.card?.h ?? 0) - m.viewportH) <= 16,
       `card ${m.card?.h}px vs viewport ${m.viewportH}px`);
     // THE ONE RHYTHM (owner, same day): A->B->C->D, one value, within 2px of each other.
     const gaps = m.tierGaps.gaps.map((g) => g.px);
     check(`${mode} ${vp}: the header tiers are one equal rhythm`,
-      gaps.length >= 2 && gaps.every((g) => g > 0) && Math.max(...gaps) - Math.min(...gaps) <= 2,
+      gaps.length >= 1 && gaps.every((g) => g > 0) && Math.max(...gaps) - Math.min(...gaps) <= 2,
       m.tierGaps.gaps.map((g) => `${g.pair}=${g.px}`).join(' '));
-    // EVERY shape but the landscape phone is ONE STACKED COLUMN, so the full rhythm the owner named
-    // (A->B->C->D) is measured there. In landscape the planet sits BESIDE the read-out, so the
-    // stacked rhythm is A->B->C. Since the desktop spread was deleted, the desktop sizes are stacked
-    // too — they used to be the exception and must no longer be.
-    const landscape = vp === '844x390';
-    check(`${mode} ${vp}: ${landscape ? 'the stacked' : 'all three'} tier gaps are measured`,
-      gaps.length === (landscape ? 2 : 3), m.tierGaps.gaps.map((g) => g.pair).join(','));
+    // Upright phones and tablets stack all four (A->B->C->D); where the board stands beside the words it is A->B->C.
+    check(`${mode} ${vp}: ${beside ? 'the stacked' : 'all three'} tier gaps are measured`,
+      // (a lost lesson has nothing to add under its score: one line fewer, and one gap)
+      gaps.length === (beside ? 2 : 3) - (m.tierGaps.order.includes('C') ? 0 : 1), m.tierGaps.gaps.map((g) => g.pair).join(','));
     check(`${mode} ${vp}: the rhythm is the declared token (12px, 10px on a short plate; times the big-screen factor)`,
       gaps.every((g) => Math.abs(g - (vp === '320x568' || vp === '360x640' || vp === '844x390' ? 10 : 12) * m.big) <= (m.big > 1 ? 1 : 0)),
       `${gaps.join(',')} at x${m.big}`);
-    // DESKTOP IS THE PHONE CARD, CENTRED (owner review, 2026-11-11). No two-page spread: the card is
-    // one phone-measured column, CENTRED, with the negative space the owner explicitly accepted on
-    // either side. Asserted on the boxes, not on the CSS text: a phone's measure (<= 440px), equal
-    // margins either side (<= 1px), and a column — never a grid with a second page.
-    if ((m.viewport?.w ?? 0) >= 760 && !landscape) {
-      check(`${mode} ${vp}: the card is a phone-measured column, not a spread`,
-        (m.column?.w ?? 0) <= Math.round(440 * m.big), `column ${m.column?.w}px at x${m.big}`);
-      check(`${mode} ${vp}: that column is CENTRED with equal air either side`,
-        Math.abs((m.column?.left ?? 0) - (m.column?.right ?? 1)) <= 1,
-        `air ${m.column?.left}px left / ${m.column?.right}px right`);
-      check(`${mode} ${vp}: the card is one column, never a grid`,
-        m.cardDisplay === 'flex' && m.cardDir === 'column', `${m.cardDisplay}/${m.cardDir}`);
-    }
-    // LANDSCAPE COMPOSITION (owner correction, 2026-11-11: "you lost 0 - 25 in the centre not on
-    // top"). The read-out centres in the band above the keys, and its middle sits on the planet's
-    // own middle band — measured, not eyeballed (~24px of tolerance).
-    if (landscape) {
-      // "In the space above the keys" is measured as AIR: the gap between the card's top edge and
-      // the read-out equals the gap between the read-out and the keys (a pinned-to-the-top read-out
-      // leaves ~140px of dead air under it and fails here).
-      const keysTop = Math.min(...m.buttons.map((b) => b.top));
-      const above = (m.summaryRect?.top ?? 0) - m.cardTop;
-      const below = keysTop - (m.summaryRect?.bottom ?? 0);
-      check(`${mode} ${vp}: the read-out centres in the band above the keys (equal air either side)`,
-        Math.abs(above - below) <= 14, `${above}px air above / ${below}px below · keys top ${keysTop}px`);
-      check(`${mode} ${vp}: the read-out and the planet sit on one horizontal band`,
-        Math.abs(m.centre?.delta ?? 999) <= 24, `delta ${m.centre?.delta}px (read-out ${m.centre?.summary}px, planet ${m.centre?.planet}px)`);
+    // THE BOARD BESIDE THE WORDS (owner, 2027-01-01: yes to two columns; it replaces the phone column of 2026-11-11):
+    // the plate centred on the screen, the board the larger half, and the words and keys one group centred on its middle.
+    if (beside) {
+      check(`${mode} ${vp}: the plate is centred with equal air either side`,
+        Math.abs((m.column?.left ?? 0) - (m.column?.right ?? 9)) <= 1, `air ${m.column?.left}px left / ${m.column?.right}px right`);
+      const top = m.summaryRect?.top ?? 0, foot = Math.max(...m.buttons.map((b) => b.top + b.h)), group = (top + foot) / 2, middle = m.centre?.planet ?? 0;
+      check(`${mode} ${vp}: the words and the keys are one group, centred on the board`, Math.abs(group - middle) <= 3, `group ${group}px, board ${middle}px`);
+      check(`${mode} ${vp}: no dead band between the words and the keys`, lead.top - (m.summaryRect?.bottom ?? 0) <= 32 * m.big, `${lead.top - (m.summaryRect?.bottom ?? 0)}px`);
+      check(`${mode} ${vp}: the board has the larger half`, (m.planet?.w ?? 0) > lead.w, `board ${m.planet?.w}px, keys ${lead.w}px`);
     }
     // THE PLANET IS THE HERO (owner, 2026-11-11): it takes the freed space on every shape, and the
     // four keys never leave an orphaned half slot.
@@ -646,9 +620,6 @@ const report = async (mode: string, vp: string, page: Page, errors: string[], ex
     planetHeights[vp] = m.planet?.h ?? 0;
     // The renderer belongs to the planet window only; the board window draws no canvas at all.
     check(`${mode} ${vp}: the ${m.window} window is up, and only the planet window mounts the renderer`, m.window === 'planet' ? m.canvas : !m.canvas, m.window);
-    // Row MEMBERSHIP by rendered position (the DOM order is deliberately not the visual order).
-    const row1 = m.buttons.filter((b) => b.rowIndex === 1).sort((a, b) => a.left - b.left).map((b) => b.id);
-    const row2 = m.buttons.filter((b) => b.rowIndex === 2).sort((a, b) => a.left - b.left).map((b) => b.id);
     // NO NEEDLESS SECOND LINE (0.9 polish, 2026-12-04): at 320px and on a landscape phone WATCH REPLAY
     // broke onto two lines although its words fit the key: its icon took the room. A label whose words
     // fit its key is one line, and nothing spills. EVERY KEY IS ONE LINE (owner, 2026-12-04): the
@@ -657,12 +628,9 @@ const report = async (mode: string, vp: string, page: Page, errors: string[], ex
     const needless = halfKeys.filter((b) => b.lines !== 1 || b.spills);
     check(`${mode} ${vp}: every key's label takes one line, and never spills`, needless.length === 0,
       needless.map((b) => `${b.id}: ${b.lines} lines, words ${b.words}px in ${b.inner}px${b.spills ? ', spills' : ''}`).join(' | '));
-    check(`${mode} ${vp}: four keys, two rows of two — RESULT | LEAD`,
-      JSON.stringify([row1, row2]) === JSON.stringify([['go-result', 'go-rematch'], ['go-replay', 'go-menu']]),
-      JSON.stringify([row1, row2]));
-    const halves = m.buttons.filter((b) => ['go-rematch', 'go-result', 'go-replay', 'go-menu'].includes(b.id));
-    const widths = new Set(halves.map((b) => b.w));
-    check(`${mode} ${vp}: the four keys are equal halves`, widths.size === 1 && [...widths][0]! >= 120 * m.big, [...widths].join(','));
+    check(`${mode} ${vp}: the two looks back are equal halves of the lead's row`,
+      !!result && !!replay && !!menu && Math.abs(result.w - replay.w) <= 1 && lead.w === menu.w && result.w >= 120 * m.big && replay.right === lead.right && result.left === lead.left,
+      m.buttons.map((b) => `${b.id} ${b.w}`).join(' '));
     check(`${mode} ${vp}: every key is the one 46px height (times the big-screen factor)`, m.buttons.every((b) => Math.abs(b.h - Math.round(46 * m.big)) <= (m.big > 1 ? 1 : 0)), m.buttons.map((b) => `${b.id}:${b.h}`).join(' '));
   }
   if (expectLead) check(`${mode} ${vp}: the leading button reads "${expectLead}"`, leadLabel === expectLead, leadLabel);
@@ -942,8 +910,7 @@ void seen;
 // THE PLANET GROWS WITH THE SCREEN (owner, 2026-11-11: "on a taller phone the player gets MORE
 // planet, not more padding"). Portrait phone heights are compared in the order they were measured;
 // the landscape phone has its own shape, so it is held to the same >= 50% share but not to this
-// order. The desktop sizes are the SAME centred column, so a taller desktop must give the planet
-// MORE room too — that is what proves it is the phone card and not a fixed spread.
+// order. A taller desktop never gives it less.
 const portrait = ['320x568', '360x640', '390x844'].filter((k) => planetHeights[k] !== undefined);
 check(
   'the planet window grows with the viewport height',
@@ -952,8 +919,8 @@ check(
 );
 const desk = ['1280x800', '1440x900', '1920x1080', '2560x1440'].filter((k) => planetHeights[k] !== undefined);
 check(
-  'a taller desktop gives the centred column MORE planet',
-  desk.length < 2 || desk.every((k, i) => i === 0 || planetHeights[k]! > planetHeights[desk[i - 1]!]!),
+  'a taller desktop never gives the board less',
+  desk.length < 2 || desk.every((k, i) => i === 0 || planetHeights[k]! >= planetHeights[desk[i - 1]!]!),
   desk.map((k) => `${k}:${planetHeights[k]}px`).join(' '),
 );
 console.log(`\n${failed === 0 ? 'ALL PASS' : `${failed} FAILED`} — shots in docs/screens/finish/`);

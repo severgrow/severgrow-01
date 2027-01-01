@@ -141,7 +141,8 @@ describe('the card is one screen: the result leads, the rest waits behind RESULT
     expect(mainSource).toMatch(/endgamePlanet\?\.freeze\(false\);/);
     // A classic card keeps its reason on the card; a planet card shows it in RESULT. The anatomy is
     // decided once, in the header block, because the header, the pane and the keys all read it.
-    expect(mainSource).toMatch(/const planetCard = ENDGAME_PLANET && !\(taughtEarly && taughtEarly\.level !== FINAL_LESSON\.level\);/);
+    // ONE CARD (owner, 2027-01-01: "Build all of it"): a lesson's win wears it too; only the locked futa04 line is classic.
+    expect(mainSource).toMatch(/const planetCard = ENDGAME_PLANET;/);
     expect(mainSource).toMatch(/go\.dataset\.anatomy = planetCard \? 'planet' : 'classic';/);
   });
 
@@ -158,16 +159,16 @@ describe('the card is one screen: the result leads, the rest waits behind RESULT
     expect(RESULT.less).toBe('Less');
   });
 
-  it('a lesson keeps its replay behind MORE; every other card shows it', () => {
-    expect(mainSource).toMatch(/setReplayAvailable\([^;]*, !!taughtEarly && !planetCard\);/);
+  it('a lesson of the locked line keeps its replay behind MORE; every other card shows it', () => {
+    expect(mainSource).toMatch(/setReplayAvailable\([^;]*, !!taught && taught\.level !== FINAL_LESSON\.level && !planetCard\);/);
     expect(goCard).not.toMatch(/id="go-replay"[^>]*data-go-extra/);
   });
 
-  it('the four keys are two rows of two, in the product\'s order', () => {
-    // Owner feedback (2026-11-11): half-width keys, 2x2, no full-width rows, no orphaned slot.
+  it('one order on every card: the next step alone, the two looks back together, the way out last', () => {
+    // Owner, 2027-01-01 ("Build all of it"); it replaces the two rows of two of 2026-11-11.
     const rows = [...goButtons.matchAll(/<div class="go-key-row">([\s\S]*?)<\/div>/g)].map((m) =>
       [...m[1]!.matchAll(/<button id="([^"]+)"/g)].map((b) => b[1]!));
-    expect(rows.slice(0, 2)).toEqual([['go-rematch', 'go-result'], ['go-replay', 'go-menu']]);
+    expect(rows).toEqual([['go-rematch'], ['go-result', 'go-replay'], ['go-menu']]);
     // Each row derives its columns from what is VISIBLE (the pause panel's own trick): one key fills
     // the row, two split it. No fixed template, and no `:has()` deciding a width.
     const css = styleSource();

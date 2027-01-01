@@ -1212,18 +1212,21 @@
         </div>
         <p id="go-break" class="muted small" data-go-extra hidden></p>
         <ul id="go-highlights" class="highlights" data-go-extra hidden></ul>
-        <!-- FOUR KEYS, TWO ROWS OF TWO (owner feedback, 2026-11-11). Each row is its own grid with
-             `grid-auto-flow: column; grid-auto-columns: 1fr` — the pause panel's own trick — so a row
+        <!-- ONE ORDER ON EVERY CARD (owner, 2027-01-01: "Build all of it", replacing the two rows of two of
+             2026-11-11): the next step alone on its row and lit, the two looks back beside each other, the way
+             out last. Each row is its own grid with `grid-auto-flow: column; grid-auto-columns: 1fr`, so a row
              with ONE key fills the width and a row with two splits it: no orphaned half key, ever. -->
         <div class="go-buttons">
           <div class="go-key-row">
             <button id="go-rematch" class="btn primary big" type="button">Play again</button>
-            <button id="go-result" class="btn ghost" type="button" hidden>Result</button>
           </div>
           <div class="go-key-row">
+            <button id="go-result" class="btn ghost" type="button" hidden>Result</button>
             <!-- The replay of the whole match (owner brief, 2026-10-25): one tap, every mode.
                  The icon is the game's own line icon (ui/icons.ts), never a generic glyph. -->
             <button id="go-replay" class="btn ghost go-replay" type="button" hidden><span class="i" data-icon="replay" aria-hidden="true"></span><span id="go-replay-label">Watch replay</span></button>
+          </div>
+          <div class="go-key-row">
             <button id="go-menu" class="btn link" type="button">Back to menu</button>
           </div>
           <!-- CLASSIC ONLY from here down: the old column's remaining ways out and extras. -->

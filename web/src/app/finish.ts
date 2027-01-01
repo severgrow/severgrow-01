@@ -963,10 +963,9 @@ export function mountFinish(app: FinishHooks) {
     // built level — read from the level data, never a hardcoded count, so a worker adding levels
     // needs no change here).
     const next = campaign && won && !tutorial && !replay ? nextCampaignLevel(campaign.number) : null;
-    // THE PLANET CARD (owner brief, 2026-11-11): decided here because the header, the pane and the
-    // keys all depend on it, and a lesson 1-9 card keeps the classic column.
-    const taughtEarly = lessonActive();
-    const planetCard = ENDGAME_PLANET && !(taughtEarly && taughtEarly.level !== FINAL_LESSON.level);
+    // ONE CARD (owner, 2027-01-01): every finish of the online game wears it, from the first win on.
+    // The locked futa04 line keeps the classic column.
+    const planetCard = ENDGAME_PLANET;
     // "See the board" belongs to the classic card alone: the planet card shows the final position in
     // RESULT instead (owner brief: Board left the key row).
     $('go-board').hidden = planetCard;
@@ -1079,7 +1078,7 @@ export function mountFinish(app: FinishHooks) {
     setGoExtra('go-cut', !!app.session?.biggestCut);
     // Every offline match — practice, campaign and a tutorial replay — can be watched back from its
     // own log in memory. There is no stored list offline (owner's decision, 2026-10-25).
-    setReplayAvailable(!!app.session && app.session.log.length > 0 && !app.blitzMatch, !!taughtEarly && !planetCard);
+    setReplayAvailable(!!app.session && app.session.log.length > 0 && !app.blitzMatch, !!taught && taught.level !== FINAL_LESSON.level && !planetCard);
     $('go-share').textContent = RESULT.share;
     // A real game of the course says how it ended and keeps its one tip, like every other match.
     const teaching = isTeaching(taught);
@@ -1096,6 +1095,8 @@ export function mountFinish(app: FinishHooks) {
     if (said) {
       $('go-sub').textContent = said;
       $('go-sub').hidden = false;
+      // one line under the score: what this win opened, or how near the next thing is
+      if (planetCard && learnedEl) learnedEl.hidden = true;
     }
     // THE DOUBLE HARVEST (surprise, 2026-10-29): this match's final position, stamped as one small
     // figure. (The one-line summary that sat beside it was removed, owner 2026-10-30.)
@@ -1107,10 +1108,6 @@ export function mountFinish(app: FinishHooks) {
     setGoExtra('go-stats', true);
     const highlights = gameHighlights(st.history ?? [], HUMAN);
     paintHighlightList($('go-highlights'), highlights);
-    // THE PLANET CARD (owner brief, 2026-11-11): every offline match from level 10 on, practice and
-    // duels show the living world and the four keys; lessons 1-9 (and the locked futa04 line) keep the
-    // classic card, which is why the anatomy is decided per card and not per build alone. `planetCard`
-    // and `go-board` are already settled above, in the header block.
     go.dataset.anatomy = planetCard ? 'planet' : 'classic';
     $('go-result').hidden = !planetCard;
     const reason = teaching ? '' : resultReason(r, HUMAN);
@@ -1132,7 +1129,9 @@ export function mountFinish(app: FinishHooks) {
     // The window belongs to the card's entrance (same rule as the online branch above): a later
     // re-render of an already-open card must not bump the finish card id, restart the decide timer
     // or re-consume a planet-run slot.
-    if (wasHidden) syncFinishWindow(planetCard, won, !!taught && taught.level === FINAL_LESSON.level && won, finishResult.harvest);
+    // (levels 1-9 pay nothing, so there is no balance to wait for and no tile to grow: their own board)
+    const lesson = !!taught && taught.level !== FINAL_LESSON.level;
+    if (wasHidden) syncFinishWindow(planetCard, won && !lesson, !!taught && taught.level === FINAL_LESSON.level && won, finishResult.harvest);
     // A fresh finish starts folded (see the online branch): the card shows the result and the ways
     // forward, and the details wait behind "More" — that is what keeps it on one phone screen.
     if (wasHidden) setGoExtrasOpen(false);
