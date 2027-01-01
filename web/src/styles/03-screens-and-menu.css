@@ -378,6 +378,15 @@ html.test-typography-v2 #menu #logo:has(> :is(svg, img)) {
 @media (max-width: 340px) {
   .menu-online-turns { gap: 4px; font-size: 0.8rem; }
 }
+/* PLAY's own two words for it, at the key's right end; PLAY stays in the middle (menu-key.ts paintPlayTurn). */
+#menu-play { position: relative; }
+#menu-play-turn {
+  position: absolute; right: 16px; top: 50%; translate: 0 -50%;
+  color: var(--c-gold, #e3b768); font-family: var(--font-ui); font-size: 0.66rem; font-weight: var(--w-ui-medium, 500);
+  line-height: 1; letter-spacing: 0.1em; text-transform: uppercase; white-space: nowrap;
+}
+#menu-play-turn[hidden] { display: none; }
+@media (max-width: 340px) { #menu-play-turn { right: 12px; font-size: 0.6rem; letter-spacing: 0.06em; } }
 /* ---------- THE CAMPAIGN'S SUGGESTION (owner, 2026-11-02) ----------
    "make slight glow cream around the play and level 1 so its suggestive". A soft cream halo around
    the two keys that lead to the campaign — PLAY and the LEVEL <n> entry — while lessons 1-10 are

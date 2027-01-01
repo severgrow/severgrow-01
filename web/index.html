@@ -277,8 +277,10 @@
                entries (LEVEL n / Play online / Practice match) are MOVED into #play-actions at boot,
                in the order PLAY_MENU_ENTRIES lists them. Its slight amber halo is a suggestion for a
                new player (owner, 2026-11-02), painted as a class from campaign progress. -->
-          <button id="menu-play" class="btn primary big" type="button" aria-label="Play" hidden>
+          <button id="menu-play" class="btn primary big" type="button" aria-label="Play" aria-describedby="menu-play-turn" hidden>
             <span id="menu-play-label">Play</span>
+            <!-- "Your move", while a match waits for this player (online/lobby/menu-key.ts). Empty and hidden otherwise. -->
+            <span id="menu-play-turn" hidden></span>
           </button>
           <!-- Continue (the saved game resume) sits right under the leader, as a quiet ghost. -->
           <button id="menu-continue" class="btn ghost big" type="button" aria-label="Continue" hidden>Continue</button>

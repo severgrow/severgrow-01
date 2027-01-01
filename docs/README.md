@@ -58,6 +58,7 @@ Read [`../AGENTS.md`](../AGENTS.md) first: the working rules. Then the doc for t
 | Doc | What it holds |
 | --- | --- |
 | [APPS.md](publish/APPS.md), [STORE-LISTING.md](publish/STORE-LISTING.md) | The iPhone and Android apps; what the stores ask for |
+| [PAYING-FOR-SKINS.md](publish/PAYING-FOR-SKINS.md) | The ways to take payment for the sold skins, with fees; the owner chooses |
 | [DEVICE-AND-QUALITY-CHECKS.md](publish/DEVICE-AND-QUALITY-CHECKS.md) | Checks still owed on real devices |
 | [CUSTOM-DOMAIN.md](publish/CUSTOM-DOMAIN.md), [REPO-PRIVATE.md](publish/REPO-PRIVATE.md) | Domain and repository settings |
 

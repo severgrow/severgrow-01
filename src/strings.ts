@@ -71,6 +71,8 @@ export const ONLINE = Object.freeze({
   playOnline: 'Play online',
   /** The Play online key's spoken name while matches wait (the visible words never change). */
   menuYourMoveName: (n: number) => `Play online. ${n} ${n === 1 ? 'match' : 'matches'} waiting for your move`,
+  /** On the menu's PLAY key, while one waits (owner's plan, 2027-01-01): true, and nothing more. */
+  menuYourMove: 'Your move',
   menuYourMoveTitle: (n: number) => `${n} ${n === 1 ? 'match waits' : 'matches wait'} for your move`,
   playOffline: 'Play offline',
   pageTitleBase: 'FUTASAKU',

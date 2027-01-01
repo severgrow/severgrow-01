@@ -50,5 +50,18 @@ export const createMenuOnlineKey = (menuOnline: HTMLButtonElement | null) => {
     if (menuOnline.getAttribute('aria-label') !== name) menuOnline.setAttribute('aria-label', name);
     const title = n > 0 ? ONLINE.menuYourMoveTitle(n) : '';
     if (menuOnline.title !== title) menuOnline.title = title;
+    paintPlayTurn(n > 0);
   };
+};
+
+/**
+ * THE SAME TRUTH ONE DOOR EARLIER (2027-01-01, docs/look/PLAN-2027-01.md I). PLAY ONLINE moved inside PLAY, and its marker
+ * went with it: the menu no longer said that a match waits. PLAY says it in two quiet words at its right end, from
+ * the same count. No number, no clock, no colour of alarm; it is gone with the move.
+ */
+const paintPlayTurn = (waits: boolean): void => {
+  const el = document.getElementById('menu-play-turn');
+  if (!el || el.hidden === !waits) return;
+  el.textContent = waits ? ONLINE.menuYourMove : '';
+  el.hidden = !waits;
 };
