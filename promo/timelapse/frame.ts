@@ -6,7 +6,7 @@ const FONTS = new URL('../../web/src/fonts/v2/', import.meta.url).pathname;
 /** The board never leaves this spot. `hex` = centre to corner of one hex, in video pixels. */
 export const STAGE = {
   tall: { w: 1080, h: 1920, x: 540, y: 1004, hex: 76, unit: { x: 0, y: 0, w: 1080, h: 336, pad: 46, top: 116 }, dot: 9, type: { label: 25, cap: 42, capW: 390, msg: 35 } },
-  wide: { w: 1920, h: 1080, x: 528, y: 540, hex: 75, unit: { x: 1050, y: 0, w: 870, h: 252, pad: 40, top: 36 }, dot: 7.5, type: { label: 21, cap: 33, capW: 320, msg: 28 } },
+  wide: { w: 1920, h: 1080, x: 541, y: 540, hex: 75, unit: { x: 1050, y: 0, w: 870, h: 252, pad: 40, top: 36 }, dot: 7.5, type: { label: 21, cap: 33, capW: 320, msg: 28 } },
 };
 export type StageName = keyof typeof STAGE;
 export type FrameSpec = { src?: string | null; fit?: { x: number; y: number; hex: number } | null; page?: { w: number; h: number }; day?: number; commit?: number; spin?: boolean;
@@ -49,6 +49,7 @@ export const css = () => `
 .msg i{display:inline-block;width:15px;height:28px;background:#ffd98a;vertical-align:-5px;margin-left:5px}
 .end{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:54px;background:radial-gradient(90% 60% at 50% 45%,#1a1e1e 0,#0c0e0e 60%,#070808 100%)}
 .end h1{font:800 132px/1 Besley;letter-spacing:.035em;color:#fff6df}.end p{font:500 54px/1.25 Besley;color:#d8d0ba;text-align:center}.end a{font:400 38px/1 Mono;color:#ffd98a}
+.end.wide h1{font-size:168px}.end.wide p{font-size:64px}.end.wide a{font-size:44px}
 .end hr{width:150px;height:3px;border:0;background:#4a4e4f}`;
 
 export const frame = (o: FrameSpec, stage: StageName = 'tall') => {
