@@ -61,6 +61,7 @@ Read [`../AGENTS.md`](../AGENTS.md) first: the working rules. Then the doc for t
 | [PAYING-FOR-SKINS.md](publish/PAYING-FOR-SKINS.md) | The ways to take payment for the sold skins, with fees; the owner chooses |
 | [DEVICE-AND-QUALITY-CHECKS.md](publish/DEVICE-AND-QUALITY-CHECKS.md) | Checks still owed on real devices |
 | [TEN-MINUTES-ON-A-PHONE.md](publish/TEN-MINUTES-ON-A-PHONE.md) | The short list for one iPhone and one Android phone |
+| [NEXT-RELEASE.md](publish/NEXT-RELEASE.md) | What the next live release holds, what was checked for it, the way back |
 | [WATCHING-NEWCOMERS.md](publish/WATCHING-NEWCOMERS.md) | How to watch five people play for the first time, and the record the game keeps on the phone |
 | [CUSTOM-DOMAIN.md](publish/CUSTOM-DOMAIN.md), [REPO-PRIVATE.md](publish/REPO-PRIVATE.md) | Domain and repository settings |
 
