@@ -19,6 +19,7 @@ import assert from 'node:assert/strict';
 import { chromium, webkit } from 'playwright-core';
 import type { Page } from 'playwright-core';
 import { dragFader } from './helpers/fader.js';
+import { lastWord } from './helpers/iphone-engine.js';
 import { servePreview, closePreview } from './helpers/preview-port.js';
 
 const ENGINE = process.env.PW_ENGINE === 'webkit' ? 'webkit' : 'chromium';
@@ -40,9 +41,10 @@ type Hook = { ready?: () => boolean; music: () => Stats };
 
 /** What a player has saved before the page opens (once per visit: a reload keeps what the page saved). */
 type Before = { musicDown?: boolean; soundOff?: boolean };
+let latest: Page | null = null;
 const open = async (path: string, before: Before = {}) => {
   const context = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, serviceWorkers: 'block' });
-  const page = await context.newPage();
+  const page = latest = await context.newPage();
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(String(e)));
   await page.addInitScript((b: Before) => {
@@ -316,6 +318,10 @@ try {
     await close();
   }
   console.log(`${checks} music checks passed (${ENGINE})`);
+} catch (e) {
+  // (the Linux build of the iPhone engine can lose a page's process: helpers/iphone-engine.ts then plays the suite once more)
+  if (ENGINE === 'webkit' && latest) console.log(`NOTE ${await lastWord(latest as Page)}`);
+  throw e;
 } finally {
   await browser.close();
   await closePreview(served.server);

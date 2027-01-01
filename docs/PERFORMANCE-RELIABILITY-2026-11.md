@@ -4459,3 +4459,7 @@ GitHub's second run passed those and stopped at three others, all green the time
   drift is taken off by the clock; a reading in time has the same limits as before.
 - `wander` played a match to its end and pressed RESULT for the first time, and called the win card under it a second window. Only the upper one answers and Tab stays in it, before
   this work as after it. It now counts the windows that answer a press, and the match's own tiles without the replay's.
+
+The third run passed all of those and stopped at two more. `desktop-input-ios` measured the window above the cockpit while the cockpit was still sliding down to make room for it (12 px
+to go; the window itself stood where it always does): it waits for both to rest now. `music-ios` lost its page to the engine (`ThreadedCompositor: segfault` in the machine's own log): it
+asks the page for its last word like the suites that play to a win, and is played once more only when the engine's process died.
