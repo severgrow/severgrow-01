@@ -257,8 +257,8 @@
   font-size: 0.78rem;
   letter-spacing: 0.1em;
 }
-/* The way out is a tonal key here, not an underlined word: it is one of the four. Its press and its
-   focus are tone and the shared ring, never a contour. */
+/* The way out is a key here, not an underlined word: it is one of the four, in their material
+   (polish-075.css). Its focus is the shared ring, never a contour. */
 #gameover[data-anatomy='planet'] .go-buttons .btn.link {
   min-height: 46px;
   padding: 0 8px;

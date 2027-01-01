@@ -1,7 +1,7 @@
 // The key under the corner mark (owner, 2026-12-31): sign in from the first screen a new device sees, or your name.
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { cornerPlace, cornerSays } from '../src/accounts/corner-key.js';
+import { cornerPlace, cornerSays, firstGameNow } from '../src/accounts/corner-key.js';
 import type { CornerFacts } from '../src/accounts/corner-key.js';
 import { MENU } from '../../src/strings.js';
 
@@ -20,6 +20,11 @@ describe('the key under the corner mark', () => {
     expect(cornerSays(facts({}))).toBeNull();
     expect(cornerSays(facts({ name: 'RYK' }))).toBeNull();
     expect(cornerSays(facts({ mark: false, play: true }))).toBeNull();
+  });
+  it('a hint or the bulb in a later match lights the same lamp, and that is not a first game', () => {
+    for (const level of [1, 2, 3]) expect(firstGameNow('mine', level)).toBe(true);
+    for (const level of [4, 7, 10, 50, null]) expect(firstGameNow('hint', level)).toBe(false);
+    expect(firstGameNow(undefined, 1)).toBe(false);
   });
   it('is never a dead key: none where the menu has none, none while a sign-in is on its way', () => {
     expect(cornerSays(facts({ key: false, play: true }))).toBeNull();

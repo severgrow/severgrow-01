@@ -1135,7 +1135,7 @@ const { syncAccountLevel, bootAccountLevel } = mountAccountLevel({
 });
 // SIGN IN, or the player's name, under the corner mark (accounts/corner-key.ts).
 const cornerKey = mountCornerKey({
-  on: newStartOnRoute(),
+  on: newStartOnRoute(), level: () => campaignLevel?.number ?? null,
   wonThisLevel: () => (campaignLevel?.number ?? Infinity) < unlockedThrough(campaignProgress),
   toPlay: () => { $('gm-main').click(); openPlayMenu(); },
 });

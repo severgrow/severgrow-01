@@ -4381,3 +4381,8 @@ third name now: a page "closed" under a suite while its browser runs on. Every s
 Two more on that commit, neither the page: `accounts-google` gave the whole trip to Google and the page's start 3 seconds on a slow machine (15 now; the token is
 held until the label has been seen, so nothing is missed), and `desktop-input` read a key's 90 ms warm-up by the clock while the page had hardly drawn a
 frame (it counts frames now, sixty at most, and says how many it took).
+
+On the same version one sound reading failed on one of GitHub's two runs (`offline-finish-ios`, "and coming back brings it
+back": on, 0.0008 against a bar of 0.002). It listened once, 2.5 s after the return, and the music without drums has rests.
+It now listens until it hears the music, for at most 8 s; the bar is the same. `wander` also reloaded twice in a row, so the
+second reload cut off the first page's parts ("Importing a module script failed"): it reloads once.

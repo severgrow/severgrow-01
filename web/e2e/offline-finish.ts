@@ -168,7 +168,9 @@ try {
       return { asleep: a.context.state === 'suspended', before: top(d.length - 16384, d.length - 8192), last: top(d.length - 256, d.length) };
     });
     check('leaving the game: the music plays until then, and has faded to nothing when the engine stops', loud && cut.asleep && cut.before > 0.002 && cut.last < cut.before * 0.05, cut);
-    const back = await p.evaluate(async () => { delete (document as any).hidden; delete (document as any).visibilityState; document.dispatchEvent(new Event('visibilitychange')); await new Promise((r) => setTimeout(r, 2500)); return true; }).then(() => heard(p));
+    await p.evaluate(() => { delete (document as any).hidden; delete (document as any).visibilityState; document.dispatchEvent(new Event('visibilitychange')); });
+    // the music has rests: it is listened to until it is heard, not at one instant
+    let back = await heard(p); for (let i = 0; i < 16 && !(back.on && back.loud > 0.002); i++) { await p.waitForTimeout(500); back = await heard(p); }
     check('and coming back brings it back', back.on && back.loud > 0.002, back);
     check('[a loss, no connection] no page errors', errors.length === 0, errors);
     await context.close();

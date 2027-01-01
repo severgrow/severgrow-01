@@ -17,6 +17,9 @@ html.v075 { --lk-warm: inset 0 0 0 999px rgba(var(--lk-light), .07); }
     .world-chat-send, .world-chat-mod button):hover:not(:disabled, [aria-disabled='true'], [data-pressed='true'], .on) {
     --matte-key-shadow: var(--lk-raise-2), var(--lk-warm);
   }
+  html.v075 #gameover[data-anatomy='planet'] .go-buttons .btn.link:hover:not(:disabled, [data-pressed='true']) {
+    --matte-key-shadow: var(--lk-raise-2), var(--lk-warm);
+  }
   /* Icon keys (the header, the cockpit, a window's close and back): the glyph comes up to ivory. */
   html.v075 :is(.icon-only, .hand-slot, .gm-tool):hover:not(:disabled, [aria-disabled='true']) {
     color: var(--control-ivory, #f5edda);

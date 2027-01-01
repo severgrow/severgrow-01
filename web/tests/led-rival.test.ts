@@ -52,4 +52,12 @@ describe('which voice a moment gets', () => {
     // neutral (online, levels 1-9): the result stays a plain fact, as before
     expect(displayEventForPlay(s, over(s, 0), [], 0)?.flavour).toBeUndefined();
   });
+
+  it('a lead is news only once somebody has three points: the first tile of a game is who went first', () => {
+    const s = newGame(3), plain = Object.keys(s.terrain).filter((k) => s.terrain[k as keyof State['terrain']] !== 'rich' && !s.board[k as keyof State['board']]);
+    const held = (n: number, owner: 0 | 1): State => ({ ...s, board: { ...s.board,
+      ...Object.fromEntries(plain.slice(0, n).map((k) => [k, { owner, strength: 2, root: false }])) } as State['board'] });
+    expect(displayEventForPlay(held(0, 1), held(1, 1), [], 0)?.message).toBeUndefined();
+    expect(displayEventForPlay(held(2, 1), held(3, 1), [], 0)?.message).toBe('OPP LEADS');
+  });
 });

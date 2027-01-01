@@ -9,6 +9,7 @@
 // It listens to attributes that change with a screen, and does nothing at rest.
 import './corner-key.css';
 import { MENU, PROFILE } from '../../../src/strings.js';
+import { COURSE_GAMES } from '../lessons/course.js';
 import { signedInNickname } from './menu-key.js';
 
 export type CornerFacts = {
@@ -22,6 +23,10 @@ export const cornerSays = (f: CornerFacts): string | null => {
   return f.firstGame && !f.name ? MENU.login : null;
 };
 
+/** A new player's first game is being played. The same light (`html[data-first]`) also carries hints and the bulb's
+ *  answers in every other match: on its own it says nothing about which game this is. */
+export const firstGameNow = (light: string | undefined, level: number | null): boolean => light !== undefined && level !== null && level <= COURSE_GAMES;
+
 type Box = { left: number; right: number; top: number; bottom: number };
 /** Under the mark on a phone held upright; beside it, on its own line, where the header is wide or the screen is low. */
 export const cornerPlace = (screen: { w: number; h: number }, mark: Box): { beside: boolean; right: number; top: number; height: number; width: number } => {
@@ -33,6 +38,8 @@ export const cornerPlace = (screen: { w: number; h: number }, mark: Box): { besi
 
 export type CornerHooks = {
   on: boolean;
+  /** The campaign level being played, or null. */
+  level: () => number | null;
   /** The account has already won the level being played. */
   wonThisLevel: () => boolean;
   /** Leave the first game for PLAY. */
@@ -58,7 +65,7 @@ export function mountCornerKey(h: CornerHooks) {
     key.style.setProperty('--corner-mark', `${Math.round(mark.width)}px`);
   };
   const sync = (): void => {
-    const name = signedInNickname(), firstGame = root.dataset.first !== undefined;
+    const name = signedInNickname(), firstGame = firstGameNow(root.dataset.first, h.level());
     const says = cornerSays({ mark: root.classList.contains('brand-mark'), play: !(play.hidden as boolean) && play.dataset.ixState !== 'closing', firstGame, key: !menuKey.hidden, busy: menuKey.hasAttribute('aria-busy'), name });
     if (!firstGame) asked = false;
     key.hidden = says === null;
@@ -73,7 +80,7 @@ export function mountCornerKey(h: CornerHooks) {
   watch.observe(play, { attributes: true, attributeFilter: ['hidden', 'data-ix-state'] });
   watch.observe(menuKey, { attributes: true, attributeFilter: ['hidden', 'aria-busy', 'aria-label'] });
   window.addEventListener('resize', () => requestAnimationFrame(place));
-  key.addEventListener('click', () => { asked = root.dataset.first !== undefined; menuKey.click(); });
+  key.addEventListener('click', () => { asked = firstGameNow(root.dataset.first, h.level()); menuKey.click(); });
   sync();
   return {
     /** The account's own levels have arrived: a first game they had already won lets them go. */

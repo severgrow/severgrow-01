@@ -87,6 +87,16 @@ html.v075 :is(.btn:not(.link), .difficulty-tile, .campaign-tile, .world-invitati
   .world-chat-send, .world-chat-mod button)[data-pressed='true'] {
   box-shadow: var(--lk-pressed) !important;
 }
+/* On the Planet's result card the way out is one of the four keys, so it is made of what they are made of.
+   (Its own rule: an id inside the lists above would raise every key in them.) */
+html.v075 #gameover[data-anatomy='planet'] .go-buttons .btn.link {
+  --press-drop: 1px; --press-depth: 1;
+  /* the sheen wraps in the last pixel, as it does on the other keys: their fine lower edge, with no border */
+  background: var(--matte-key) !important; background-size: 100% calc(100% - 1px) !important; border: 0 !important;
+  box-shadow: var(--matte-key-shadow) !important;
+  -webkit-backdrop-filter: var(--dark-glass-blur) !important; backdrop-filter: var(--dark-glass-blur) !important;
+}
+html.v075 #gameover[data-anatomy='planet'] .go-buttons .btn.link[data-pressed='true'] { box-shadow: var(--lk-pressed) !important; }
 html.v075 .campaign-tile[data-state='current'] * { color: inherit; }
 /* Compact actions keep their scale, with the same material and quiet ivory engraving. */
 html.v075 :is(.world-invitation-card button,.world-chat-send,.world-chat-mod button) {

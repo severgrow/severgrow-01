@@ -63,7 +63,9 @@ export function displayEventForPlay(before: State, after: State, steps: readonly
   if (cutTheirs>=3) return make('cut',`CUT ${cutTheirs}`,88,1050,'green',
     {flavour:as('cut-theirs'),accent:'cut',...bite(cutTheirs,false)});
 
-  const wasLead = Math.sign(a.score-a.opponentScore), nowLead = Math.sign(b.score-b.opponentScore);
+  // Until somebody has three points nobody leads: one tile is only who went first (a new player is not "behind").
+  const lead = (v: { score: number; opponentScore: number }) => Math.max(v.score,v.opponentScore)<3 ? 0 : Math.sign(v.score-v.opponentScore);
+  const wasLead = lead(a), nowLead = lead(b);
   const comeback = a.score<=a.opponentScore-4 && b.score>=b.opponentScore && b.score>a.score;
   if (comeback) return make('comeback',`+${b.score-a.score}`,85,1050,'green',{flavour:as('comeback')});
   if (bloom && bloom.player===human && myTiles>=2) return make('bloom',`+${myTiles}`,80,1000,'green',
