@@ -347,7 +347,8 @@ try {
     const label = `${size.w}x${size.h}${size.large ? ' large text' : ''}`;
     const { context, page } = await device({ w: size.w, h: size.h, largeText: size.large, dpr: size.dpr, signedIn: true });
     const name = ((await page.locator('#menu-login').textContent()) ?? '').trim();
-    check(`${label}: the left key shows the player's name`, name.startsWith('Ann #') && name.length > 5, name);
+    // The name alone: its code (Ann #2K7QP) stays in Settings (2027-01-01).
+    check(`${label}: the left key shows the player's name`, name === 'Ann', name);
     const aria = (await page.locator('#menu-login').getAttribute('aria-label')) ?? '';
     check(`${label}: the key names the profile it opens`, aria === PROFILE.open(name), aria);
 
