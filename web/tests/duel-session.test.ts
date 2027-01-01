@@ -375,7 +375,7 @@ describe('the one line under the score of a duel', () => {
     expect(finishSub('Moss', 'deck_exhaustion', true)).toBe('vs Moss');
     expect(finishSub(null, 'strangle', false)).toBe('Online duel');
     expect(finishSub('Moss', 'resigned', true)).toBe('Moss resigned');
-    expect(finishSub(null, 'resigned', true)).toBe('The opponent resigned');
+    expect(finishSub(null, 'resigned', true)).toBe('Your opponent resigned');
     expect(finishSub('Moss', 'timeout', true)).toBe('Moss ran out of time');
     expect(finishSub('Moss', 'resigned', false)).toBe('You resigned');
     expect(finishSub('Moss', 'timeout', false)).toBe('You ran out of time');
