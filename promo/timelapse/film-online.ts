@@ -31,12 +31,12 @@ const film = async (seat: number, id: string) => {
   const seen = (sel: string) => `(() => { const e = document.querySelector('${sel}'); return e && !e.hidden && e.getClientRects().length > 0; })()`;
   await s.run(60, 25); await s.until(seen('#menu-online')); await s.eval(`document.getElementById('menu-online').click()`); await s.until(seen('#online-hub'));
   await s.run(20, 20); await s.eval(`document.getElementById('online-first-ok')?.click()`);
-  await s.until(`document.querySelector('#online-matches li[data-match-id]')`, 500).catch(async (e) => { await s.shot(`${work}/t/online-fail.png`); console.log(s.errors, s.refused, await s.eval(`JSON.stringify(Object.entries(localStorage)).slice(0, 900)`)); throw e; });
+  await s.until(`document.querySelector('#online-matches li[data-match-id]')`, 2500).catch(async (e) => { await s.shot(`${work}/t/online-fail.png`); console.log(s.errors, s.refused, await s.eval(`JSON.stringify(Object.entries(localStorage)).slice(0, 900)`)); throw e; });
   await s.until(`document.querySelector('#online-matches li[data-match-id="${match.matchId}"]')`); await s.eval(`document.querySelector('#online-matches li[data-match-id="${match.matchId}"]').click()`);
   await s.until(seen('#duel-hud'));
-  const dir = `${work}/cap/${stageName}-${mode}/${id}`; rmSync(dir, { recursive: true, force: true }); mkdirSync(dir, { recursive: true });
+  const dir = `${work}/cap/${stageName}-${process.env.TAKE ?? mode}/${id}`; rmSync(dir, { recursive: true, force: true }); mkdirSync(dir, { recursive: true });
   // the other player's turn plays back on this phone, as it does for everybody: film from its first move
-  const skip = full ? 130 : 0, frames = full ? 170 : 330; await s.run(skip, 3);
+  const skip = full ? 130 : 0, frames = full ? 360 : 330; await s.run(skip, 3);
   const places: unknown[] = []; let first: any = null;
   for (let f = 0; f < frames; f++) if (full || f % 15 === 0) { await s.shot(`${dir}/${String(f).padStart(4, '0')}.png`); places.push(await s.eval(MEASURE)); first ??= places[0]; } else await s.run(1, 2);
   writeFileSync(`${dir}/place.json`, JSON.stringify({ w: wide ? 1280 : 430, h: wide ? 720 : 860, k, places })); console.log(id, 'seat', seat, JSON.stringify(first), s.errors[0] ?? '');

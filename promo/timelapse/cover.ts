@@ -5,7 +5,7 @@ import { chromium } from 'playwright-core';
 import { css, led, STAGE, type StageName } from './frame.js';
 const [work = '', name = 'tall', out = ''] = process.argv.slice(2), S = STAGE[name as StageName], tall = name === 'tall';
 const pic = (what: string) => { const p = `${work}/t/cover-${name}-${what.replace(/\W/g, '-')}.png`; execFileSync('python3', [new URL('./comp.py', import.meta.url).pathname, work, name, p.replace('.png', ''), `clean:${what}`]); return `data:image/png;base64,${readFileSync(`${p.replace('.png', '')}/clean.png`).toString('base64')}`; };
-const [then, now] = [pic('still:d01-mycelium:0'), pic('22-now:92')];
+const [then, now] = [pic('still:d01-mycelium:0'), pic('22-now:129')];
 const plate = (day: string, side: string) => `<div class="plate ${side}"><b>DAY</b><span class="win">${led(day, tall ? 15 : 11)}</span></div>`;
 const html = `<style>${css()}
   body{background:#0b0d0d;width:${S.w}px;height:${S.h}px;overflow:hidden;position:relative} .half{position:absolute;inset:0;width:${S.w}px;height:${S.h}px;background-size:100% 100%}

@@ -5,8 +5,8 @@ const FONTS = new URL('../../web/src/fonts/v2/', import.meta.url).pathname;
 
 /** The board never leaves this spot. `hex` = centre to corner of one hex, in video pixels. */
 export const STAGE = {
-  tall: { w: 1080, h: 1920, x: 540, y: 1004, hex: 76, unit: { x: 0, y: 0, w: 1080, h: 336, pad: 46, top: 116 }, dot: 9, type: { label: 25, cap: 42, capW: 390, msg: 35 } },
-  wide: { w: 1920, h: 1080, x: 541, y: 540, hex: 75, unit: { x: 1050, y: 0, w: 870, h: 252, pad: 40, top: 36 }, dot: 7.5, type: { label: 21, cap: 33, capW: 320, msg: 28 } },
+  tall: { w: 1080, h: 1920, x: 540, y: 1004, hex: 76, unit: { x: 0, y: 0, w: 1080, h: 336, pad: 46, top: 176 }, dot: 9.5, type: { label: 25, cap: 52, capW: 430, msg: 35 } },
+  wide: { w: 1920, h: 1080, x: 541, y: 540, hex: 75, unit: { x: 1050, y: 0, w: 870, h: 216, pad: 44, top: 62 }, dot: 8, type: { label: 21, cap: 42, capW: 360, msg: 28 } },
 };
 export type StageName = keyof typeof STAGE;
 export type FrameSpec = { src?: string | null; fit?: { x: number; y: number; hex: number } | null; page?: { w: number; h: number }; day?: number; commit?: number; spin?: boolean;

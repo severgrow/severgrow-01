@@ -40,7 +40,7 @@ export const camera = async (k = 1) => {
   return browser;
 };
 export type SceneOpen = { dir?: string; origin?: string; route?: string; query?: string; w: number; h: number; k: number; touch?: boolean; finger?: boolean; save?: { key: string; value: unknown } | null; store?: Record<string, string>; epoch?: string;
-  init?: string; world?: string | null; fail?: RegExp };
+  init?: string; world?: string | null; fail?: RegExp; /** the strip a phone keeps free for its camera and clock */ notch?: number };
 const PREFIXES = ['', 'test:', 'test2:', 'main2:', 'futa03:', 'futa04:', 'futa05:', 'futa05-test:'];
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
@@ -64,6 +64,7 @@ export const openScene = async (browser: any, o: SceneOpen) => {
   });
   await send('Page.enable'); await send('Runtime.enable'); await send('Fetch.enable', { patterns: [{ urlPattern: '*' }] });
   await send('Emulation.setDeviceMetricsOverride', { width: o.w, height: o.h, deviceScaleFactor: 0, mobile: o.touch ?? true });
+  if (o.notch) await send('Emulation.setSafeAreaInsetsOverride', { insets: { top: o.notch, topMax: o.notch } });
   if (o.finger || (o.touch ?? true)) await send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 1 });
   const add = (source: string) => send('Page.addScriptToEvaluateOnNewDocument', { source });
   await add(CLOCK.replace('__EPOCH__', String(Date.parse(o.epoch ?? '2026-12-31T12:00:00Z'))));

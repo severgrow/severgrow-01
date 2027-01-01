@@ -1,30 +1,37 @@
-"""The sound list: the exact time of every cut and big moment, from the same clock that made the film.   cues.py > list.txt"""
-from timeline import PLAN, SHOT, beat, stack
-CUT, HIT, SOFT = 'CUT ', 'HIT ', '    '
-NAME = {'1': "Film starts on today's game", '2': 'FREEZE. Counter panel slides down', '3': 'Cut to black. Day 1, commit 1', '4': 'First board (Mycelium)', '5': 'Severgrow, white page', '6': 'Moss against fire', '7': 'Drawing a line with a finger',
-        '8': 'First tree and volcano', '9': 'The board turns', '10': 'Bug: page with no styling', '11': 'The painted lava look', '12': 'Bug: nine numbers on every stone', '13': 'Bug: the planet is an egg', '14': 'It becomes FUTASAKU',
-        '15': 'Fruit becomes Bomb', '16': 'The LED machine look', '17': 'Online: first player', '18': 'Campaign level 50', '19': 'The planet', '20': 'Moss tree vs lava volcano', '21': 'Rapid stack begins', '22': 'NOW. Counters vanish', '25': 'End card. FUTASAKU appears'}
-# moments inside a shot: (shot, film pictures after the cut, kind, what)
-IN = [('1', 21, HIT, 'Big hit: the lava network is cut'), ('1', 33, SOFT, 'Second knock'), ('1', 40, SOFT, 'Lava tiles burn away one after another, until 1.08'), ('2', 16, SOFT, 'Counters start spinning back'), ('2', 66, HIT, 'Counters stop on day 1, commit 1'),
-      ('3', 6, SOFT, 'Typing starts'), ('3', 80, SOFT, 'Typing ends'), ('5', 37, SOFT, 'A move is picked'), ('5', 75, HIT, 'Move played, tiles change'),
-      ('6', 8, SOFT, 'Button: spots light up'), ('6', 36, SOFT, 'Spot chosen'), ('6', 66, SOFT, 'Move confirmed'), ('6', 74, HIT, 'Tiles land'), ('6', 113, HIT, '"Cut off 4!": fire tiles go out'),
-      ('7', 14, SOFT, 'Finger starts drawing the line'), ('7', 76, SOFT, 'Finger lets go'), ('7', 112, SOFT, 'Line confirmed, tiles grow'), ('8', 28, SOFT, 'Move played, tiles land'), ('8', 60, HIT, 'Cut: shockwave, 3 tiles cut off'),
-      ('9', 9, SOFT, 'Board starts to turn'), ('9', 39, SOFT, 'Board stops turning'), ('9', 74, HIT, 'Tiles land'), ('9', 115, HIT, 'Cut: shockwave, 5 tiles cut off'), ('11', 30, SOFT, 'Bomb lands on the lava'), ('11', 47, HIT, 'Explosion, lava goes dark'),
-      ('14', 64, SOFT, 'Move played'), ('14', 78, SOFT, 'Tile lands, +1'), ('14', 110, HIT, 'Cut: 4 tiles cut off'), ('15', 10, SOFT, 'Bomb thrown'), ('15', 37, HIT, 'Bomb goes off'), ('15', 62, SOFT, '4 tiles cut off'),
-      ('16', 19, SOFT, 'Tiles land one by one'), ('16', 59, HIT, 'Cut: shockwave'), ('17', 75, CUT, 'Online: second player'), ('18', 37, CUT, 'Campaign level 60'), ('18', 75, CUT, 'Campaign level 70'), ('20', 11, HIT, 'Hit: lava network cut'), ('20', 38, SOFT, 'Lava tiles burn away'),
-      ('22', 39, SOFT, 'Last move is played'), ('22', 46, SOFT, 'Moss tile 1 lands'), ('22', 65, SOFT, 'Moss tile 2 lands'), ('22', 83, SOFT, 'Moss tile 3 lands'), ('22', 112, HIT, 'THE CUT: biggest hit of the film'), ('22', 125, SOFT, 'Second knock'), ('22', 137, SOFT, 'Lava tiles burn away, until 44.95'),
-      ('22', 188, HIT, 'WIN: the board dims'), ('22', 240, SOFT, 'The volcano goes out'), ('25', 12, SOFT, 'Line draws in'), ('25', 20, SOFT, '"Small board. Big decisions."'), ('25', 37, SOFT, 'futasaku.com')]
+"""The sound list: the exact time of every change and big moment, from the same clock that made the film.   cues.py > list.txt"""
+from timeline import BACK_FROM, BEATS, COUNTS, FRAMES, PANEL_IN, PANEL_OUT, PLAN, TURN, beat, rewind
+MELT, HIT, SOFT = 'MELT', 'HIT ', '    '
+NAME = {'hook': "Film starts on today's game", 'first': 'Day 1: the first board. Caption "First board."', 'fire': 'Day 2: moss against fire', 'turn': 'Day 4: first tree and volcano', 'bare': 'Day 5 bug: page with no styling. Caption "Oops."',
+        'name': 'Day 6: caption "It becomes FUTASAKU."', 'led': 'Day 8: the LED display', 'paint': 'Day 11: the painted lava look', 'online': 'Day 14: caption "Online."', 'planet': 'Day 35: the planet', 'egg': 'Day 35 bug: the planet is an egg. Caption "Oops again."',
+        'forest': 'Day 45: moss tree against lava volcano', 'later': 'Counters start racing to today (day 55)', 'later2': 'Day 83', 'now': "Today's game", 'end': 'End card: FUTASAKU'}
+# moments inside a shot: (shot, film pictures after its beat, kind, what)
+IN = [('hook', 35, HIT, 'Big hit: the lava network is cut'), ('hook', 47, SOFT, 'Second knock'), ('hook', 54, SOFT, 'Lava tiles burn away one after another'),
+      ('first', 70, SOFT, 'A move is picked'), ('first', 140, HIT, 'Move played, purple tiles cut off'), ('fire', 84, SOFT, 'Move confirmed'), ('fire', 131, HIT, 'Cut: fire tiles go out'),
+      ('turn', 194, SOFT, 'Tiles land'), ('turn', 235, HIT, 'Cut: 5 tiles cut off'), ('name', 126, SOFT, 'Tile lands'), ('name', 158, HIT, 'Cut: 4 tiles cut off'), ('led', 80, SOFT, 'Tiles land one by one'), ('led', 120, HIT, 'Cut'),
+      ('paint', 95, SOFT, 'Bomb lands on the lava'), ('paint', 112, HIT, 'Explosion, lava goes dark'), ('forest', 69, HIT, 'Cut: shockwave'), ('forest', 82, SOFT, 'Second knock'), ('forest', 96, SOFT, 'Lava tiles burn away'),
+      ('now', 181, SOFT, 'The last move is played'), ('now', 197, SOFT, 'Moss tile 1 lands'), ('now', 216, SOFT, 'Moss tile 2 lands'), ('now', 234, SOFT, 'Moss tile 3 lands'), ('now', 263, HIT, 'THE CUT: biggest hit of the film'), ('now', 276, SOFT, 'Second knock'), ('now', 288, SOFT, 'Lava tiles burn away'),
+      ('now', 339, SOFT, 'The board dims, the game is over'), ('now', 391, SOFT, 'The volcano goes out'), ('now', 470, HIT, 'The display says WIN'), ('now', 480, SOFT, 'Moss grows over the whole screen (full about 1 s later): one long rising sound')]
 def lines():
-    at = {n: beat(b) for n, b, _ in PLAN}; out = [(at[n], CUT, NAME[n]) for n in at] + [(at[n] + f, kind, what) for n, f, kind, what in IN]
-    pile = stack(); out += [(pile[2][0], HIT, 'Stack speeds up: 1/16 notes (14 pictures)'), (pile[16][0], HIT, 'Stack speeds up again: 1/32 notes (20 pictures)'), (pile[36][0], HIT, 'Stack stops on today. Counters land on day 92, commit 2717')]
-    return sorted(out, key=lambda x: (x[0], x[1] != CUT)), pile
+    at = {n: beat(b) for n, b, *_ in PLAN}; out = [(at[n], MELT if at[n] else '    ', NAME[n]) for n in at] + [(at[n] + f, kind, what) for n, f, kind, what in IN]
+    out += [(PANEL_IN, SOFT, 'Counter panel starts sliding in (lands 0.55 s later)'), (beat(BACK_FROM), HIT, 'REWIND starts: one soft tick per step'), (PANEL_OUT, SOFT, 'Counter panel slides away (gone 0.65 s later)'), (at['turn'] + TURN[0], SOFT, 'Board starts to turn'), (at['turn'] + TURN[1], SOFT, 'Board stops turning'),
+            (beat(82), HIT, 'Counters land on day 92, commit 2717'), (at['end'] + 26, SOFT, 'Line draws in'), (at['end'] + 40, SOFT, '"Small board. Big decisions."'), (at['end'] + 74, SOFT, 'futasaku.com')]
+    return sorted(out, key=lambda x: (x[0], x[1] != MELT))
 if __name__ == '__main__':
-    out, pile = lines()
-    print('FUTASAKU TIME-LAPSE: SOUND LIST\n\nBoth videos use the same times. Length 50.000 s, 60 pictures a second.\nTempo 96 BPM: one beat = 0.625 s, one bar = 2.5 s, first beat at 0.000.\nCUT = the picture changes. HIT = put a strong sound here. No label = a small sound.\n')
-    print('  TIME   PICTURE  BEAT\n  (sec)   number   no.')
+    print(f'''FUTASAKU TIME-LAPSE: SOUND LIST
+
+Both videos use the same times. Length {FRAMES / 60:.3f} s, 60 pictures a second.
+Tempo 96 BPM: one beat = 0.625 s, one bar = 2.5 s, first beat at 0.000. {BEATS // 4} bars.
+
+MELT = one version melts into the next. The time is the middle of the melt and always sits on a beat.
+       It starts about 0.35 s earlier and ends 0.35 s later, so use a soft swell, not a hard hit.
+HIT  = put a strong sound here.   No label = a small sound.
+
+  TIME   PICTURE  BEAT
+  (sec)   number   no.''')
     bar = None
-    for f, kind, what in out:
+    for f, kind, what in lines():
         if int(f / 150 + .01) != bar: bar = int(f / 150 + .01); print(f'\n  --- bar {bar + 1} ---')
         b = f / 37.5; near = round(b * 4) / 4; print(f'{f / 60:7.3f}   {f:5d}  {near + 1 if abs(b - near) < .03 else b + 1:6.2f}   {kind} {what}')
-    print('\n\nEVERY CUT IN THE RAPID STACK (37 versions)\n'); [print(f'{f / 60:7.3f}   {f:5d}   day {d:2d}, commit {c}') for f, d, c in [(f, *__import__("timeline").COUNTS[n]) for f, n in pile]]
-    print('\nThe online shot (31.250 to 33.133) is a real two-player match, filmed once for each video,\nso its small tile sounds differ. Use one soft sound per cut there.')
+    print('\n\nEVERY STEP OF THE REWIND\n'); [print(f'{f / 60:7.3f}   {f:5d}   day {COUNTS[n][0]:2d}') for f, n in rewind()]
+    print(f'{beat(12) / 60:7.3f}   {beat(12):5d}   day  1, the first board')
+    print('\nThe online shot is a real two-player match, filmed once for each video, so its small tile\nsounds differ between the two. Use one soft sound there.')
