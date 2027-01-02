@@ -4557,3 +4557,10 @@ Seen beside it, on the new working machine only: `light-fit` reads 1.1 to 1.6 px
 
 `ranked`, "it asks every three seconds (4)" (CI 165101571145): the check, not the page. Its 3.5 s of waiting took GitHub's machine 7.7 s by its own log; four asks fit in that. It now reads the time between two asks
 (never under 2.5 s) and allows as many as the time that really passed.
+
+**Two reds on GitHub for the inbox (d9040eb4).** `planet-matte` was right: THE PLANET's letters had been made smaller beside a running clock, and the
+menu's keys share one lettering. A narrow phone (400 px and less) now shows the clock's hours alone and the label keeps its size; the check measures the
+room between them from 320 to 412 px (23 to 49 px). `wander`, walk 2 (Close, Settings, Escape, turn, Back): "after Back the game never got ready". Not
+reproduced: the same walk passes three times here, and that ending 21 times of 21 at eight times slower (the browser leaves in 0.8 to 1.7 s). The likely
+cause, not proven, is a browser that left after the walker had stopped waiting: it now writes down where the page is, and opens the game once more only if the
+browser had really left.

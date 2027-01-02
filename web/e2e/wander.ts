@@ -186,7 +186,13 @@ const walk = async (seed: number) => {
       // A Close just before it takes a step back too, so where the browser ends up is asked, not guessed from the page's events.
       await p.evaluate(() => history.back()).catch(() => undefined);
       if (await p.waitForURL('about:blank', { timeout: 5000 }).then(() => true, () => false)) await p.goto(f.origin + route);
-      if (!await up()) say('after Back the game never got ready'); }
+      if (!await up()) {
+        // (a browser that left later than that is the walker's own Back again: open the game once more)
+        const where = p.url(), late = where === 'about:blank';
+        console.log('      after Back:', where.slice(-40), await p.evaluate(`JSON.stringify({ doc: document.readyState, game: typeof window.__severgrow, at: Math.round(performance.now()), steps: history.length })`).catch((e) => String(e).slice(0, 120)));
+        if (late) { log.push('(left late)'); await p.goto(f.origin + route); }
+        if (!late || !await up()) say('after Back the game never got ready');
+      } }
     else if (roll < 0.47) { log.push('reload'); // (Linux's WebKit now and then loses its graphics thread while a page closes: SkiaGPUWorker, not the game)
       if (await p.reload().then(() => false, (e) => /crash/i.test(String(e)))) { log.push('(engine lost)'); trouble.length = 0; break; }
       if (!await up()) { say('after a reload the game never got ready');

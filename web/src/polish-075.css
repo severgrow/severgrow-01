@@ -57,9 +57,13 @@ html.v075 #levels .level-grid button.difficulty-tile:not(.link) {
   letter-spacing: .14em !important;
 }
 html.v075 #menu .menu-territory-label { font-size: inherit !important; letter-spacing: inherit !important; }
-/* On small phones a tile's running clock ("46H 59M") needs the room: the label closes up while there is one (2027-01-01: at 320 they lay over each other, at 360 they touched). */
-@media (max-width: 400px) { html.v075 #menu-world:has(.menu-territory-tiles[data-urgency]) .menu-territory-label { letter-spacing: .05em !important; } }
-@media (max-width: 374px) { html.v075 #menu-world:has(.menu-territory-tiles[data-urgency]) .menu-territory-label { font-size: .88rem !important; letter-spacing: .03em !important; } }
+/* On small phones a tile's running clock ("46H 59M") has no room beside the label: there it says the hours alone. The label never
+   shrinks: every key of the menu is set in the same letters (web/e2e/planet-matte.ts). */
+@media (max-width: 400px) {
+  html.v075 #menu .menu-territory-value[data-short] { min-width: 0; font-size: 0; }
+  html.v075 #menu .menu-territory-value[data-short]::after { content: attr(data-short); font-size: .95rem; }
+}
+@media (max-width: 340px) { html.v075 #menu .menu-territory-value[data-short]::after { font-size: .8rem; } }
 /* Menu keys wear no frame (owner, 2026-11-11: "for all menu buttons also get rid of contour frame -
    leave only on the suggested glowed button"). The 1px stays transparent so no key moves. */
 html.v075 :is(#menu,#play-menu,#levels,#campaign,#online-hub,#online-waiting,#online-join,#sheet-menu)

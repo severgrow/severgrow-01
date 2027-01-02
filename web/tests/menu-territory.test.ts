@@ -259,11 +259,17 @@ describe('the entry ships the read-outs hidden, either side of a label that neve
     e.ui.answer('18h 42m', 'calm');
     expect(e.tilesValue.textContent).toBe('18h 42m');
     expect(e.tiles.settles).toEqual([settle]);
+    expect(e.tilesValue.getAttribute('data-short'), 'a narrow phone has room for the hours alone').toBe('18h');
     e.ui.answer('18h 41m', 'calm');
     expect(e.tilesValue.textContent).toBe('18h 41m');
     expect(e.tiles.settles).toHaveLength(1);
+    e.ui.answer('42m', 'hot');
+    expect(e.tilesValue.getAttribute('data-short')).toBe(null);
+    e.ui.answer('2 · 18h 41m', 'calm');
+    expect(e.tilesValue.getAttribute('data-short')).toBe('2 · 18h');
     e.ui.answer(null);
     expect(e.tilesValue.textContent).toBe('3');
+    expect(e.tilesValue.getAttribute('data-short')).toBe(null);
     expect(e.tiles.settles).toHaveLength(2);
     expect(e.settled()).toEqual(['tiles']);
     // unknown: both numbers and the lamp go together

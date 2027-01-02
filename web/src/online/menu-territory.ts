@@ -201,6 +201,9 @@ export const installTerritoryCountUI = (doc: Document = document): TerritoryCoun
     if (!shown) return;
     const text = answerText ?? groupDigits(shown.tiles);
     if (tilesValue.textContent !== text) tilesValue.textContent = text;
+    // (a narrow phone shows the clock's hours alone: polish-075.css)
+    const short = answerText === null ? null : /^(.*\dh) \d+m$/.exec(answerText)?.[1];
+    if (short) tilesValue.setAttribute('data-short', short); else tilesValue.removeAttribute('data-short');
   };
   return {
     paint(counts) {

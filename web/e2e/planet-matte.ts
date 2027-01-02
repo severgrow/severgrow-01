@@ -27,6 +27,7 @@ try{
   await p.route('**/v1/world/colour*',r=>r.fulfill({headers:{'access-control-allow-origin':'*'},contentType:'application/json',body:JSON.stringify({colour:{colourId:0,colour:'hsl(150 32% 52%)',name:'Forest',chosen:true,canChange:true,changeAvailableAt:null,remainingMs:0}})}));
   await p.route('**/v1/world/challenges*',r=>r.fulfill({headers:{'access-control-allow-origin':'*'},contentType:'application/json',body:JSON.stringify({ok:true,serverNow:Date.now(),outgoing:[],incoming:[{id:'matte-challenge',cellId:'0,0',challengerId:'rival',defenderId:playerId,challengerName:'Maple',defenderName:'Cedar',fromMe:false,status:'pending',stake:0,stakeCellId:'1,0',createdAt:Date.now(),expiresAt:Date.now()+86400000,respondedAt:null,matchId:null,matchFinished:false,matchWinnerId:null,matchWaitingForMe:false,winnerId:null,resolvedAt:null,remainingMs:86400000,serverNow:Date.now()}]})}));
   await p.route(/\/v1\/world(\?|$)/,route=>route.fulfill({status:200,headers:{'content-type':'application/json','access-control-allow-origin':'*'},body:JSON.stringify({ok:true,world})}));
+  await p.route('**/v1/seeds/wallet*',r=>r.fulfill({headers:{'access-control-allow-origin':'*'},contentType:'application/json',body:JSON.stringify({ok:true,wallet:{balance:12840,lifetimeEarned:12840,lifetimeSpent:0,worldInvitationSeen:true},campaignHighestLevel:null})}));
   await p.route('**/v1/territory/chat',async route=>{
    reads++;await new Promise(r=>setTimeout(r,600));
    await route.fulfill({status:200,headers:{'content-type':'application/json','access-control-allow-origin':'*'},body:JSON.stringify({messages:longHistory?Array.from({length:30},(_,i)=>({id:'message-'+i,sequence:i,text:'A quiet message '+i+' / '+reads,name:'Maple',tag:'MAPLE',mine:false,createdAt:1,requestId:String(i)})):[{id:'message-1',sequence:1,text:'A quiet world, already here.',name:'Maple',tag:'MAPLE',mine:false,createdAt:1,requestId:'1'}]})});
@@ -58,6 +59,17 @@ try{
   assert.notEqual(halos[0],halos[1],'PLAY uses the existing quiet recommendation glow');
   const labels=await p.evaluate(()=>['menu-play-label','menu-world-label','menu-settings'].map(id=>{const s=getComputedStyle(document.getElementById(id)!);return [s.fontFamily,s.fontSize,s.fontWeight,s.letterSpacing];}));
   assert.deepEqual(labels[0],labels[1],'PLAY and THE PLANET share the same label typography');assert.deepEqual(labels[1],labels[2],'Settings uses that same label typography');
+  // A tile's running clock stands clear of the label at every phone width (it lay over it at 320, 2027-01-01).
+  if(width===390)await p.waitForSelector('#menu-world-tiles[data-urgency]',{timeout:15000});
+  if(width===390)for(const w of [320,344,360,375,390,412]){
+   await p.setViewportSize({width:w,height:844});await p.waitForTimeout(120);
+   const room=await p.evaluate(()=>{const box=(id:string)=>{const e=document.getElementById(id)!,r=document.createRange();r.selectNodeContents(e);return r.getBoundingClientRect();};
+    const v=document.getElementById('menu-world-tiles')!.getBoundingClientRect(),l=box('menu-world-label');return {gap:v.left-l.right,clock:document.getElementById('menu-world-tiles-value')!.textContent,keyRight:document.getElementById('menu-world')!.getBoundingClientRect().right-v.right};});
+   console.log(w,JSON.stringify(room));
+   assert(/\d+h \d+m/.test(room.clock??''),'the clock is running: '+room.clock);
+   assert(room.gap>=8&&room.keyRight>=8,`${w}: the clock stands clear of THE PLANET and of the key's edge: ${JSON.stringify(room)}`);
+  }
+  await p.setViewportSize({width:width!,height:height!});
   const pressedShadows=[];
   for(const id of ['menu-play','menu-settings']){
    const key=p.locator('#'+id),box=(await key.boundingBox())!;
