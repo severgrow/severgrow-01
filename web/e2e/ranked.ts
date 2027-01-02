@@ -112,7 +112,9 @@ try {
   check('it says it is looking, and the key is Stop', await text(pa, 'ranked-key') === 'Stop');
   await pa.screenshot({ path: `${SHOTS}/${ENGINE}-looking.png` });
   await pa.waitForTimeout(3500);
-  check('it asks every three seconds', mine(a, 'POST /search') >= 2 && mine(a, 'POST /search') <= 3, String(mine(a, 'POST /search')));
+// (Counted against its own clock: 3.5 s of waiting took a busy machine 7.7 s, and four asks in that time are right: CI 165101571145.)
+  const asks = asked.filter((x) => x.player === a.player.id && x.path === 'POST /search').map((x) => x.at), gaps = asks.slice(1).map((at, i) => at - asks[i]!), since = Date.now() - asks[0]!;
+  check('it asks every three seconds', asks.length >= 2 && asks.length <= Math.floor(since / 3000) + 1 && gaps.every((g) => g >= 2500), `${asks.length} in ${since} ms, gaps ${gaps.join(' ')}`);
   await pa.tap('#ranked-window .win-close');
   await pa.waitForFunction(() => !document.getElementById('ranked-screen'));
   await pa.waitForTimeout(300);

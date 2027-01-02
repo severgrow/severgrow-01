@@ -4554,3 +4554,6 @@ place, 3 of 3. No timer and no frame is added: an ordinary turn and an ordinary 
 
 Seen beside it, on the new working machine only: `light-fit` reads 1.1 to 1.6 px at 1440x900 or 1800x1125 for one card, mostly in the very frame its light comes on (0 to 1 ms). The build before reads the same numbers
 (2 runs each, turn about); GitHub's run passes. Cause not found; the limit stands.
+
+`ranked`, "it asks every three seconds (4)" (CI 165101571145): the check, not the page. Its 3.5 s of waiting took GitHub's machine 7.7 s by its own log; four asks fit in that. It now reads the time between two asks
+(never under 2.5 s) and allows as many as the time that really passed.
