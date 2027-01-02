@@ -5,6 +5,10 @@
 //
 // A `.env` file (git-ignored) is read automatically by the npm scripts. The rules version is
 // pinned in server/src/config.ts.
+import { MemoryInboxStore } from './inbox/memory.js';
+import { postgresInboxStore } from './inbox/postgres.js';
+import { createInboxRouter } from './inbox/router.js';
+import { InboxService } from './inbox/service.js';
 import { pathToFileURL } from 'node:url';
 import { DEFAULT_SERVER_CONFIG, corsOriginsFromEnv, adminPlayerIdsFromEnv, skinOwnershipEnforcedFromEnv } from './config.js';
 import { createHttpServer } from './http.js';
@@ -78,6 +82,10 @@ export const startServer = async (options: { port?: number } = {}): Promise<{ po
   const countryStore = isMemory ? memoryCountryStore() : postgresCountryStore(poolFromUrl(databaseUrlFromEnv()!));
   const achievementsOf = achievementsCount(live.storage, economy);
   const service = new MatchService({ storage: live.storage, config, economy, streaks: streakStore, country: countryStore });
+  // The inbox (docs/online/INBOX.md): one store for the players' route and the admin page.
+  const inboxStore = isMemory
+    ? new MemoryInboxStore({ storage: storage as MemoryStorage, economy: economyStore as MemoryWorldEconomyStore, feedback: memoryFeedback })
+    : postgresInboxStore(poolFromUrl(databaseUrlFromEnv()!));
   // The admin router (docs/online/ADMIN.md) shares the dev server's OWN in-memory stores, so the dashboard
   // shows the same reports/matches the running server serves. Postgres deployments get the SQL store.
   const admin = await adminRouterNode({
@@ -88,6 +96,7 @@ export const startServer = async (options: { port?: number } = {}): Promise<{ po
     memory: { feedback: memoryFeedback, economy: economyStore instanceof MemoryWorldEconomyStore ? economyStore : null, links: memoryLinks },
     economyStore,
     speedStore,
+    inbox: inboxStore,
     note: description,
   });
   const chatNotifications = chatNotifier(process.env.SUPABASE_URL ?? '', process.env.SUPABASE_ANON_KEY ?? '');
@@ -113,6 +122,7 @@ export const startServer = async (options: { port?: number } = {}): Promise<{ po
       createStreakRouter({ authenticate: (t) => service.authenticate(t), now: () => service.serverNow(), achievementsOf, store: streakStore }),
       await feedbackRouterNode(storage, service, databaseUrlFromEnv(), memoryFeedback),
       await accountsRouterNode(storage, service, databaseUrlFromEnv(), process.env, memoryLinks, countryStore, live.service),
+      createInboxRouter({ inbox: new InboxService(inboxStore, () => service.serverNow()), authenticate: (t) => service.authenticate(t), now: () => service.serverNow() }),
       createSpeedRouter({ store: speedStore, storage: live.storage, now: () => service.serverNow() }),
       admin.router,
     ),

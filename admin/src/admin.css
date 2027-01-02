@@ -203,6 +203,7 @@ html, body {
 .grid { display: grid; gap: var(--gap); grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); }
 .stat { background: var(--c-bg); border: 1px solid var(--c-line); border-radius: var(--radius); padding: var(--pad); }
 .stat-label { color: var(--c-muted); font-size: 0.85rem; display: block; }
+.stat-value, .today-num-value, .card-title, .screen-title { font-variant-numeric: lining-nums; } /* (Besley's equal-width zero is a thin stand-in) */
 .stat-value { font-family: var(--font-display); font-weight: 800; font-size: 1.75rem; display: block; margin-top: 4px; }
 .stat-note { color: var(--c-muted); font-size: 0.8rem; display: block; margin-top: 4px; }
 
@@ -221,6 +222,7 @@ html, body {
 .controls { display: flex; flex-wrap: wrap; gap: var(--gap); align-items: flex-end; margin-bottom: var(--gap); }
 .control { display: flex; flex-direction: column; gap: 4px; min-width: 140px; }
 .control > span { color: var(--c-muted); font-size: 0.8rem; }
+.control textarea { padding: 8px; background: var(--c-bg); color: var(--c-text); border: 1px solid var(--c-line); border-radius: var(--radius); font: inherit; resize: vertical; }
 .control select, .control input {
   height: 36px;
   padding: 0 8px;
@@ -302,6 +304,7 @@ td.wrap { white-space: pre-wrap; word-break: break-word; max-width: 44ch; }
 .replay input[type='range'] { flex: 1 1 auto; accent-color: var(--c-accent); }
 
 .kv { display: grid; grid-template-columns: max-content 1fr; gap: 4px var(--pad); margin: 0; }
+.grid + .kv { margin-top: var(--pad); }
 .kv dt { color: var(--c-muted); }
 .kv dd { margin: 0; }
 
@@ -401,3 +404,14 @@ td.wrap { white-space: pre-wrap; word-break: break-word; max-width: 44ch; }
   .btn, .btn.small { min-height: 44px; height: auto; }
   .foot { display: none; }
 }
+
+/* MESSAGES (owner, 2027-01-01): one column, the preview worded as the inbox words it, and the list of what was sent. */
+.msg-form { display: grid; gap: var(--gap); max-width: 560px; }
+.msg-form .controls { margin-bottom: 0; }
+.msg-look { display: grid; gap: 4px; }
+.msg-preview { padding: 12px 14px; border-radius: var(--radius); background: var(--c-bg); overflow-wrap: anywhere; }
+.msg-preview p, .msg-text { margin: 4px 0 0; color: var(--c-muted); white-space: pre-line; overflow-wrap: anywhere; }
+.msg-sent { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--pad); }
+.msg-sent li { display: flex; gap: var(--gap); justify-content: space-between; align-items: flex-start; overflow-wrap: anywhere; }
+.msg-sent .btn { flex: none; }
+@media (max-width: 560px) { .msg-form .btn, .msg-sent .btn, .msg-form input, .msg-form select { min-height: 44px; } }

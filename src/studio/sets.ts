@@ -1,7 +1,7 @@
 // CONTENT STUDIO — THE SETS A CLIP SHOWS OFF (pure).
 //
 // Owner, 2026-12-06 (clip idea 4, "show off the new skins"). In a clip you were always Garden and
-// only the opponent's set changed (owner, 2026-12-03). With "New sets" on, every third clip of a
+// only the opponent's set changed (owner, 2026-12-03). With "Skins" on, every third clip of a
 // series has YOU wear a set a player earns by playing the campaign, in turn, and its end card's
 // foot says at which level it is theirs. Only earned sets: a set that is sold has no price yet
 // ("Coming soon" in the game), so a clip has nothing true to say about how to get it.
@@ -21,7 +21,7 @@ export type ClipSet = (typeof EARNED_SETS)[number]['id'];
 export const isClipSet = (value: unknown): value is ClipSet => EARNED_SETS.some((s) => s.id === value);
 
 /**
- * ARE THE SETS LIVE IN THE GAME? The page's "New sets" box starts from this. YES since the 0.9
+ * ARE THE SETS LIVE IN THE GAME? The page's "Skins" box starts from this. YES since the 0.9
  * release (owner, 2026-12-08: skins go live at futasaku.com). It was `false` while the skins were on
  * futasaku.com/test/ only: a clip must not promise a new player something the game does not give.
  * If skins are ever taken back off live (web/src/switches.ts SKINS_LIVE), set this back too.

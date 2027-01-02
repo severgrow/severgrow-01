@@ -1,9 +1,12 @@
-# FUTASAKU Admin dashboard (v1)
+# FUTASAKU Admin dashboard
 
-A read-only operations dashboard for the owner, served at **`/admin/`** on the site. It reads the
-same database the game writes, through its own narrowly scoped API, and it can change three
-things: **report triage**, **a player's Seeds** (an audited grant below, and — for testing, at the
-owner's request, 2026-10-22 — the test edits in §3a), and **who owns a map tile** (§3a).
+The owner's dashboard, live at **`/admin/`**. Five pages: **Today**, **Players**, **Messages**, **Problems**, **More** (every
+older screen is under More). It reads the same database the game writes, through its own narrow API. What it can change:
+report triage, a player's Seeds, skins, chat and name, who owns a tile, the global chat switch, and the players' inboxes
+([INBOX.md](INBOX.md)). Every change is confirmed once and lands in the audit log.
+
+It is published from the **live** commit with every Publish run (`futasaku04-preview.yml`), so a change here arrives with a
+promote. It is `noindex`, and nothing in the game links to it or names it.
 
 ### Adding Seeds
 
@@ -14,11 +17,6 @@ reason and the admin's id in `metadata`) and one `admin_audit` row (`seeds.grant
 makes a double tap pay once. It is refused without a token (401) and for any non-admin (403), like
 every admin route. No migration is needed (`seed_ledger.category` is free text). **Needs the `duel`
 function redeployed.**
-
-- **Status: built, not published.** The migration is written and **unapplied**; the `/admin/` route is
-  **not** wired into the Pages deploy and is **not** linked from the game. Publishing is the owner's
-  call (see *Rollout* below).
-- **Never linked from the player menu**, and no player-facing string mentions it.
 
 ---
 
@@ -153,6 +151,7 @@ All routes require an allow-listed bearer token. `X` marks a mutation.
 | `GET /v1/admin/campaign` | verified campaign clears, per opaque level id and per chapter |
 | `POST /v1/admin/seeds/adjust` **X** | give or take Seeds for one player (§3a); audited |
 | `POST /v1/admin/world/cell` **X** | set or clear the owner of one map cell (§3a); audited |
+| `GET`, `POST /v1/admin/inbox[/:id/remove]` **X** | messages to the players ([INBOX.md](INBOX.md)); audited |
 | `GET /v1/admin/players` | every visible player: kind, Google, joined, last recorded activity and what it was, online matches, highest verified campaign level, Seeds; plus the journey / where-they-left-off / highest-level summaries (`server/src/admin/players.ts`). **Needs the `duel` function redeployed**; until then the screen says so |
 
 Every list is `order by … limit …` with a hard page cap (`MAX_PAGE`, 200) and, where the table grows,
@@ -342,10 +341,9 @@ waiting match expires after **48 h** (`waitingExpireMs`); a turn deadline is **2
 
 ---
 
-## 6. Migration — written, NOT applied
+## 6. Migrations
 
-`server/migrations/0012_admin.sql` adds three tables and nothing else. It is **unapplied**; applying
-it is part of the rollout the owner must approve.
+`server/migrations/0012_admin.sql` adds three tables and nothing else (applied).
 
 | table | why |
 |---|---|
@@ -355,15 +353,6 @@ it is part of the rollout the owner must approve.
 
 `0012` is additive and idempotent (`create table if not exists`), follows the same RLS lock-down as its
 predecessors, and never edits an earlier migration.
-
-```sh
-npm run server:migrate -- --status     # shows 0012_admin.sql as pending
-npm run server:migrate                 # applies it (ONLY after approval)
-```
-
-**Until it is applied**, the dashboard's triage and "seen" writes will fail (503/500 on those two calls)
-and the report list will read as if every report were `new` — the read screens otherwise work, because
-`feedback_triage` is only ever `LEFT JOIN`ed.
 
 ### 6a. `0016_player_visibility.sql` — APPLIED (2026-10-24)
 
@@ -391,48 +380,11 @@ them with the `update` the script prints.
 
 ---
 
-## 7. Rollout — prepared, not done
+## 7. Publishing
 
-1. **Apply `0012_admin.sql`** (owner approval).
-2. **Set `ADMIN_PLAYER_IDS`** if the owner wants anyone besides themselves (optional; the default is
-   already the owner's id).
-3. **Publish the dashboard at `/admin/`.** The composer side is **already in place and tested**
-   (`scripts/compose-futa05-preview.mjs` takes an optional fourth argument, `adminDist`);
-   the CI side is deliberately **NOT applied**, because the preview workflow runs on every push and
-   applying it would publish the dashboard without the approval above.
-
-   The exact change to `futasaku04-preview.yml` (in the `futa05` build job) when the owner approves:
-
-```yaml
-      - name: Build the admin dashboard
-        working-directory: futa05
-        env:
-          VITE_DUEL_API_URL: ${{ vars.VITE_DUEL_API_URL || vars.FUTA05_API_URL }}
-        run: npm run admin:build          # → futa05/web/dist-admin
-
-      # In the existing "Compose routes…" step, pass the admin build as the 4th argument:
-      #   node futa05/scripts/compose-futa05-preview.mjs site futa05/web/dist "$(git -C futa05 rev-parse HEAD)" futa05/web/dist-admin
-```
-
-   With that line absent (today's state), the composer prints `/admin/ = not included` and the site
-   is **byte-identical** to what it deploys now — asserted by `tests/compose-futa05-preview.test.ts`
-   ("does NOT publish /admin/ unless a build is passed to the composer").
-
-   When it is present, the composer: copies the build to `site/admin/`; adds `admin` to
-   `SIBLING_ROUTES` so the "move Main to /firststep/" step cannot sweep it away; teaches the **root**
-   worker to ignore `/admin/` (without that, a visit to `/admin/` would be cached as the root's
-   offline index); and refuses a build that would not work from a subdirectory (an absolute asset
-   path, a missing entry file, or a service-worker registration).
-
-   Each deploy recomposes the whole site from scratch, so **whichever branch pushes last decides
-   whether `/admin/` is present**. While only the futa0.5-online workflow carries the step, a
-   `futa0.4` push would drop `/admin/` until the next `futa0.5-online` deploy. Enabling it on both
-   lines therefore means one small commit on `futa0.4` too — the owner's call, and not part of this
-   change.
-4. **Verify after deploy:** `https://www.futasaku.com/admin/` loads, the owner's token is accepted,
-   and the same URL with a normal player token shows *Access denied*.
-
-`/admin/` is `noindex, nofollow`, unlinked from the game, and mentioned in no player-facing string.
+The Publish workflow builds the dashboard from the live commit and hands it to `scripts/compose-futa05-preview.mjs`, which puts
+it at `/admin/`, teaches the root worker to leave that address alone, and refuses a build that could not work from a
+subdirectory. Afterwards: `/admin/` opens, the owner is let in, a normal player sees *Access denied*.
 
 ---
 

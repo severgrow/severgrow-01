@@ -40,6 +40,7 @@ import { CUE_BUZZ } from '../juice-plus/planet-grow.js';
 import { $, BOT, HUMAN, store } from './shared.js';
 import type { CoachProgress, OnlineLobbyCtl } from './shared.js';
 import type { ReadableMoves } from '../readable/board-cues.js';
+import type { Inbox } from '../inbox/index.js';
 import type { Ranked } from '../ranked/index.js';
 
 export type OnlineBootHooks = {
@@ -47,6 +48,8 @@ export type OnlineBootHooks = {
   readonly readable: ReadableMoves | null;
   /** Ranked (/test only, web/src/ranked/): null everywhere else. */
   readonly ranked: Ranked | null;
+  /** The menu's inbox (web/src/inbox/). */
+  readonly inbox: Inbox;
   readonly achievementToasts: AchievementToastController | null;
   activeMatchChat: ReturnType<typeof mountMatchChat> | null;
   readonly animLog: (ev: string, data?: Record<string, number | string | boolean>) => void;
@@ -384,6 +387,7 @@ export function mountOnlineBoot(app: OnlineBootHooks) {
     app.onlineLobbyCtl = lobby;
     onlineEntryIntent.ready();
     void lobby.handleBootHash();
+    app.inbox.online((id) => { void lobby.openMatch?.(id, true); });
     // Live duels (test channel; docs/online/LIVE.md): its own module, mounted with three ways back.
     void import('../online/live/flag.js').then((f) => { if (f.liveDuelsEnabled()) void import('../online/live/mount.js').then((live) => { const enter = live.mountLive({
       ranked: (id) => app.ranked?.started(id) ?? false,

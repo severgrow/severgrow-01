@@ -51,6 +51,7 @@ Read [`../AGENTS.md`](../AGENTS.md) first: the working rules. Then the doc for t
 | [ADMIN.md](online/ADMIN.md) | The admin dashboard |
 | [LIVE.md](online/LIVE.md), [FIND-OPPONENT.md](online/FIND-OPPONENT.md), [INVITE-FLOW.md](online/INVITE-FLOW.md), [MATCH-CHAT.md](online/MATCH-CHAT.md) | Blitz, matchmaking, invites, chat |
 | [WORLD-MAP.md](online/WORLD-MAP.md), [PLANET.md](online/PLANET.md), [LIVING-TERRITORY-MENU.md](online/LIVING-TERRITORY-MENU.md), [TERRITORY-CHALLENGES.md](online/TERRITORY-CHALLENGES.md) | Seeds, the Planet, Territory |
+| [INBOX.md](online/INBOX.md) | The inbox on the main menu, and writing to players from /admin |
 | [YOUR-MOVE-PUSH.md](online/YOUR-MOVE-PUSH.md) | "Your move" alerts: built, switched off, waiting for keys |
 | [ONLINE-BUILD-GUARDS.md](online/ONLINE-BUILD-GUARDS.md) | A build without its server address must fail |
 

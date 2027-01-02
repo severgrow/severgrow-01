@@ -49,7 +49,7 @@ export const renderProblems = async (host: HTMLElement, ctx: Ctx): Promise<void>
       el('p', { class: 'problem-quote', text: `“${r.text || '(empty)'}”` }),
       el('p', { class: 'muted small', text: `${WHERE[r.kind]} · by ${r.senderName ?? 'a player'} · reported by ${r.reporters.join(', ')} (${REASON[r.reason] ?? r.reason}) · ${formatDateTime(r.at)}` }),
       el('p', { class: 'problem-actions' },
-        r.senderId ? button('Open this player', () => ctx.navigate(`#/player?q=${encodeURIComponent(r.senderId!)}`), { small: true }) : el('span', {}),
+        r.senderId ? button('Open this player', () => ctx.navigate(`#/player?q=${encodeURIComponent(r.senderId!)}`), { small: true }) : null,
         r.handledAt === null ? mark : el('span', { class: 'muted small', text: `Handled ${formatDateTime(r.handledAt)}` }),
       ),
     );
@@ -70,7 +70,7 @@ export const renderProblems = async (host: HTMLElement, ctx: Ctx): Promise<void>
       el('p', { class: 'problem-quote', text: row.message.split('\n')[0] || '(no message)' }),
       el('p', { class: 'muted small', text: `${row.playerName ?? 'Anonymous'}${row.playerTag ? ` #${row.playerTag}` : ''} · ${formatDateTime(row.createdAt)}` }),
       el('p', { class: 'problem-actions' },
-        row.playerId ? button('Open this player', () => ctx.navigate(`#/player?q=${encodeURIComponent(row.playerId!)}`), { small: true }) : el('span', {}),
+        row.playerId ? button('Open this player', () => ctx.navigate(`#/player?q=${encodeURIComponent(row.playerId!)}`), { small: true }) : null,
         button('Full report', () => ctx.navigate('#/reports'), { small: true }),
         done ? el('span', { class: 'muted small', text: 'Handled' }) : mark,
       ),

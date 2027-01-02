@@ -1591,7 +1591,7 @@ export const PROFILE = Object.freeze({
  */
 export const PRIVACY = Object.freeze({
   title: 'Privacy',
-  updated: 'Last updated 14 December 2026',
+  updated: 'Last updated 1 January 2027',
   intro:
     'FUTASAKU is a small independent game. We collect as little as we can, we never sell data, and there are no ads and no third-party tracking.',
   sections: Object.freeze([
@@ -1651,6 +1651,13 @@ export const PRIVACY = Object.freeze({
         'Duel chat messages are kept with the match and deleted after 90 days. The Planet chat keeps only its newest 30 messages; older ones are deleted.',
         'When you report a message, we keep a copy of it with your report so it can be reviewed. If a player is reported, we may read the messages involved.',
         'Rude words are hidden automatically before a message is stored.',
+      ]),
+    }),
+    Object.freeze({
+      heading: 'Your inbox',
+      lines: Object.freeze([
+        'When you are signed in, the main menu has an inbox with news about your games and your land, and messages from us. We keep the messages we send you and the time you last opened the inbox.',
+        'Messages leave your inbox after 60 days. All of it is deleted with your player.',
       ]),
     }),
     Object.freeze({
@@ -2149,6 +2156,19 @@ export const UNLOCKS = Object.freeze({
 /** What is next, on the card of a won level (web/src/logic/next-goal.ts). */
 export const NEXT_GOAL = (g: { what: 'practice' | 'online' | 'skin' | 'board'; left: number; skin?: string }): string =>
   `${g.left} more ${g.left === 1 ? 'level' : 'levels'} to ${g.what === 'practice' ? MODE_NAMES.practice : g.what === 'online' ? MODE_NAMES.online : g.what === 'skin' ? `the ${g.skin} skin` : 'a new board'}`;
+
+/** THE INBOX (docs/online/INBOX.md): the menu's small tray, for signed-in players. Its messages are the server's words. */
+export const INBOX_COPY = Object.freeze({
+  title: 'Inbox', close: 'Close',
+  key: (fresh: number): string => (fresh ? `Inbox, ${fresh} new` : 'Inbox'),
+  fresh: 'New', loading: 'One moment', empty: 'Nothing here yet', offline: 'No connection', again: 'Try again',
+  /** How long ago, in as few words as a list needs: `date` is the day itself, for anything older than a week. */
+  when: (ms: number, date: string): string => {
+    const minutes = Math.floor(ms / 60_000), hours = Math.floor(minutes / 60), days = Math.floor(hours / 24);
+    return minutes < 2 ? 'Now' : hours < 1 ? `${minutes} min` : days < 1 ? `${hours} ${hours === 1 ? 'hour' : 'hours'}`
+      : days < 7 ? `${days} ${days === 1 ? 'day' : 'days'}` : date;
+  },
+});
 
 /** RANKED (docs/game/RANKED.md): your rank is a number, 1 to 9, like the tiles. */
 export const RANKED_COPY = Object.freeze({

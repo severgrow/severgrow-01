@@ -232,7 +232,7 @@ html:not(.v075) .studio .btn.st-btn:not(.link) {
 .studio .st-hand .st-seg-btn.st-card-key:active:not(:disabled) { box-shadow: none; }
 
 /* ---------- switches: the Settings sheet's rows ---------- */
-.studio .st-switches { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2px 28px; }
+.studio .st-switches { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 28px; }
 .studio .row.switch-row.st-switch { min-height: 48px; gap: 14px; cursor: pointer; }
 .studio .st-switch-hint:empty { display: none; }
 .studio .st-switch-words { display: grid; gap: 1px; min-width: 0; }

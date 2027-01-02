@@ -55,6 +55,8 @@ export const ERASED_PLAYER_TABLES: readonly string[] = Object.freeze([
   'training_seed_tickets',
   'ranked_searches',
   'ranked_players',
+  'inbox_messages',
+  'inbox_reads',
   'player_tokens',
 ]);
 

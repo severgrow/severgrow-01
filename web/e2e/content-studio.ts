@@ -973,7 +973,7 @@ try {
   // ---- CLIPS THAT SHOW OFF AN EARNED SET (owner, 2026-12-06, clip idea 4) --------------------
   // The same clip twice: in Garden, and with you in Dune. The board must really change, and the end
   // card's foot must say how the set is earned, at the same width as the foot it replaces.
-  check(await page.getByLabel('New sets').isChecked(), '"New sets" is on: the sets are live in the game (0.9, 2026-12-08)');
+  check(await page.getByLabel('Skins').isChecked(), '"Skins" is on: the sets are live in the game (0.9, 2026-12-08)');
   const dressed = await page.evaluate(async (root) => {
     const R = await import(/* @vite-ignore */ `/@fs${root}web/src/studio/render.ts`);
     const S = await import(/* @vite-ignore */ `/@fs${root}src/studio/script.ts`);
@@ -1716,7 +1716,7 @@ try {
     await opened(rp);
 
     // BEFORE ANYTHING: what to do, in three steps; and the line under the key says what it is
-    check((await rp.locator('.st-steps').isVisible()) && (await rp.locator('.st-steps li').allTextContents()).join(' | ') === 'Generate | Tap a clip | Share or save', 'an empty page says what to do in three short steps');
+    check((await rp.locator('.st-steps').isVisible()) && (await rp.locator('.st-steps li').allTextContents()).join(' | ') === 'Generate | Open a clip | Share or save', 'an empty page says what to do in three short steps');
     check(/^Making\s+A week/.test((await rp.textContent('.st-recipe-line')) ?? '') && (await rp.textContent('.st-change-key')) === 'Options', 'the line under the key is labelled "Making", and its key is "Options"');
     check(await rp.locator('.st-foot').isHidden(), 'nothing else is offered until there are clips');
     const start = await now(rp);

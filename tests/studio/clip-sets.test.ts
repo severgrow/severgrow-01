@@ -1,6 +1,6 @@
 // CONTENT STUDIO — clips show off the sets a player earns (owner, 2026-12-06: "do all 1-4", idea 4).
 //
-// Until now YOU were always Garden in a clip and only the opponent's set changed. With "New sets"
+// Until now YOU were always Garden in a clip and only the opponent's set changed. With "Skins"
 // on, every third clip of a series has you wear a set that is earned in the campaign (Dune, Ocean,
 // Void, in turn), and the end card's foot says at which level it is yours. The switch is OFF until
 // the sets are live in the game: a clip must not promise what a new player cannot get yet.

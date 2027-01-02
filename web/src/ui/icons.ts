@@ -23,6 +23,8 @@ export const ICONS: Record<string, string> = {
   deck: wrap('<rect x="7" y="4" width="11" height="15" rx="2"/><path d="M5 7v12a2 2 0 0 0 2 2h9"/>'),
   sprout: wrap('<path d="M12 21v-9"/><path d="M12 12c0-4 3-6 7-6 0 4-3 6-7 6z"/><path d="M12 14c0-3-2.5-5-6-5 0 3.5 2.5 5 6 5z"/>'),
   throw: wrap('<rect x="5" y="9" width="10" height="12" rx="2" transform="rotate(-12 10 15)"/><path d="M14 6l5-3M15.5 9.5l5-.5"/>'),
+  // The inbox (inbox/): a tray with its mouth open.
+  tray: wrap('<path d="M4 13.5 6.6 6h10.8L20 13.5V18a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 18z"/><path d="M4 13.5h4.4a3.6 3.6 0 0 0 7.2 0H20"/>'),
   sound: wrap('<path d="M4 9h4l5-4v14l-5-4H4z"/><path d="M16 9a4 4 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11"/>'),
   // Match chat's direct mute key (owner, 2026-10-26): the same speaker as `sound`, crossed out.
   // Stroke-only, in the shared 24px line vocabulary — never an emoji.

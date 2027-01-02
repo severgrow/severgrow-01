@@ -188,6 +188,9 @@ jobs:
           - { suite: planet-skins-live, artifact: futa05-sphere }
           # A bought set is worn in the match, homes and tiles from one choice (2026-12-17).
           - { suite: owned-set-match, artifact: futa05-sphere }
+          # The inbox: signed-in players only, four screen sizes, both engines (2027-01-01).
+          - { suite: inbox, artifact: futa05-sphere }
+          - { suite: inbox-ios, artifact: futa05-sphere }
           # Empty ground sits deeper than every set, on every board (readability, 2026-12-17).
           - { suite: board-readability, artifact: futa05-sphere }
           - { suite: planet-matte, artifact: futa05-sphere }

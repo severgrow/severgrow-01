@@ -280,7 +280,7 @@ export const mountStudio = async (root: HTMLElement, hooks: StudioHooks): Promis
   const steps = h('ol', { class: 'st-steps', 'aria-label': 'How it works' },
     // (a handful of words: the page still opens with almost none, the owner's rule of 2026-12-10)
     h('li', { text: 'Generate' }),
-    h('li', { text: 'Tap a clip' }),
+    h('li', { text: 'Open a clip' }),
     h('li', { text: 'Share or save' }));
   const onScreen = new IntersectionObserver((entries) => {
     for (const e of entries) {
@@ -653,7 +653,7 @@ export const mountStudio = async (root: HTMLElement, hooks: StudioHooks): Promis
   const excitingBox = excitingRow.input;
   // SHOW OFF THE EARNED SETS (owner, 2026-12-06, clip idea 4): every third clip of a series, you wear
   // Dune, Ocean or Void and the end card says at which level it is yours (src/studio/sets.ts).
-  const setsRow = toggle('New sets', 'Every third clip wears Dune, Ocean or Void.', start.sets);
+  const setsRow = toggle('Skins', 'Every third clip wears Dune, Ocean or Void.', start.sets);
   const setsBox = setsRow.input;
 
   const current = (): StudioPrefs => ({

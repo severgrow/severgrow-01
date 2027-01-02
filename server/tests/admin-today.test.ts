@@ -62,7 +62,7 @@ describe('Today', () => {
     expect(t.funnel.steps.map((s) => [s.key, s.count])).toEqual([
       ['opened', 10], ['lesson1', 8], ['lesson3', 2], ['lesson10', 0], ['practice', 0], ['online', 0], ['signedIn', 0],
     ]);
-    expect(t.funnel.biggestDrop).toBe('Most people stop after lesson 1: 6 of 8 never finish lesson 3.');
+    expect(t.funnel.biggestDrop).toBe('Most people stop after level 1: 6 of 8 never finish level 3.');
     expect(t.funnel.leftFast).toBe('Left within a minute: 4 of 10 (40%).');
   });
 

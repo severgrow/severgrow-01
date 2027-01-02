@@ -37,6 +37,8 @@ export const SERVER_FEATURES: readonly string[] = Object.freeze([
   ACCOUNT_GUIDE_FEATURE,
   // Ranked play (server/src/ranked/, migration 0039).
   'ranked',
+  // The inbox (server/src/inbox/, migration 0040).
+  'inbox',
   ...Object.keys(BOT_VERSIONS),
 ]);
 

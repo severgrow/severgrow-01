@@ -53,9 +53,9 @@ export type ReturnFigure = { came: number; of: number; line: string };
 
 const FUNNEL: { key: string; label: string; milestone: string; plain: string }[] = [
   { key: 'opened', label: 'Opened', milestone: 'opened', plain: 'opening the game' },
-  { key: 'lesson1', label: 'Lesson 1', milestone: 'lesson1_done', plain: 'lesson 1' },
-  { key: 'lesson3', label: 'Lesson 3', milestone: 'lesson3_done', plain: 'lesson 3' },
-  { key: 'lesson10', label: 'Lesson 10', milestone: 'lesson10_done', plain: 'lesson 10' },
+  { key: 'lesson1', label: 'Level 1', milestone: 'lesson1_done', plain: 'level 1' },
+  { key: 'lesson3', label: 'Level 3', milestone: 'lesson3_done', plain: 'level 3' },
+  { key: 'lesson10', label: 'Level 10', milestone: 'lesson10_done', plain: 'level 10' },
   { key: 'practice', label: 'Practice', milestone: 'practice_done', plain: 'a Practice game' },
   { key: 'online', label: 'Online', milestone: 'online_done', plain: 'an online game' },
   { key: 'signedIn', label: 'Signed in', milestone: 'signed_in', plain: 'signing in' },
@@ -121,7 +121,7 @@ export const shapeToday = (f: TodayFacts, now: number): AdminToday => {
   const steps = FUNNEL.map((s) => ({ key: s.key, label: s.label, count: reached.get(s.milestone)?.size ?? 0 }));
   let biggestDrop: string | null = null;
   let worst = 0;
-  // The lesson path is the funnel's spine: opened -> lesson 1 -> lesson 3 -> lesson 10.
+  // The first levels are the funnel's spine: opened -> level 1 -> level 3 (Practice opens) -> level 10 (online opens).
   for (let i = 0; i < 3; i++) {
     // "Most people" = the most PEOPLE lost at one step (not the steepest share of a tiny group).
     const from = steps[i]!.count;
@@ -129,7 +129,7 @@ export const shapeToday = (f: TodayFacts, now: number): AdminToday => {
     if (from > 0 && lost > worst) {
       worst = lost;
       biggestDrop = i === 0
-        ? `Most people leave before finishing lesson 1: ${lost} of ${from} never finish it.`
+        ? `Most people leave before finishing level 1: ${lost} of ${from} never finish it.`
         : `Most people stop after ${FUNNEL[i]!.plain}: ${lost} of ${from} never finish ${FUNNEL[i + 1]!.plain}.`;
     }
   }
