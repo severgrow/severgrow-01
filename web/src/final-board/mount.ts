@@ -11,7 +11,7 @@ import type { Player, Terrain, Tile } from '../../../src/engine/index.js';
 import { SLAB } from '../ui/depth/data.js';
 import { DEPTH_ON } from '../ui/depth/pieces.js';
 import { measureAtRestWithin } from '../ui/at-rest.js';
-import { SETTLE, settle } from './settle.js';
+import { SETTLE, settle, type Settling } from './settle.js';
 
 export type FinalPosition = { board: Record<string, Tile | null>; terrain: Record<string, Terrain>; coords: readonly string[]; me: Player };
 /** How long the place may stay empty before the diagram is shown after all. */
@@ -34,6 +34,8 @@ export function mountFinalBoard(position: () => FinalPosition | null, table: () 
   const painter = () => import('../replay/board-canvas.js');
   /** The picture on the card, and where the board lies in it (CSS px). */
   let shown: { canvas: HTMLCanvasElement } & Pick<BoardPlace, 'board' | 'unit'> | null = null;
+  /** Its way from the table into the card, while it is on it. */
+  let air: (Settling & { of: HTMLCanvasElement }) | null = null;
   /** One painting of `p` at the size `host` has now; null when there is no room for it. */
   const paint = (m: Awaited<ReturnType<typeof painter>>, host: HTMLElement, p: FinalPosition, size = 1): typeof shown => {
     const w = host.clientWidth * size, h = host.clientHeight * size;
@@ -68,6 +70,7 @@ export function mountFinalBoard(position: () => FinalPosition | null, table: () 
         const next = again();
         if (!next) return;
         size = now;
+        if (air?.of === canvas) air.end(); // (a page turned while the board was on its way: it has arrived)
         next.canvas.classList.add('is-still');
         next.canvas.style.visibility = canvas.style.visibility;
         canvas.replaceWith(next.canvas);
@@ -88,15 +91,17 @@ export function mountFinalBoard(position: () => FinalPosition | null, table: () 
       const q = Math.min(SETTLE.most, from.w / to.board.w);
       let copy = q > SETTLE.sharpFrom ? paint(m, host, p, q)?.canvas ?? null : null;
       if (!copy) { copy = document.createElement('canvas'); copy.width = canvas.width; copy.height = canvas.height; copy.getContext('2d')?.drawImage(canvas, 0, 0); }
-      settle(from, to, canvas, copy);
+      air = { ...settle(from, to, canvas, copy), of: canvas };
     });
   };
   /** Where the player sees the final board right now, or null when it is not on screen. */
   const place = (): BoardPlace | null => {
-    const r = shown?.canvas.isConnected ? shown.canvas.getBoundingClientRect() : null;
+    // (still on its way into the card: it is where it is in the air)
+    const flying = air && air.of === shown?.canvas && air.picture.isConnected ? air : null;
+    const r = shown?.canvas.isConnected ? (flying?.picture ?? shown.canvas).getBoundingClientRect() : null;
     if (!r || !shown || r.width < 40 || shown.canvas.parentElement?.dataset.land !== 'here') return null;
     const { canvas, board: b, unit: u } = shown, q = r.width / (shown.canvas.clientWidth || r.width);
-    return { board: { x: r.x + b.x * q, y: r.y + b.y * q, w: b.w * q, h: b.h * q }, unit: { k: u.k * q, x: r.x + u.x * q, y: r.y + u.y * q }, taken: () => { canvas.style.visibility = 'hidden'; } };
+    return { board: { x: r.x + b.x * q, y: r.y + b.y * q, w: b.w * q, h: b.h * q }, unit: { k: u.k * q, x: r.x + u.x * q, y: r.y + u.y * q }, taken: () => { flying?.end(); canvas.style.visibility = 'hidden'; } };
   };
   return {
     on,

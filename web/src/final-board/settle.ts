@@ -36,8 +36,11 @@ export const settleFrom = (from: Box, to: Box, at: { x: number; y: number }): { 
   return { q, x: from.x - at.x - q * (to.x - at.x), y: from.y + from.h / 2 - at.y - q * (to.y + to.h / 2 - at.y) };
 };
 
-/** Moves `picture` (a copy, laid over the card's own `shown`) from the table into the card. Returns how to end it at once. */
-export function settle(from: Box, place: BoardPlace, shown: HTMLCanvasElement, picture: HTMLCanvasElement): () => void {
+/** A board on its way: the picture that moves, and how to end it at once. */
+export type Settling = { picture: HTMLCanvasElement; end: () => void };
+
+/** Moves `picture` (a copy, laid over the card's own `shown`) from the table into the card. */
+export function settle(from: Box, place: BoardPlace, shown: HTMLCanvasElement, picture: HTMLCanvasElement): Settling {
   const at = shown.getBoundingClientRect(), t = settleFrom(from, place.board, at);
   const layer = document.createElement('div');
   layer.className = 'board-settles';
@@ -62,5 +65,5 @@ export function settle(from: Box, place: BoardPlace, shown: HTMLCanvasElement, p
   // (a page put away mid-way never hears that it finished)
   window.setTimeout(end, SETTLE.ms + 400);
   tableIsEmpty(end);
-  return end;
+  return { picture, end };
 }

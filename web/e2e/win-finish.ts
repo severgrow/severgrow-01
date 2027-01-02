@@ -150,6 +150,66 @@ const home = async (width: number, height: number) => {
   assert.deepEqual(errors, []);
   await context.close();
 };
+/** MENU pressed while the board is still on its way into the card (2027-01-02: the end of that way showed the card's board
+ *  again, beside the folding one): it turns round in the air. One board in every frame, and the fold starts where it was. */
+const early = async (width: number, height: number) => {
+  const name = `${width}x${height}, to the menu in mid-flight`;
+  const { context, page, errors } = await open('/', WIN, { width, height });
+  await page.evaluate(() => {
+    const w = window as unknown as { __early: unknown };
+    w.__early = null;
+    new MutationObserver((_, me) => {
+      const air = document.querySelector<HTMLElement>('.board-settles > canvas');
+      if (!air) return;
+      me.disconnect();
+      // (held part of the way, and pressed a quarter of a second later: a person's press, the same on a slow computer)
+      const go = air.getAnimations()[0]!, out = { frames: 0, two: 0, off: -1, held: false };
+      go.currentTime = 240;
+      go.pause();
+      window.setTimeout(() => {
+        const was = air.getBoundingClientRect();
+        out.held = air.isConnected;
+        document.querySelector<HTMLElement>('#go-menu')!.click();
+        const t0 = performance.now(), sheet = document.querySelector<HTMLElement>('.home-fold > canvas')?.getBoundingClientRect();
+        // the fold's own canvas holds the board it starts from: the picture in the air lies inside it
+        if (sheet) out.off = Math.max(0, sheet.x - was.x - was.width * .2, was.right - was.width * .2 - sheet.right);
+        const look = () => {
+          const fold = document.querySelector('.home-fold'), shown = document.querySelector<HTMLElement>('canvas.final-land');
+          if (fold) out.frames++;
+          if (fold && (document.querySelector('.board-settles') || (shown && getComputedStyle(shown).visibility !== 'hidden' && shown.getBoundingClientRect().width > 0))) out.two++;
+          if (performance.now() - t0 < 900) requestAnimationFrame(look); else w.__early = out;
+        };
+        requestAnimationFrame(look);
+      }, 250);
+    }).observe(document.body, { childList: true });
+  });
+  await win(page);
+  await page.waitForFunction(() => (window as unknown as { __early: unknown }).__early, undefined, { timeout: 40_000 });
+  const seen = await page.evaluate(() => (window as unknown as { __early: { frames: number; two: number; off: number; held: boolean } }).__early);
+  assert.equal(seen.two, 0, `${name}: never two boards (${seen.two} of ${seen.frames} frames)`);
+  if (seen.held) assert.ok(seen.off >= 0 && seen.off < 2, `${name}: it folds from where it was in the air (${seen.off.toFixed(1)} px)`);
+  await page.waitForFunction(() => !document.querySelector('.home-fold') && !document.querySelector('.board-settles'), undefined, { timeout: 15_000 });
+  ok(`${name}: it turns round in the air, one board (${seen.held ? 'held in the air' : 'it had landed'}, ${seen.frames} frames looked at)`);
+  assert.deepEqual(errors, []);
+  await context.close();
+};
+/** The phone is turned while the board is on its way into the card: the card still shows it afterwards. */
+const turned = async () => {
+  const { context, page, errors } = await open('/', WIN);
+  await page.evaluate(() => { // the flight is held until the page has its new shape
+    new MutationObserver((_, me) => { const go = document.querySelector('.board-settles > canvas')?.getAnimations()[0]; if (go) { me.disconnect(); go.pause(); } }).observe(document.body, { childList: true });
+  });
+  await win(page);
+  await page.waitForSelector('.board-settles', { state: 'attached', timeout: 40_000 });
+  await page.setViewportSize({ width: 844, height: 390 });
+  await page.waitForFunction(() => !document.querySelector('.board-settles'), undefined, { timeout: 15_000 });
+  await page.waitForTimeout(400);
+  const seen = await page.evaluate(() => { const c = document.querySelector<HTMLElement>('canvas.final-land'); return c ? `${getComputedStyle(c).visibility} ${c.getBoundingClientRect().width > 40}` : 'none'; });
+  assert.equal(seen, 'visible true', 'turned in mid-flight: the board is on the card');
+  ok('turned in mid-flight: the board is on the card');
+  assert.deepEqual(errors, []);
+  await context.close();
+};
 /** The card shows the Planet: my own land takes the board in; a player without any sees the card open, and nothing flies. */
 const land = async (width: number, height: number, whose: 'mine' | 'none') => {
   const name = `${width}x${height}, ${whose === 'mine' ? 'five tiles of mine' : 'no tile of mine'}`;
@@ -210,6 +270,8 @@ try {
   await Promise.all([again(() => toCard(390, 844)), again(() => other('a loss', '/', LOSS, false))]);
   await Promise.all([again(() => toCard(1440, 900)), again(() => other('Reduce motion', '/', WIN, true))]);
   await Promise.all([again(() => home(390, 844)), again(() => home(1440, 900))]);
+  await Promise.all([again(() => early(390, 844)), again(() => early(1440, 900))]);
+  await again(() => turned());
   // (one Planet at a time: two of them drawn by a computer without a graphics card starve each other)
   for (const [w, h, whose] of [[390, 844, 'mine'], [390, 844, 'none'], [844, 390, 'mine'], [1440, 900, 'mine']] as const) await again(() => land(w, h, whose));
   await again(() => midAir());

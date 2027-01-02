@@ -4530,3 +4530,13 @@ The page itself is unchanged by this note; both checks read two different moment
   the frame against the light a moment later, 0.41% here and 0.9% on GitHub. The check now keeps the light of the frame beside the card of the same frame.
 
 Both limits stand as they were. Each check was run against a page made wrong on purpose (the light 2% too big; the hand forbidden to step down) and fails on it, at 4.85 px and on four lines.
+
+### 2 January: `win-finish`, "never two boards": this time the page was wrong
+
+The check passed on 19bee466 and failed on the next run of the same commit (1440x900, 2 frames). The slow computer had pressed BACK TO MENU while the board was still on its 560 ms way into the card. The end of
+that way showed the card's board again, beside the one that folds. Anybody quick could see it; held in mid-flight the old page shows two boards in 3 of 18 frames at 390x844.
+
+- The board now turns round in the air: it folds from where it is, and its way into the card ends there (`final-board/mount.ts`, `taken`).
+- Beside it: a phone turned during those 560 ms left the card's board hidden for good. The way ends when the picture is painted again for the new shape.
+
+`win-finish` plays both on purpose now, holding the flight by hand so speed cannot decide. Nothing new is drawn and no timer is added.
