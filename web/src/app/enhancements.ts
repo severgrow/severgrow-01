@@ -38,6 +38,8 @@ export type EnhancementsHooks = {
   readonly blitzTimeoutTurn: () => void;
   readonly blocking: () => boolean;
   readonly board: BoardView;
+  readonly centreSideDock: () => void;
+  readonly sideDockStale: boolean;
   readonly busy: () => boolean;
   camera: ReturnType<typeof import('../player/camera.js').installCamera> | null;
   readonly coach: CoachProgress;
@@ -158,6 +160,7 @@ export function mountEnhancements(app: EnhancementsHooks) {
       app.camera = (await playerParts.camera).installCamera(board.svg, $('board-wrap'), {
         reduceMotion: () => app.settings.reduceMotion,
         changed: () => { app.smartCockpit?.sync(); if (lessonActive()) placeLessonPlate(); },
+        landed: () => { if (app.sideDockStale) app.centreSideDock(); },
       });
     }
     if (typeof __CHANNEL__ !== 'undefined' && __CHANNEL__ === 'test') {

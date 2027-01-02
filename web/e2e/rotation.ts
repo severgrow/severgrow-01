@@ -286,6 +286,39 @@ const globeInTheWindow = async (size: Size) => {
     await context.close();
   } catch (e) { check(`${name}: reached`, false, String(e).split('\n').slice(0, 3).join(' ')); }
 };
+/** A device so slow that the turn reaches the camera late: the board glides to its new place instead of being there, and the
+ *  last settling look at the table falls into that glide. The cockpit and the board were then placed from a board still on
+ *  its way, and stayed there (44 px too far right: CI 165074958404). The page's clock is moved, so no machine's speed decides. */
+const slowTurn = async (size: Size) => {
+  const name = `${size.width}x${size.height} turned on a slow device`, side = turned(size), lesson = SCREENS.find((s) => s.name === 'lesson')!;
+  try {
+    const fresh = await open(lesson, side), want = await settled(fresh.p);
+    await fresh.context.close();
+    const { context, p } = await open(lesson, size);
+    await settled(p);
+    await p.evaluate(() => {
+      const w = window as unknown as { setTimeout: (f: () => void, ms?: number, ...a: unknown[]) => number; __glide: number };
+      const now = performance.now.bind(performance), later = window.setTimeout.bind(window), frame = window.requestAnimationFrame.bind(window), set = Element.prototype.setAttribute;
+      // (after the stall the clock runs five times slower: the glide lasts a second and a half)
+      let stalled = 0; w.__glide = 0;
+      const clock = (t: number) => stalled ? stalled + 2000 + (t - stalled) / 5 : t;
+      performance.now = () => clock(now());
+      window.requestAnimationFrame = (f) => frame((t) => f(clock(t)));
+      // the turn: every settling look (80 to 1200 ms) comes at once, in the middle of the glide
+      w.setTimeout = (f, ms, ...a) => later(f, [80, 250, 600, 1200].includes(ms ?? 0) ? 300 : ms, ...a);
+      // (setting the table for the first time takes the device two seconds)
+      const put = CSSStyleDeclaration.prototype.setProperty;
+      CSSStyleDeclaration.prototype.setProperty = function (n: string, v: string | null, q?: string) { put.call(this, n, v, q); if (n === '--quad-board-x') stalled ||= now(); };
+      Element.prototype.setAttribute = function (n: string, v: string) { set.call(this, n, v); if (n === 'viewBox' && this.id === 'board') w.__glide++; };
+    });
+    await p.setViewportSize(side);
+    const got = await settled(p), off = differ({ ...want, boxes: pick(want.boxes) }, { ...got, boxes: pick(got.boxes) });
+    check(`${name}: the board glides (it is the case this is about)`, await p.evaluate(() => (window as unknown as { __glide: number }).__glide) > 4);
+    check(`${name}: the table is set round the board where it came to rest`, !off.length, `${off.length} differ: ${off.slice(0, 4).join('; ')}`);
+    await context.close();
+  } catch (e) { check(`${name}: reached`, false, String(e).split('\n').slice(0, 3).join(' ')); }
+};
+if (!ONLY || ONLY.includes('slow')) for (const s of sizes.filter((s) => s.width >= 700)) await slowTurn(s);
 if (!ONLY || ONLY.includes('window')) for (const s of sizes.filter((s) => s.width >= 700)) await globeInTheWindow(turned(s));
 await Promise.all((WEBKIT || sizes.some((s) => s.width >= 700) ? [0, 1] : [0, 1, 2]).map(async () => { for (let j = jobs.shift(); j; j = jobs.shift()) await one(j); }));
 check('no page errors', !errors.length, [...new Set(errors)].slice(0, 4).join(' | '));

@@ -25,6 +25,8 @@ export type LayoutHooks = {
   readonly board: BoardView;
   /** Frame the board again for the screen as it is (the camera; nothing if nothing changed). */
   readonly fitBoard: () => void;
+  /** The camera is gliding: the board is only passing through where it is now. */
+  readonly boardGlides: () => boolean;
   readonly branding: typeof import("../player/branding.js") | null;
   drawPileAnchorKey: string;
   lastAmbBoard: State['board'] | null;
@@ -222,6 +224,9 @@ export function mountLayout(app: LayoutHooks) {
       app.sideDockStale = false;
       return;
     }
+    // THE TABLE IS SET ROUND A BOARD AT REST. On a slow device a turned tablet's board still glided when it was measured here,
+    // and no later look came: it stayed 44 px too far right (CI 165074958404, 2027-01-01). The camera calls when it has landed.
+    if (app.boardGlides()) { app.sideDockStale = true; return; }
     const tiles = document.querySelector('#board-wrap .l-base')?.getBoundingClientRect();
     const box = document.getElementById('futa04-box')?.getBoundingClientRect();
     if (!tiles || !box || tiles.width === 0 || box.width === 0) return; // not drawn yet: the next render retries

@@ -76,7 +76,7 @@ export const pointerBook = () => {
 
 const ease = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
 
-export const installCamera = (svg: SVGSVGElement, wrap: HTMLElement, hooks: { reduceMotion: () => boolean; changed: () => void }) => {
+export const installCamera = (svg: SVGSVGElement, wrap: HTMLElement, hooks: { reduceMotion: () => boolean; changed: () => void; /** A glide has come to rest: what was waiting to measure the board may. */ landed?: () => void }) => {
   let base: Rect | null = null; // the whole map (what the board itself sets)
   let view: Rect | null = null; // what is shown
   let mine = '';
@@ -90,6 +90,8 @@ export const installCamera = (svg: SVGSVGElement, wrap: HTMLElement, hooks: { re
   let pending = false;
   let input: CamInput | null = null;
   let anim = 0;
+  /** The view is on its way: whoever measures the board now reads a place it is only passing through. */
+  let gliding = false;
   let peekTimer = 0;
   const book = pointerBook();
   let culled = false;
@@ -270,27 +272,32 @@ export const installCamera = (svg: SVGSVGElement, wrap: HTMLElement, hooks: { re
 
   const show = (r: Rect, instant = false) => {
     cancelAnimationFrame(anim);
+    const passing = gliding;
+    gliding = false;
     uncull();
     const from = view ?? r;
     if (instant || hooks.reduceMotion() || !view) {
       write(r);
       settle();
+      if (passing) hooks.landed?.();
       return;
     }
     wrap.classList.add('cam-zoomed');
+    gliding = true;
     const t0 = performance.now();
     const step = (now: number) => {
       const k = Math.min(1, (now - t0) / CAMERA.ms);
       const e = ease(k);
       write({ x: from.x + (r.x - from.x) * e, y: from.y + (r.y - from.y) * e, w: from.w + (r.w - from.w) * e, h: from.h + (r.h - from.h) * e });
       if (k < 1) anim = requestAnimationFrame(step);
-      else settle();
+      else { settle(); hooks.landed?.(); }
     };
     anim = requestAnimationFrame(step);
   };
 
   /** After a move: draw only the hexes in view (huge maps stay fast), then the arrows. */
   const settle = () => {
+    gliding = false;
     clip();
     cull();
     drawArrows();
@@ -423,6 +430,7 @@ export const installCamera = (svg: SVGSVGElement, wrap: HTMLElement, hooks: { re
     return { x: p.x, y: p.y };
   };
   const manual = (r: Rect) => {
+    gliding = false;
     cancelAnimationFrame(anim);
     clearTimeout(peekTimer);
     uncull();
@@ -587,6 +595,7 @@ export const installCamera = (svg: SVGSVGElement, wrap: HTMLElement, hooks: { re
     isWhole: () => whole(),
     /** The tile size shown now (CSS px, centre to centre). */
     tile: () => (view ? tileOf(view) : 0),
+    gliding: () => gliding,
     offscreen: () => arrows.childElementCount,
   };
 };

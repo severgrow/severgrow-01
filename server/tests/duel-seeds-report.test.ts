@@ -107,11 +107,19 @@ const duelAtTurn = async (h: ReturnType<typeof harness>, turnNumber: number) => 
   throw new Error('twenty deals in a row finished before the turn asked for');
 };
 
+/** A duel played out that somebody WON. A random deal may end level (both are then paid the draw, 6 and 6: full
+ *  check of 2027-01-02): that deal is set aside and another is dealt, up to 20 times. */
+const wonDuel = async () => {
+  for (let attempt = 0; attempt < 20; attempt += 1) {
+    const h = harness(), d = await duel(h), finished = await playToEnd(h, d.matchId, d.a, d.b);
+    if (typeof finished?.result?.winner === 'number') return { h, ...d, finished };
+  }
+  throw new Error('twenty deals in a row ended level');
+};
+
 describe('a finished duel reports what each seat was paid', () => {
   it('the winner gets +15 and the loser +4, on their OWN payloads', async () => {
-    const h = harness();
-    const { a, b, matchId } = await duel(h);
-    const finished = await playToEnd(h, matchId, a, b);
+    const { h, a, b, matchId, finished } = await wonDuel();
     expect(finished?.status).toBe('finished');
     expect(finished?.state.phase).toBe('GAME_OVER');
 

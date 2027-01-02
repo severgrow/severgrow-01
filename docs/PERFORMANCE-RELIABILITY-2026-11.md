@@ -4540,3 +4540,17 @@ that way showed the card's board again, beside the one that folds. Anybody quick
 - Beside it: a phone turned during those 560 ms left the card's board hidden for good. The way ends when the picture is painted again for the new shape.
 
 `win-finish` plays both on purpose now, holding the flight by hand so speed cannot decide. Nothing new is drawn and no timer is added.
+
+### 2 January: `rotation-tablet`, the board 44 px too far right: the page again
+
+On 8bbe1eb9 a tablet turned on its side in the first lesson had its board at 82 where a tablet opened on its side has it at 38, for good (CI 165074958404).
+
+- The table (board, cockpit, hand) is set from where the board stands, at once and then 80, 250, 600 and 1200 ms after a turn. The camera puts a turned board straight in place, but only for 1.5 s after the
+  turn: a device that is busy for longer has it GLIDE there (300 ms), and its late timers all fall into that glide. The table was set round a board on its way, and no later look came.
+- The camera now says when it glides (`gliding`) and when it has landed (`landed`); nothing is measured in between, and the table is set once on landing (`app/layout.ts`, `placeCockpit`).
+
+It never came by itself here (15 turns under load, 64 more at four times slower). `rotation` now makes it happen on tablets by moving the page's own clock: the old page ends 142 px off, 3 of 3 runs; the new one in
+place, 3 of 3. No timer and no frame is added: an ordinary turn and an ordinary move do not glide on a wide table.
+
+Seen beside it, on the new working machine only: `light-fit` reads 1.1 to 1.6 px at 1440x900 or 1800x1125 for one card, mostly in the very frame its light comes on (0 to 1 ms). The build before reads the same numbers
+(2 runs each, turn about); GitHub's run passes. Cause not found; the limit stands.

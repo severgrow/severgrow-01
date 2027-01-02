@@ -735,6 +735,8 @@ const { mountPlayerEnhancements } = mountEnhancements({
   scheduleBot: () => scheduleBot(),
   startBlitzMatch: (...a) => startBlitzMatch(...a),
   startGame: (...a) => startGame(...a),
+  centreSideDock: () => centreSideDock(),
+  get sideDockStale() { return sideDockStale; },
   toggleMatchIntel: () => toggleMatchIntel(),
   tutorialTapAnywhere: () => tutorialTapAnywhere(),
   get blitz() { return blitz; }, set blitz(v) { blitz = v; },
@@ -1477,6 +1479,7 @@ const {
 } = mountLayout({
   board, branding, look, render, theme,
   fitBoard,
+  boardGlides: () => !!camera?.gliding(),
   get drawPileAnchorKey() { return drawPileAnchorKey; }, set drawPileAnchorKey(v) { drawPileAnchorKey = v; },
   get lastAmbBoard() { return lastAmbBoard; }, set lastAmbBoard(v) { lastAmbBoard = v; },
   get lastBoard() { return lastBoard; }, set lastBoard(v) { lastBoard = v; },
