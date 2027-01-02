@@ -24,6 +24,8 @@
 .ghost-num {
   font-variant-numeric: lining-nums tabular-nums;
 }
+/* A title is Besley, whose equal-width zero is a thin stand-in ("Level 10"): titles keep its own digits. */
+h1, h2, h3 { font-variant-numeric: lining-nums; }
 /* Primary = .btn.primary (one per moment), Secondary = .btn.ghost, Tertiary = .btn.link */
 /* The ONE press implementation. web/src/logic/press.ts paints data-pressed, --press-depth (the
    shape's compression) and --press-drop (its physical depth in px) on pointerdown (and on

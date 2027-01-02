@@ -42,6 +42,9 @@ import { WorldEconomyService } from './seeds/service.js';
 import { createWorldEconomyRouter } from './seeds/router.js';
 import { postgresAdminStore } from './admin/postgres.js';
 import { createAdminRouter } from './admin/router.js';
+import { postgresInboxStore } from './inbox/postgres.js';
+import { createInboxRouter } from './inbox/router.js';
+import { InboxService } from './inbox/service.js';
 import {
   classifyDatabaseUrl,
   edgePoolOptions,
@@ -196,6 +199,8 @@ const buildRuntime = async (): Promise<EdgeRuntime> => {
   });
   // Anonymous speed reports (speed/speed.ts): one store for the route and the admin summary.
   const speedStore = postgresSpeedStore(pool);
+  // The inbox (docs/online/INBOX.md): one store for the players' route and the admin page.
+  const inboxStore = postgresInboxStore(pool);
   // Ranked (docs/game/RANKED.md): its own search and tables; the match it makes is an ordinary live duel.
   const ranked = new RankedService({ store: postgresRankedStore(pool), storage: live.storage, live: live.service, server: edgeConfig, liveConfig: DEFAULT_LIVE_CONFIG,
     now: () => service.serverNow(), ...(live.notifier ? { notifier: live.notifier } : {}) });
@@ -203,7 +208,9 @@ const buildRuntime = async (): Promise<EdgeRuntime> => {
     achievementsOf,
     onlineBlitzBest: async (id) => (await streakStore.onlineBlitz(id, service.serverNow())).best,
   }, live: chainRouters(live.router(service), createRankedRouter({ ranked, authenticate: (t) => service.authenticate(t), now: () => service.serverNow() }), createChatRouter({ store: postgresChatStore(pool), service, storage: live.storage,
-    ...(supaUrl && supaKey ? { notifier: chatNotifier(supaUrl, supaKey)! } : {}) }), createTerritoryChatRouter({ store: postgresTerritoryChatStore(pool), service, storage: live.storage, flags: serverFlags }), createWorldEconomyRouter({ economy, authenticate: (t) => service.authenticate(t), worldReadsPerIpPerHour: edgeConfig.rateLimits.worldPerIpPerHour }), createStreakRouter({ store: streakStore, authenticate: (t) => service.authenticate(t), now: () => service.serverNow(), achievementsOf }), createFeedbackRouter({ store: postgresFeedbackStore(pool), storage: live.storage, authenticate: (t) => service.authenticate(t), now: () => service.serverNow() }), createSpeedRouter({ store: speedStore, storage: live.storage, now: () => service.serverNow() }), accounts, createAdminRouter({ store: postgresAdminStore(pool), economy: economyStore, authenticate: (t) => service.authenticate(t), config: edgeConfig, now: () => service.serverNow(), rulesVersion: service.rulesVersion, storage: live.storage, pingDb: () => service.pingStorage(), log, sendEmail: edgeConfig.alertEmail?.key ? resendSender(edgeConfig.alertEmail.key) : null, flags: serverFlags, speed: speedStore })) });
+    ...(supaUrl && supaKey ? { notifier: chatNotifier(supaUrl, supaKey)! } : {}) }), createTerritoryChatRouter({ store: postgresTerritoryChatStore(pool), service, storage: live.storage, flags: serverFlags }), createWorldEconomyRouter({ economy, authenticate: (t) => service.authenticate(t), worldReadsPerIpPerHour: edgeConfig.rateLimits.worldPerIpPerHour }), createStreakRouter({ store: streakStore, authenticate: (t) => service.authenticate(t), now: () => service.serverNow(), achievementsOf }), createFeedbackRouter({ store: postgresFeedbackStore(pool), storage: live.storage, authenticate: (t) => service.authenticate(t), now: () => service.serverNow() }), createSpeedRouter({ store: speedStore, storage: live.storage, now: () => service.serverNow() }), accounts,
+    createInboxRouter({ inbox: new InboxService(inboxStore, () => service.serverNow()), authenticate: (t) => service.authenticate(t), now: () => service.serverNow() }),
+    createAdminRouter({ store: postgresAdminStore(pool), economy: economyStore, authenticate: (t) => service.authenticate(t), config: edgeConfig, now: () => service.serverNow(), rulesVersion: service.rulesVersion, storage: live.storage, pingDb: () => service.pingStorage(), log, sendEmail: edgeConfig.alertEmail?.key ? resendSender(edgeConfig.alertEmail.key) : null, flags: serverFlags, speed: speedStore, inbox: inboxStore })) });
   return { app, service, dbInfo: classifyDatabaseUrl(databaseUrl) };
 };
 

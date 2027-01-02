@@ -137,6 +137,18 @@ Do **not** raise `EDGE_POOL_MAX` to "fix" 500s on the Session pooler: more conne
 makes the exhaustion worse. Switch to the Transaction pooler instead. Redeploy after changing a
 secret so a fresh isolate picks it up.
 
+## The inbox: migration 0040 + bundle (2027-01-01)
+
+Additive and safe in either order ([online/INBOX.md](online/INBOX.md)). `deploy-server.yml` does both.
+
+1. `server/migrations/0040_inbox.sql`: two new tables (RLS on), nothing that exists changes.
+2. The rebuilt bundle adds `/v1/inbox`, `/v1/admin/inbox` and `inbox` in `/v1/health` features. Giving Seeds or a skin, pausing a
+   chat, resetting a name and resolving a report now also leave a message; should that fail, the action itself still stands.
+3. The live page does not know the routes. A page that does shows no key while the server lacks them.
+4. `/admin/` is built from the LIVE commit, so its Messages page arrives with the next promote, not with /test.
+
+To take it back: deploy the bundle before it. The tables can stay.
+
 ## Ranked: migration 0039 + bundle (2026-12-27)
 
 Additive and safe in either order (docs/game/RANKED.md; owner: "Yes, on test"). `deploy-server.yml` does both.

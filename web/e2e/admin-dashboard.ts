@@ -27,6 +27,7 @@ import { memoryServerFlags } from '../../server/src/flags.js';
 import { createTerritoryChatRouter, memoryTerritoryChatStore } from '../../server/src/chat/territory.js';
 import { WorldEconomyService } from '../../server/src/seeds/service.js';
 import { MemoryWorldEconomyStore } from '../../server/src/seeds/memory.js';
+import { MemoryInboxStore } from '../../server/src/inbox/memory.js';
 import { hashToken, newId, newToken } from '../../server/src/ids.js';
 import { playerTag } from '../../src/player-tag.js';
 import { serveStaticDist } from './helpers/preview-port.js';
@@ -57,6 +58,8 @@ type Seeded = {
   duelMatchId: string;
   /** The API's own Seeds/world store, so an edit made by clicking is checked on the server side. */
   economyStore: MemoryWorldEconomyStore;
+  inbox: MemoryInboxStore;
+  otherId: string;
   counts: { reports: number; claims: number; matches: number; logs: string[] };
 };
 
@@ -82,6 +85,7 @@ const startApi = async (): Promise<Seeded> => {
   const feedback = new MemoryFeedbackStore();
   const economyStore = new MemoryWorldEconomyStore();
   const links = new MemoryIdentityLinkStore();
+  const inbox = new MemoryInboxStore({ storage, economy: economyStore, feedback });
   const economy = new WorldEconomyService(economyStore, storage, () => Date.now());
   const service = new MatchService({ storage, config, economy, now: () => Date.now() });
 
@@ -184,6 +188,7 @@ const startApi = async (): Promise<Seeded> => {
     // The deployed server gives the Ops screen its speed reports (edge-entry.ts); without a store the
     // summary answers 404 and the page logs it as a failed load (2026-12-05).
     speed: new MemorySpeedStore(),
+    inbox,
   });
   const app = createFetchApp({
     service,
@@ -227,6 +232,8 @@ const startApi = async (): Promise<Seeded> => {
     playerId: owner.player.id,
     duelMatchId: created.match.matchId,
     economyStore,
+    inbox,
+    otherId: other.player.id,
     counts: { reports: feedback.rows.length, claims: economyStore.claims.size, matches: storage.allMatches().length, logs },
   };
 };
@@ -508,7 +515,7 @@ const textOf = (page: Page): Promise<string> => page.evaluate(() => document.bod
   check('players lists the seeded players', /BrambleOwl/.test(playersText), playersText.split('\n').slice(0, 8).join(' | '));
   check('players shows the journey and where they left off', /The journey/.test(playersText) && /Where they left off/.test(playersText));
   await page.getByText('How players are counted', { exact: true }).click();
-  check('players exposes what its data can see through a disclosure', /lessons 1-10/.test(await textOf(page)));
+  check('players exposes what its data can see through a disclosure', /Moves in a game against the computer/.test(await textOf(page)));
   await page.locator('#ctl-q').fill('bramble');
   await page.locator('#ctl-q').press('Enter');
   await tick(300);
@@ -685,8 +692,66 @@ const textOf = (page: Page): Promise<string> => page.evaluate(() => document.bod
   await context.close();
 }
 
-// ---------------------------------------------------------------------------- (b2) the four pages, on a phone
-// Launch readiness (2026-11-23): Today / Players / Problems / More, phone first. Each opens at 390x844,
+// ---------------------------------------------------------------------------- messages to the players' inboxes
+// Owner, 2027-01-01: "make sure in /admin I can send messages to all or individual players". Sent by
+// pressing the page's own keys, and checked in the store the game reads its inbox from.
+{
+  const { context, page } = await openAs(seeded.adminToken, seeded.playerId, 'RYK');
+  await page.setViewportSize({ width: 390, height: 844 });
+  const asked: string[] = [];
+  page.on('dialog', (dialog) => { asked.push(dialog.message()); void dialog.accept(); });
+  const notes = () => seeded.inbox.rows.filter((r) => r.kind === 'note');
+  const says = (words: string) => page.waitForFunction((w) => document.body.innerText.includes(w), words, { timeout: 10_000 }).then(() => true, () => false);
+  const send = page.getByRole('button', { name: 'Send', exact: true });
+
+  await goto(page, '/messages');
+  await page.waitForSelector('#msg-title');
+  await send.click();
+  check('messages: an empty one is not sent, and says what is missing', await says('Write a title.') && asked.length === 0 && notes().length === 0);
+  await page.locator('#msg-title').fill('A new <b>version</b> is out');
+  await page.locator('#msg-body').fill('Games start on an empty board now.\nHave fun.');
+  check('messages: the preview shows the words as plain text', /A new <b>version<\/b> is out/.test(await page.locator('.msg-preview').innerText()) && await page.locator('.msg-preview b').count() === 0);
+  await page.screenshot({ path: `${OUT}phone-message-written.png`, fullPage: true });
+  await send.click();
+  check('messages: one confirmation names who gets it', await says('Sent to everyone.') && asked.length === 1 && /EVERYONE/.test(asked[0]!));
+  check('messages: it is in everyone\'s inbox', notes().length === 1 && notes()[0]!.playerId === null && notes()[0]!.body === 'Games start on an empty board now.\nHave fun.');
+  check('messages: the list says who it went to and how many have read it', await says('Everyone · read by 0 of'));
+
+  await page.locator('#msg-to').selectOption('one');
+  await page.locator('#msg-who').fill('BrambleOwl');
+  await page.getByRole('button', { name: 'Find', exact: true }).click();
+  check('messages: a guest has no inbox, and the page says so', await says('plays as a guest'));
+  await page.locator('#msg-title').fill('Thank you');
+  await send.click();
+  check('messages: nothing goes out without a player who was found', await says('Find the player first.') && notes().length === 1);
+
+  // From a player's own page; the first answer is lost on the way back, and the message still arrives once.
+  await goto(page, '/player?q=HazelFinch');
+  await page.getByRole('button', { name: 'Write to HazelFinch' }).click();
+  check('messages: a player\'s page opens it addressed to them', await says('To HazelFinch #'));
+  let first = true;
+  await page.route('**/v1/admin/inbox', async (route) => {
+    if (route.request().method() !== 'POST' || !first) return route.continue();
+    first = false;
+    await route.fetch();
+    await route.abort('failed');
+  });
+  await page.locator('#msg-title').fill('Thank you');
+  await page.locator('#msg-body').fill('Your report helped.');
+  await send.click();
+  await page.getByRole('button', { name: 'Send again', exact: true }).click();
+  check('messages: a lost answer is sent again and arrives once', await says('Sent to HazelFinch') && notes().length === 2 && notes()[1]!.playerId === seeded.otherId);
+
+  await page.getByRole('button', { name: 'Take back' }).first().click();
+  const gone = await page.waitForFunction(() => !document.querySelector('.msg-sent')?.textContent?.includes('Your report helped.'), undefined, { timeout: 10_000 }).then(() => true, () => false);
+  check('messages: one can be taken back', gone && notes().length === 1, `${notes().length} left`);
+  const wide = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+  check('messages: nothing is wider than the phone', wide <= 1, `${wide}px`);
+  await context.close();
+}
+
+// ---------------------------------------------------------------------------- (b2) the five pages, on a phone
+// Launch readiness (2026-11-23): Today / Players / Problems / More, phone first (Messages joined 2027-01-01). Each opens at 390x844,
 // keeps every tap target at least 44px tall, and is screenshotted (SHOTS, outside the repo).
 {
   const { context, page } = await openAs(seeded.adminToken, seeded.playerId, 'RYK');
@@ -700,6 +765,7 @@ const textOf = (page: Page): Promise<string> => page.evaluate(() => document.bod
   const pages: [string, string, RegExp][] = [
     ['/today', 'today', /new players[\s\S]*active players[\s\S]*online games[\s\S]*returned today/i],
     ['/players', 'players', /Came from[\s\S]*How far they got/],
+    ['/messages', 'messages', /New message[\s\S]*Everyone with an account[\s\S]*Sent/],
     ['/problems', 'problems', /Player reports[\s\S]*Problem reports[\s\S]*Errors[\s\S]*Server health/],
     ['/more', 'more', /Bots and test accounts[\s\S]*Seeds and world[\s\S]*Health and ops/],
   ];
@@ -710,7 +776,7 @@ const textOf = (page: Page): Promise<string> => page.evaluate(() => document.bod
     const ms = Date.now() - started;
     check(`${name}: opens on a phone and says what it should`, ok, `${ms} ms`);
     const tabs = await page.locator('#nav a').count();
-    check(`${name}: four tabs, nothing else, in the menu`, tabs === 4, `${tabs}`);
+    check(`${name}: five tabs, nothing else, in the menu`, tabs === 5, `${tabs}`);
     const small = await page.evaluate(() => [...document.querySelectorAll<HTMLElement>('#nav a, #view button, .more-link')]
       .filter((el) => el.offsetParent !== null && el.getBoundingClientRect().height < 44)
       .map((el) => `${el.textContent?.trim().slice(0, 20)}:${Math.round(el.getBoundingClientRect().height)}`));
@@ -724,7 +790,7 @@ const textOf = (page: Page): Promise<string> => page.evaluate(() => document.bod
   check('Today counts the lesson-only visitor under their source', /playmygame/.test(await textOf(page)));
   check('Today charts the actual source and first-week milestones',
     await page.getByRole('img', { name: 'playmygame: 1', exact: true }).count() > 0 &&
-    await page.getByRole('img', { name: /Lesson 1: 1/ }).count() > 0);
+    await page.getByRole('img', { name: /Level 1: 1/ }).count() > 0);
   await goto(page, '/players');
   const testTraffic = page.getByRole('link', { name: /Automated tests/ });
   await testTraffic.waitFor();

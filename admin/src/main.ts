@@ -27,23 +27,25 @@ import { renderStatus } from './screens/status.js';
 import { renderAnalytics } from './screens/analytics.js';
 import { renderToday } from './screens/today.js';
 import { renderProblems } from './screens/problems.js';
+import { renderMessages } from './screens/messages.js';
 import { renderMore } from './screens/more.js';
 import { formatDateTime, parseHash } from './format.js';
 
 /**
- * FOUR PAGES (launch readiness, 2026-11-23: "only what's useful, readable on a phone"). Today is the
+ * FIVE PAGES (Messages joined on 2027-01-01) (launch readiness, 2026-11-23: "only what's useful, readable on a phone"). Today is the
  * home page; every older screen keeps its address and is reached from More (or from Players and
  * Problems where it belongs), so nothing the owner uses was removed.
  */
 const ROUTES: readonly { route: string; label: string }[] = [
   { route: 'today', label: 'Today' },
   { route: 'players', label: 'Players' },
+  { route: 'messages', label: 'Messages' },
   { route: 'problems', label: 'Problems' },
   { route: 'more', label: 'More' },
 ];
-/** Which of the four tabs an older screen belongs under, for the highlight. */
+/** Which of the tabs an older screen belongs under, for the highlight. */
 const TAB_OF: Record<string, string> = {
-  today: 'today', players: 'players', player: 'players', problems: 'problems', reports: 'problems', status: 'problems',
+  today: 'today', players: 'players', player: 'players', messages: 'messages', problems: 'problems', reports: 'problems', status: 'problems',
   more: 'more', bots: 'more', campaign: 'more', matches: 'more', match: 'more', seeds: 'more', ops: 'more', overview: 'more', analytics: 'more',
 };
 
@@ -92,7 +94,7 @@ const render = (session: AdminSession, api: AdminApi, source: TokenSource): void
     denied: showDenied,
   };
 
-  // Navigation: four tabs. A phone shows them as one row at the top (admin.css).
+  // Navigation: five tabs. A phone shows them as one row at the top (admin.css).
   nav.replaceChildren(
     ...ROUTES.map((entry) => el('a', { href: `#/${entry.route}`, text: entry.label, dataset: { route: entry.route } })),
   );
@@ -118,6 +120,9 @@ const render = (session: AdminSession, api: AdminApi, source: TokenSource): void
         return;
       case 'problems':
         await renderProblems(view, ctxIn);
+        return;
+      case 'messages':
+        await renderMessages(view, ctxIn, params);
         return;
       case 'more':
         renderMore(view, ctxIn);

@@ -220,6 +220,7 @@ import { mountDeskWindow, type DeskPaneMount } from './app/desk-window.js';
 import type { DeskPaneId } from './logic/desk-window-plan.js';
 import { mountFaceDown } from './face-down/index.js';
 import { mountRanked } from './ranked/index.js';
+import { mountInbox } from './inbox/index.js';
 import { mountReviewDoor } from './menu/review-door.js';
 import { mountUnlocks } from './menu/unlocks.js';
 import { mountCornerKey } from './accounts/corner-key.js';
@@ -2034,6 +2035,7 @@ function offerEndOfGamePrompts(): void {
   }, 700);
 }
 mountAppWindowButton(INSTALL.desktop.windowButton); // computers: open in its own window / full screen
+const inbox = mountInbox({ storage: store }); // (after it: it stands beside that key)
 // once the photo-like grass and lava are painted (in the background), redraw the board with them
 if (!IS_FUTA04) onPhotosReady(() => {
   lastBoard = null;
@@ -2159,6 +2161,7 @@ let onlineResign: (() => void) | null = null;
 // (accounts/sign-in-gate.ts). Any other visit passes straight through.
 // ---------- the online start-up: the lobby, opening a duel, Resign, the starter lottery, live duels (app/online-boot.ts) ----------
 mountOnlineBoot({
+  inbox,
   ranked,
   readable,
   animLog, announceTurn, armRevealWatchdog, board, campaignResume, caption, continueCampaignMatch,

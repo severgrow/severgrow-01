@@ -41,8 +41,8 @@ export type PlayerFacts = {
 /** The furthest first-session step, in plain words (most advanced first). */
 const FURTHEST: [string, string][] = [
   ['signed_in', 'Signed in'], ['online_done', 'Played online'], ['practice_done', 'Played Practice'],
-  ['lesson10_done', 'Finished lesson 10'], ['lesson3_done', 'Finished lesson 3'], ['lesson1_done', 'Finished lesson 1'],
-  ['lesson1_started', 'Started lesson 1'], ['stayed_60s', 'Stayed a minute'], ['opened', 'Opened the game'],
+  ['lesson10_done', 'Finished level 10'], ['lesson3_done', 'Finished level 3'], ['lesson1_done', 'Finished level 1'],
+  ['lesson1_started', 'Started level 1'], ['stayed_60s', 'Stayed a minute'], ['opened', 'Opened the game'],
 ];
 export const furthestStep = (milestones: readonly string[]): string =>
   FURTHEST.find(([m]) => milestones.includes(m))?.[1] ?? 'Not recorded';

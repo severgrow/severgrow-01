@@ -1,0 +1,18 @@
+/* THE INBOX'S KEY (inbox/index.ts): a bare cream glyph in the menu's other corner, the sound key's twin
+   (player/menu-sound-key.ts): one size, one inset, one light. Beside the full-screen key where there is one. */
+#menu-inbox {
+  position: absolute; top: max(14px, env(safe-area-inset-top)); right: max(14px, env(safe-area-inset-right));
+  z-index: 3; width: 44px; height: 44px; padding: 0; margin: 0; border: 0; border-radius: 22px;
+  display: grid; place-items: center; background: transparent; color: #e8ddc5; opacity: .55;
+  cursor: pointer; -webkit-tap-highlight-color: transparent;
+}
+#menu-inbox[hidden] { display: none; }
+#app-window:not([hidden]) ~ #menu-inbox { top: calc(env(safe-area-inset-top, 0px) + 14px); right: calc(env(safe-area-inset-right, 0px) + 62px); }
+html.home-screen-app #menu-inbox { top: max(14px, calc(env(safe-area-inset-top, 0px) + var(--app-edge-clear))); }
+#menu-inbox > svg { grid-area: 1 / 1; width: 20px; height: 20px; }
+/* Something new: the tray is lit, with one small still lamp at its corner. */
+#menu-inbox.is-new { opacity: 1; }
+#menu-inbox > i { grid-area: 1 / 1; width: 7px; height: 7px; border-radius: 50%; background: #fae7c8; transform: translate(calc(150% + 1px), calc(-150% + 1px)); box-shadow: 0 0 8px rgba(250, 231, 200, .7); }
+#menu-inbox:not(.is-new) > i { display: none; }
+#menu-inbox:focus-visible { outline: 2px solid #e8ddc5; outline-offset: 2px; opacity: 1; }
+@media (hover: hover) { #menu-inbox:not(.is-new):hover { opacity: .85; } }

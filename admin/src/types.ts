@@ -58,6 +58,9 @@ export type OpsResponse = {
 /** Anonymous speed reports, last 7 days, per release (server/src/speed/speed.ts). */
 export type SpeedResponse = { ok: true; serverNow: number } & import('../../server/src/speed/speed.js').SpeedSummary;
 
+/** What was sent to the inboxes (server/src/inbox/admin.ts). */
+export type InboxSentResponse = { ok: true; messages: import('../../server/src/inbox/types.js').InboxSent[]; limits: { title: number; body: number }; serverNow: number };
+
 export type LedgerResponse = { ok: true; rows: AdminLedgerRow[]; total: number; nextCursor: string | null; serverNow: number };
 
 export type EconomyResponse = { ok: true; economy: AdminEconomy; serverNow: number };

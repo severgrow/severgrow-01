@@ -70,6 +70,7 @@ export const renderPlayer = async (host: HTMLElement, ctx: Ctx, params: URLSearc
       ],
     ),
 
+    player.kind === 'account' ? card('Message', [button(`Write to ${player.displayName ?? 'this player'}`, () => ctx.navigate(`#/messages?q=${encodeURIComponent(player.id)}`), { primary: true })], { sub: 'It waits in their inbox.' }) : '',
     moderationCard(ctx, player.id, nameOf(player), player.chatSilencedUntil, query),
     addSeedsCard(ctx, player.id, nameOf(player), query),
 

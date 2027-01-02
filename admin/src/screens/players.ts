@@ -1,7 +1,7 @@
 // Players — every account and guest the server knows: who they are, how far they got, and the last
 // thing the server recorded about them ("where they left").
 //
-// Only recorded rows are used (server/src/admin/players.ts). What happens offline — lessons 1-10,
+// Only recorded rows are used (server/src/admin/players.ts). What happens offline — levels 1-10,
 // campaign levels that pay no Seeds, single-player games — never reaches the server, so it is not
 // here; the honesty panel at the bottom says so.
 import type { AdminPlayers, AdminPlayersRow } from '../../../server/src/admin/players.js';
@@ -47,7 +47,7 @@ export const renderPlayers = async (host: HTMLElement, ctx: Ctx, params: URLSear
   );
   host.append(
     el('details', { class: 'admin-notes' }, el('summary', { text: 'How players are counted' }), honesty('What this page cannot see', [
-      'Anything a player does offline: lessons 1-10, campaign levels that pay no Seeds, and practice games never reach the server. A player who never opened online play is not listed at all.',
+      'Moves in a game against the computer never reach the server: of levels 1-10 and Practice only the first-week milestones do, and only from players who share usage stats.',
       '"Last seen" is the newest recorded row of any kind (an online match, a verified campaign clear, a world tile, a report, a live presence ping) — not a visit log.',
       'The highest level is the highest campaign level the server verified a win on (level 11 and up).',
     ])),

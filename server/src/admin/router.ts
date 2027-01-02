@@ -34,6 +34,10 @@ import { ADMIN_GRANT_MAX, ADMIN_GRANT_REASON_MAX, CSV_MAX_ROWS, MAX_PAGE, TAG_SC
 import { clampLimit } from './util.js';
 import { natureName } from '../nature-names.js';
 import { SILENCE_FOREVER } from '../chat/silence.js';
+import { inboxAdmin } from '../inbox/admin.js';
+import { InboxService } from '../inbox/service.js';
+import type { InboxStore } from '../inbox/types.js';
+import { SKIN_NAMES, TEAM } from '../inbox/words.js';
 import { statusChecks } from './status.js';
 import { CURRENT_BOT_VERSION } from '../../../src/bots/versions.js';
 import { SPEED_SUMMARY_DAYS, shapeSpeed, type SpeedStore } from '../speed/speed.js';
@@ -145,6 +149,8 @@ export type AdminRouterDeps = {
   sendEmail?: SendEmail | null;
   /** Owner switches (flags.ts); absent -> the global-chat switch answers 404. */
   flags?: ServerFlags | null;
+  /** The players' inbox (inbox/types.ts); absent -> no message is sent, and its page answers 404. */
+  inbox?: InboxStore | null;
   /** Anonymous speed reports (speed/speed.ts); absent -> the speed summary answers 404. */
   speed?: SpeedStore | null;
 };
@@ -156,6 +162,8 @@ export const isAdminPlayer = (playerId: string, allowlist: readonly string[]): b
 export const createAdminRouter = (deps: AdminRouterDeps): AdminRouter => {
   const log = deps.log ?? (() => undefined);
   const readsPerHour = deps.readsPerHour ?? 1200;
+  // What the team does for a player, or about them, is told in their inbox: best effort, once per event.
+  const inbox = deps.inbox ? new InboxService(deps.inbox, deps.now, log) : null;
 
   /**
    * The one place authorization happens. Returns the authenticated player, or throws.
@@ -465,8 +473,20 @@ export const createAdminRouter = (deps: AdminRouterDeps): AdminRouter => {
         detail: { from: result.previous, to: status, changed: result.changed, noteLength: note.length },
         now,
       });
+      if (status === 'resolved' && result.changed && deps.inbox) {
+        const from = await deps.inbox.reporter(reportId).catch(() => null);
+        if (from) await inbox?.tell(from, `report:${reportId}`, 'report', TEAM.report);
+      }
       return { status: 200, body: { ok: true, reportId, status, noteLength: note.length, previous: result.previous, changed: result.changed, serverNow: now } };
     }
+
+    // ---------------------------------------------------------------- the players' inbox (owner, 2027-01-01)
+    const mail = await inboxAdmin(req, path, {
+      store: deps.inbox, actorId: player.id, now,
+      player: async (id) => (await deps.store.playerLookup({ id }))?.player ?? null,
+      audit: (action, targetId, detail) => audit({ actorId: player.id, action, targetType: targetId === 'everyone' ? 'everyone' : 'player', targetId, detail, now }),
+    });
+    if (mail) return mail;
 
     // ---------------------------------------------------------------- add Seeds (owner, 2026-10-24)
     const grantRoute = /^\/v1\/admin\/players\/([^/]+)\/seeds$/.exec(path);
@@ -485,6 +505,7 @@ export const createAdminRouter = (deps: AdminRouterDeps): AdminRouter => {
       const result = await deps.store.grantSeeds({ playerId: playerId.toLowerCase(), amount, reason, actorId: player.id, requestId, now });
       if (result === null) throw new ApiError('NOT_FOUND', 'That player does not exist.');
       // grantSeeds owns the payment and audit in one transaction, including idempotent retries.
+      if (!result.replayed) await inbox?.tell(playerId.toLowerCase(), `seeds:${requestId}`, 'gift', TEAM.seeds(amount));
       log(`ADMIN_GRANT player:${player.id} to:${playerId} amount:${amount} replayed:${result.replayed}`);
       return { status: 200, body: { ok: true, playerId: playerId.toLowerCase(), amount, balance: result.balance, replayed: result.replayed, serverNow: now } };
     }
@@ -515,6 +536,7 @@ export const createAdminRouter = (deps: AdminRouterDeps): AdminRouter => {
       }
       if (result.granted) {
         await audit({ actorId: player.id, action: 'skin.grant', targetType: 'player', targetId: target, detail: { skin, reason }, now });
+        await inbox?.tell(target, `skin:${target}:${skin}`, 'gift', TEAM.skin(SKIN_NAMES[skin]));
       }
       log(`ADMIN_SKIN_GRANT player:${player.id} to:${target} skin:${skin} granted:${result.granted}`);
       return { status: 200, body: { ok: true, playerId: target, skin, granted: result.granted, serverNow: now } };
@@ -572,6 +594,11 @@ export const createAdminRouter = (deps: AdminRouterDeps): AdminRouter => {
       if (body.name === 'reset') {
         await audit({ actorId: player.id, action: 'player.name', targetType: 'player', targetId: playerId, detail: { from: result.previousName, to: result.displayName }, now });
       }
+      if (chat !== undefined && result.chatSilencedUntil !== result.previousSilencedUntil) {
+        const left = chat === 'silence-24h' ? '24 hours' : chat === 'silence-7d' ? '7 days' : null;
+        await inbox?.tell(playerId, `chat:${playerId}:${now}`, 'care', chat === 'lift' ? TEAM.chatBack : TEAM.chatPaused(left));
+      }
+      if (body.name === 'reset' && result.displayName) await inbox?.tell(playerId, `name:${playerId}:${now}`, 'care', TEAM.name(result.displayName));
       log(`ADMIN_MODERATE player:${player.id} target:${playerId} chat:${String(chat ?? '-')} name:${String(body.name ?? '-')}`);
       return { status: 200, body: { ok: true, playerId, displayName: result.displayName, chatSilencedUntil: result.chatSilencedUntil, serverNow: now } };
     }
@@ -680,6 +707,7 @@ export const createAdminRouter = (deps: AdminRouterDeps): AdminRouter => {
         }
         if (!result.replayed) {
           await audit({ actorId: player.id, action: 'seeds.adjust', targetType: 'player', targetId: playerId, detail: { delta, balanceAfter: result.wallet.balance, reason, requestId }, now });
+          if (delta > 0) await inbox?.tell(playerId, `seeds:${requestId}`, 'gift', TEAM.seeds(delta));
         }
         return { status: 200, body: { ok: true, playerId, delta: result.delta, balance: result.wallet.balance, replayed: result.replayed, serverNow: now } };
       }

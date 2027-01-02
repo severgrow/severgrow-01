@@ -364,7 +364,7 @@ export are untouched.
   recipes (A week of posts, Big moments, Spot the move, Whole stories) set what to make and keep the
   owner's own sound, speed, frame rate and sets. "Save preset" keeps up to eight named recipes on
   this device; each has its own remove key. A broken saved value falls back field by field to the
-  default, never to an error. A first visit starts with "New sets" from the one switch, as before.
+  default, never to an error. A first visit starts with "Skins" from the one switch, as before.
 - **Clips in the gallery** carry the format's name in Besley and a quiet engraved line of tags; the
   ZIP tick is a round key in the phone's top corner, and a picked clip glows.
 
@@ -502,7 +502,7 @@ ever; it now plays silent. Sound, export and sharing have not been exercised on 
 
 Tests rewritten for the owner's new layout: `web/e2e/content-studio.ts` (choices opened through
 "Change", folds opened before their keys, previews scrolled to) plus a new block for the final page;
-`tests/studio/smooth.test.ts`; one pinned line in `web/tests/studio-route.test.ts` ("New sets" hint
+`tests/studio/smooth.test.ts`; one pinned line in `web/tests/studio-route.test.ts` ("Skins" hint
 shortened).
 
 ## Every tile in every picture
@@ -653,7 +653,7 @@ What was confusing, and what changed (all in `main.ts` and `studio.css`):
 
 | Before | Now |
 | --- | --- |
-| An empty page with one key and a cut-off grey line | Three short steps where the clips will be: Generate, Tap a clip, Share or save. The line is labelled "Making" and wraps instead of being cut |
+| An empty page with one key and a cut-off grey line | Three short steps where the clips will be: Generate, Open a clip, Share or save. The line is labelled "Making" and wraps instead of being cut |
 | "Change" | "Options" |
 | "7 new clips. Tap one." | "7 new clips. Tap one to watch, share or save." |
 | "Showcase", "Grid preview" | "Play all", "Profile grid" |
@@ -1128,7 +1128,7 @@ the command line write `covers/<id>.jpg` (1080 x 1920) and `covers/<id>-3x4.jpg`
 for an upload box that asks for 3:4).
 
 **Clips that show off an earned set** (owner, 2026-12-06, clip idea 4). In a clip you wear Garden and
-the opponent a random set. With **New sets** ticked on the Make tab (`--sets` on the command line),
+the opponent a random set. With **Skins** ticked on the Make tab (`--sets` on the command line),
 every third clip of a series has YOU wear a set a player earns in the campaign instead: Dune, Ocean,
 Void, in turn (`src/studio/sets.ts`). The foot of that clip's end card then reads **UNLOCK DUNE ·
 LEVEL 30** (Ocean: level 60, Void: level 100) in place of "OPEN BETA · SIGN UP NOW", in the same
