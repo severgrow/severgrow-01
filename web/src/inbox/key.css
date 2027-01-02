@@ -10,9 +10,11 @@
 #app-window:not([hidden]) ~ #menu-inbox { top: calc(env(safe-area-inset-top, 0px) + 14px); right: calc(env(safe-area-inset-right, 0px) + 62px); }
 html.home-screen-app #menu-inbox { top: max(14px, calc(env(safe-area-inset-top, 0px) + var(--app-edge-clear))); }
 #menu-inbox > svg { grid-area: 1 / 1; width: 20px; height: 20px; }
-/* Something new: the tray is lit, with one small still lamp at its corner. */
+/* Something new: the envelope is lit, with one small still lamp at its corner. */
 #menu-inbox.is-new { opacity: 1; }
-#menu-inbox > i { grid-area: 1 / 1; width: 7px; height: 7px; border-radius: 50%; background: #fae7c8; transform: translate(calc(150% + 1px), calc(-150% + 1px)); box-shadow: 0 0 8px rgba(250, 231, 200, .7); }
+/* (the envelope's line stops short of the lamp: two things, not a blot) */
+#menu-inbox.is-new > svg { -webkit-mask: radial-gradient(circle at 19px 3px, transparent 5.2px, #000 5.7px); mask: radial-gradient(circle at 19px 3px, transparent 5.2px, #000 5.7px); }
+#menu-inbox > i { grid-area: 1 / 1; width: 7px; height: 7px; border-radius: 50%; background: #fae7c8; transform: translate(9px, -7px); box-shadow: 0 0 8px rgba(250, 231, 200, .7); }
 #menu-inbox:not(.is-new) > i { display: none; }
 #menu-inbox:focus-visible { outline: 2px solid #e8ddc5; outline-offset: 2px; opacity: 1; }
 @media (hover: hover) { #menu-inbox:not(.is-new):hover { opacity: .85; } }

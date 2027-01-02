@@ -6,7 +6,7 @@ logged in players."
 
 ## What a player sees
 
-A small tray at the top right of the main menu, only when signed in. A lamp on it means something is unread. It opens one
+A small envelope at the top right of the main menu, only when signed in. A lamp on it means something is unread. It opens one
 window: newest first, a short title, one sentence, how long ago. News that leads somewhere (a tile, a match) is a key and goes
 there; the rest is only to be read. Opening the window counts as reading it. At most 40 messages, none older than 60 days.
 

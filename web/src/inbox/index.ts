@@ -1,7 +1,7 @@
 // THE INBOX (owner, 2027-01-01: "On main menu create a simple icon for inbox where we send notifications and messages ...
 // Futasaku execution - only for logged in players"). docs/online/INBOX.md.
 //
-// This is the doorway, the only part every visit loads: a small tray in the menu's corner, lit when something is new. The
+// This is the doorway, the only part every visit loads: a small envelope in the menu's corner, lit when something is new. The
 // window (./window.ts) is fetched when it is pressed.
 //
 // IT NEVER TICKS. It asks at three moments and only while the menu is on screen: once the online layer is up, when the player comes
@@ -42,7 +42,7 @@ export const mountInbox = (hooks: InboxHooks): Inbox => {
   const api = hooks.api ?? (() => import('./api.js').then((m) => m.pageInboxApi(hooks.storage), () => null));
   const me = (): string | null => { const id = readAccountIdentity(hooks.storage); return id?.kind === 'account' ? id.playerId : null; };
   const key = Object.assign(document.createElement('button'), { id: 'menu-inbox', type: 'button', hidden: true });
-  key.innerHTML = ICONS.tray!;
+  key.innerHTML = ICONS.mail!;
   key.append(document.createElement('i'));
   menu.append(key);
 
