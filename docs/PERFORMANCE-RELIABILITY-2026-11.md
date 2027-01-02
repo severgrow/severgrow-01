@@ -4518,3 +4518,15 @@ The third run stopped at four, for two reasons:
   the same way: no jump, and no size left behind (`breathFrom` in `web/src/player/lesson-breath.ts`).
 - `light-fit-ios`, 390x844: 1.56 px. **The check's:** the iPhone engine answers for two things on ONE clock up to 140 ms apart (both at 647 ms: the light's size was of about 760, the pile's of 620),
   though it draws them together. Where pile and light run the same breath on the same clock, the pile is now taken at the light's own moment. Same limit, 1.2 px.
+
+### 2 January: the last two red checks of the release, both the iPhone engine telling of an older frame
+
+The page itself is unchanged by this note; both checks read two different moments of it.
+
+- `first-games-ios`, 390x844: the words "over" a card. The words were at 674 to 701 px, their right place for a hand that has stepped down 35 px; the hand still read `0 -4px`, its place before the step.
+  Measured with the processor kept busy: the step is over by its own clock (`finished`, 657 ms of 420) while the page goes on telling where the hand stood at its last drawn frame, for half a second and more.
+  The check now takes each look just after a frame has been drawn, and the hand must have come to rest as well.
+- `light-fit-ios`, 2560x1440: 1.69 px (allowed: 1.2) round a card 264 px tall. Card and light were read at two moments. Share by which they differ, busy processor: both at one frame, 0.18% at most; the card of
+  the frame against the light a moment later, 0.41% here and 0.9% on GitHub. The check now keeps the light of the frame beside the card of the same frame.
+
+Both limits stand as they were. Each check was run against a page made wrong on purpose (the light 2% too big; the hand forbidden to step down) and fails on it, at 4.85 px and on four lines.

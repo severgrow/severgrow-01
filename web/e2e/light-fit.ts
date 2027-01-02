@@ -36,25 +36,43 @@ const WATCH = () => {
     const x = o.left + (px / owner.offsetWidth) * o.width, y = o.top + (py / owner.offsetHeight) * o.height;
     return new DOMRect(x + (box.left - x) * k, y + (box.top - y) * k, box.width * k, box.height * k);
   };
-  const note = () => { then.clear(); for (const e of document.querySelectorAll('#hand .card, .pile .pile-card, #deck, #discard')) then.set(e, e.getBoundingClientRect()); };
+  // THE LIGHT OF THAT FRAME TOO (2 Jan, WebKit). Card and light read at one frame agree within 0.2% of the card's size; the card of the
+  // frame against the light asked a moment later does not (measured: 0.4% here, 0.9% on GitHub, 1.7 px on the biggest screen's card).
+  type Drawn = { who: string; d: string; size: number; ox: number; oy: number };
+  const drawn = (): Drawn | null => {
+    const light = document.getElementById('tutorial-focus'), cs = light && getComputedStyle(light);
+    if (!light || !cs || cs.display === 'none') return null;
+    const [ox, oy] = cs.transformOrigin.split(' ').map(parseFloat) as [number, number], paths = light.querySelectorAll('path.focus-glow');
+    return { who: light.dataset.who ?? '', d: paths.length === 1 ? paths[0]!.getAttribute('d') ?? '' : '', size: (parseFloat(cs.scale) || 1) * (cs.transform === 'none' ? 1 : new DOMMatrix(cs.transform).a), ox, oy };
+  };
+  let lightThen: Drawn | null = null;
+  /** The four corners of a light round `el`. */
+  const corners = (l: Drawn, el: HTMLElement) => {
+    const q = [...l.d.matchAll(/[QM](-?[\d.]+),(-?[\d.]+)(?=\s)/g)].slice(0, 4).map((m) => ({ x: l.ox + (Number(m[1]) - l.ox) * l.size, y: l.oy + (Number(m[2]) - l.oy) * l.size }));
+    if (q.length !== 4) return null;
+    // (the cut edge hangs under a card and is not in its box: the lower corners are taken back up the card)
+    const [a, b, c, d] = q as [any, any, any, any], wide = Math.hypot(b.x - a.x, b.y - a.y), tall = Math.hypot(d.x - a.x, d.y - a.y), up = (wide / el.offsetWidth) * el.offsetHeight / tall;
+    return [a, b, { x: b.x + (c.x - b.x) * up, y: b.y + (c.y - b.y) * up }, { x: a.x + (d.x - a.x) * up, y: a.y + (d.y - a.y) * up }] as { x: number; y: number }[];
+  };
+  const away = (at: { x: number; y: number }[], b: DOMRect) => {
+    const xs = at.map((p) => p.x), ys = at.map((p) => p.y);
+    return Math.max(Math.abs(Math.min(...xs) - b.left), Math.abs(Math.max(...xs) - b.right), Math.abs(Math.min(...ys) - b.top), Math.abs(Math.max(...ys) - b.bottom));
+  };
+  const note = () => { lightThen = drawn(); then.clear(); for (const e of document.querySelectorAll('#hand .card, .pile .pile-card, #deck, #discard')) then.set(e, e.getBoundingClientRect()); };
   const read = () => {
     const light = document.getElementById('tutorial-focus'), cs = light && getComputedStyle(light);
     if (!light || !cs || cs.display === 'none' || Number(cs.opacity) < 0.05) { who = ''; return; }
-    const size = (parseFloat(cs.scale) || 1) * (cs.transform === 'none' ? 1 : new DOMMatrix(cs.transform).a), [ox, oy] = cs.transformOrigin.split(' ').map(parseFloat) as [number, number];
+    const lit = drawn()!, size = lit.size;
     const names = (light.dataset.who ?? '').split(' ').filter(Boolean), paths = [...light.querySelectorAll('path.focus-glow')];
     if (names.length !== 1 || paths.length !== 1) return;
     const name = names[0]!;
     if (name !== who) { who = name; since = performance.now(); before = Infinity; }
     const el = /^\d+$/.test(name) ? document.querySelector<HTMLElement>(`#hand .card[data-card="${name}"]`) : document.querySelector<HTMLElement>(`#${name} .pile-card`) ?? document.getElementById(name);
     if (!el) return;
-    const q = [...(paths[0]!.getAttribute('d') ?? '').matchAll(/[QM](-?[\d.]+),(-?[\d.]+)(?=\s)/g)].slice(0, 4).map((m) => ({ x: ox + (Number(m[1]) - ox) * size, y: oy + (Number(m[2]) - oy) * size }));
-    if (q.length !== 4) return;
-    // (the cut edge hangs under a card and is not in its box: the lower corners are taken back up the card)
-    const [a, b, c, d] = q as [any, any, any, any], wide = Math.hypot(b.x - a.x, b.y - a.y), tall = Math.hypot(d.x - a.x, d.y - a.y), up = (wide / el.offsetWidth) * el.offsetHeight / tall;
-    const at = [a, b, { x: b.x + (c.x - b.x) * up, y: b.y + (c.y - b.y) * up }, { x: a.x + (d.x - a.x) * up, y: a.y + (d.y - a.y) * up }], box = atTheLight(el, light, size);
-    const xs = at.map((p) => p.x), ys = at.map((p) => p.y);
-    const from = (b: DOMRect) => Math.max(Math.abs(Math.min(...xs) - b.left), Math.abs(Math.max(...xs) - b.right), Math.abs(Math.min(...ys) - b.top), Math.abs(Math.max(...ys) - b.bottom));
-    const now = Math.min(from(box), from(then.get(el) ?? box));
+    const at = corners(lit, el);
+    if (!at) return;
+    const box = atTheLight(el, light, size), boxThen = then.get(el), atThen = lightThen?.who === lit.who && boxThen ? corners(lightThen, el) : null;
+    const now = Math.min(away(at, box), away(at, boxThen ?? box), atThen ? away(atThen, boxThen!) : Infinity);
     // (a reading can fall between the hand being laid out anew and the frame that paints it: what the eye sees stays for two)
     const off = Math.min(now, before);
     before = now;

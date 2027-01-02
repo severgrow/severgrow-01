@@ -55,9 +55,12 @@ const open = async (level: number, size: { width: number; height: number }): Pro
       if (!last && (window as any).__over.length > n) { (window as any).__over.length = n; rest(el); }
     };
     // the last word: once the board and the line have both stood still for half a second (a slow machine lands later)
+    // Each look is taken just after a frame has been drawn: a starved WebKit page tells where the hand stood at its LAST frame, for half a
+    // second and more after its step down is over (2 Jan: the words were in their place, the hand "had not moved").
+    const drawn = (then: () => void) => requestAnimationFrame(() => requestAnimationFrame(then));
     const rest = (el: HTMLElement, was = '', looks = 12): void => {
-      const board = document.querySelector('#board .hex-cell > path.hex')?.getBoundingClientRect(), now = `${board?.x} ${board?.y} ${el.getBoundingClientRect().y}`;
-      if (now === was || !looks) check(el, true); else setTimeout(rest, 550, el, now, looks - 1);
+      const board = document.querySelector('#board .hex-cell > path.hex')?.getBoundingClientRect(), now = `${board?.x} ${board?.y} ${el.getBoundingClientRect().y} ${getComputedStyle(document.querySelector('#hand')!).translate}`;
+      if (now === was || !looks) check(el, true); else setTimeout(() => drawn(() => rest(el, now, looks - 1)), 550);
     };
     new MutationObserver((list) => { for (const m of list) for (const e of m.addedNodes) if (e instanceof HTMLElement) {
       if (e.classList.contains('surprise')) (window as any).__seen.push(e.className.split('surprise-')[1]);
